@@ -9,6 +9,9 @@ export interface IUser extends Document {
   status: 'active' | 'pending' | 'suspended';
   role: 'super_admin' | 'admin' | 'user';
   dueDate?: number;
+  dueDateCustomized?: boolean;
+  nextBillingDate?: string;
+  billingCycle?: 'monthly' | 'quarterly' | 'semiannual' | 'annual';
   avatar?: string;
   confirmationCode?: string;
   confirmationCodeExpiresAt?: string;
@@ -28,6 +31,9 @@ const UserSchema = new Schema<IUser>({
   status: { type: String, enum: ['active', 'pending', 'suspended'], default: 'active' },
   role: { type: String, enum: ['super_admin', 'admin', 'user'], default: 'user' },
   dueDate: { type: Number },
+  dueDateCustomized: { type: Boolean, default: false },
+  nextBillingDate: { type: String },
+  billingCycle: { type: String, enum: ['monthly', 'quarterly', 'semiannual', 'annual'] },
   avatar: { type: String, default: '' },
   confirmationCode: { type: String },
   confirmationCodeExpiresAt: { type: String },

@@ -16,6 +16,7 @@
     "src/lib/vpayWebhookHandler.ts",
     "src/lib/catalog.ts",
     "src/lib/domains.ts",
+    "src/lib/billingDueDate.ts",
     "tests/**/*.ts"
   ]
 }

@@ -13,6 +13,10 @@ import { EmailDomain } from '@/models/EmailDomain';
 import { EmailMailbox } from '@/models/EmailMailbox';
 import EmailAccountModel from '@/lib/models/EmailAccount';
 import SiteModel from '@/lib/models/Site';
+import OrderModel from '@/lib/models/Order';
+import InvoiceModel from '@/lib/models/Invoice';
+import MonthlyPaymentModel from '@/lib/models/MonthlyPayment';
+import { computeUserBillingTruth, getNextDueDateForDay } from '@/lib/billingDueDate';
 import Affiliate from '@/lib/models/Affiliate';
 import AffiliateEvent, { buildAnonymizedVisitorLabel } from '@/lib/models/AffiliateEvent';
 
@@ -92,6 +96,99 @@ async function ensureAdmin() {
   }
 }
 
+function sanitizeSafeUser(rawUser: any) {
+  const { password: _pw, confirmationCode: _cc, confirmationCodeExpiresAt: _cce, ...safeUser } = rawUser || {};
+  return safeUser;
+}
+
+function enrichUserWithBillingTruth(
+  rawUser: any,
+  orders: any[],
+  invoices: any[],
+  monthlyPayments: any[],
+  sites: any[]
+) {
+  const safeUser = sanitizeSafeUser(rawUser);
+  const truth = computeUserBillingTruth({
+    user: safeUser,
+    orders,
+    invoices,
+    monthlyPayments,
+    sites,
+  });
+
+  return {
+    ...safeUser,
+    dueDate: truth.dueDay ?? undefined,
+    nextBillingDate: truth.nextBillingDate ?? undefined,
+    billingCycle: truth.billingCycle,
+    billingTruthLabel: truth.statusLabel,
+    daysUntilExpiry: truth.daysRemaining,
+    isBillingOverdue: truth.isOverdue,
+  };
+}
+
+async function fetchEnrichedSingleUser(userDoc: any) {
+  if (!userDoc) return null;
+  const emailLower = String(userDoc.email || '').toLowerCase().trim();
+  const escapedEmail = emailLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const emailRegex = escapedEmail ? new RegExp(`^${escapedEmail}$`, 'i') : null;
+  const userIdStr = String(userDoc.id || '');
+
+  const [orders, invoices, monthlyPayments, sites] = emailRegex
+    ? await Promise.all([
+        OrderModel.find({ $or: [{ clientEmail: emailRegex }, { userEmail: emailRegex }] }).lean(),
+        InvoiceModel.find({ customerEmail: emailRegex }).lean(),
+        MonthlyPaymentModel.find({
+          $or: [
+            { clientEmail: emailRegex },
+            ...(userIdStr ? [{ clientId: userIdStr }] : []),
+          ],
+        }).lean(),
+        SiteModel.find({ userEmail: emailRegex }).lean(),
+      ])
+    : [[], [], [], []];
+
+  return enrichUserWithBillingTruth(userDoc, orders, invoices, monthlyPayments, sites);
+}
+
+async function fetchEnrichedUsersList(userDocs: any[]) {
+  const [allOrders, allInvoices, allMonthlyPayments, allSites] = await Promise.all([
+    OrderModel.find({}).lean(),
+    InvoiceModel.find({}).lean(),
+    MonthlyPaymentModel.find({}).lean(),
+    SiteModel.find({}).lean(),
+  ]);
+
+  const groupByEmail = (items: any[], getEmail: (item: any) => string) => {
+    const map = new Map<string, any[]>();
+    for (const item of items) {
+      const em = String(getEmail(item) || '').toLowerCase().trim();
+      if (!em) continue;
+      const arr = map.get(em) || [];
+      arr.push(item);
+      map.set(em, arr);
+    }
+    return map;
+  };
+
+  const ordersByEmail = groupByEmail(allOrders, (o) => o.clientEmail || o.userEmail);
+  const invoicesByEmail = groupByEmail(allInvoices, (i) => i.customerEmail);
+  const paymentsByEmail = groupByEmail(allMonthlyPayments, (p) => p.clientEmail);
+  const sitesByEmail = groupByEmail(allSites, (s) => s.userEmail);
+
+  return userDocs.map((u) => {
+    const em = String(u.email || '').toLowerCase().trim();
+    return enrichUserWithBillingTruth(
+      u,
+      ordersByEmail.get(em) || [],
+      invoicesByEmail.get(em) || [],
+      paymentsByEmail.get(em) || [],
+      sitesByEmail.get(em) || []
+    );
+  });
+}
+
 export async function GET(request: Request) {
   let isAdminOrInternal = hasValidInternalAuth(request);
   let sessionEmail = '';
@@ -122,7 +219,7 @@ export async function GET(request: Request) {
           ]
         }).lean();
         if (singleUser) {
-          const { password: _pw, confirmationCode: _cc, confirmationCodeExpiresAt: _cce, ...safeUser } = singleUser as any;
+          const safeUser = await fetchEnrichedSingleUser(singleUser);
           return NextResponse.json({ success: true, user: safeUser });
         }
         return NextResponse.json({ error: 'Utilizador não encontrado' }, { status: 404 });
@@ -140,14 +237,14 @@ export async function GET(request: Request) {
           ]
         }).lean();
         if (singleUser) {
-          const { password: _pw, confirmationCode: _cc, confirmationCodeExpiresAt: _cce, ...safeUser } = singleUser as any;
+          const safeUser = await fetchEnrichedSingleUser(singleUser);
           return NextResponse.json({ success: true, user: safeUser });
         }
       }
 
       const users = await UserModel.find({}).lean();
       // 🔒 NUNCA retornar passwords ou códigos de confirmação na resposta
-      const safeUsers = users.map(({ password: _pw, confirmationCode: _cc, confirmationCodeExpiresAt: _cce, ...u }: any) => u);
+      const safeUsers = await fetchEnrichedUsersList(users);
       return NextResponse.json({ users: safeUsers });
     }
   } catch (e) {
@@ -461,7 +558,7 @@ export async function POST(req: Request) {
         }
         
         const users = await UserModel.find({}).lean();
-        const safeUsers = users.map(({ password: _pw, confirmationCode: _cc, confirmationCodeExpiresAt: _cce, ...u }: any) => u);
+        const safeUsers = await fetchEnrichedUsersList(users);
         const { password: _pw, confirmationCode: _cc, confirmationCodeExpiresAt: _cce, ...safeUpdated } = updated as any;
         return NextResponse.json({ success: true, user: safeUpdated, users: safeUsers });
       }
@@ -483,7 +580,7 @@ export async function POST(req: Request) {
         const filter = buildUserFilter(targetId, targetEmail);
         await UserModel.updateMany(filter, { status });
         const users = await UserModel.find({}).lean();
-        const safeUsers = users.map(({ password: _pw, confirmationCode: _cc, confirmationCodeExpiresAt: _cce, ...u }: any) => u);
+        const safeUsers = await fetchEnrichedUsersList(users);
         return NextResponse.json({ success: true, users: safeUsers });
       }
       FALLBACK_USERS = FALLBACK_USERS.map(u =>
@@ -504,7 +601,7 @@ export async function POST(req: Request) {
         const filter = buildUserFilter(targetId, targetEmail);
         await UserModel.updateMany(filter, { plan: targetPlan, ...(body.status ? { status: body.status } : { status: 'active' }), ...(body.dueDate !== undefined ? { dueDate: Number(body.dueDate) } : {}) });
         const users = await UserModel.find({}).lean();
-        const safeUsers = users.map(({ password: _pw, confirmationCode: _cc, confirmationCodeExpiresAt: _cce, ...u }: any) => u);
+        const safeUsers = await fetchEnrichedUsersList(users);
         return NextResponse.json({ success: true, users: safeUsers });
       }
       FALLBACK_USERS = FALLBACK_USERS.map(u =>
@@ -520,13 +617,15 @@ export async function POST(req: Request) {
 
       const targetId = String(userId || body.id || '').trim();
       const targetEmail = (body.email || body.userEmail || '').trim().toLowerCase();
-      const newDueDate = Number(body.dueDate) || 29;
+      const rawDay = Number(body.dueDate);
+      const newDueDate = !isNaN(rawDay) && rawDay >= 1 && rawDay <= 31 ? Math.floor(rawDay) : new Date().getDate();
+      const computedNextBilling = getNextDueDateForDay(newDueDate, new Date()).toISOString();
 
       if (useMongo) {
         const filter = buildUserFilter(targetId, targetEmail);
-        await UserModel.updateMany(filter, { dueDate: newDueDate });
+        await UserModel.updateMany(filter, { dueDate: newDueDate, dueDateCustomized: true, nextBillingDate: computedNextBilling });
         const users = await UserModel.find({}).lean();
-        const safeUsers = users.map(({ password: _pw, confirmationCode: _cc, confirmationCodeExpiresAt: _cce, ...u }: any) => u);
+        const safeUsers = await fetchEnrichedUsersList(users);
         return NextResponse.json({ success: true, users: safeUsers, dueDate: newDueDate });
       }
       FALLBACK_USERS = FALLBACK_USERS.map(u =>
@@ -556,7 +655,7 @@ export async function POST(req: Request) {
         ).lean();
         if (isAdmin) {
           const users = await UserModel.find({}).lean();
-          const safeUsers = users.map(({ password: _pw, confirmationCode: _cc, confirmationCodeExpiresAt: _cce, ...u }: any) => u);
+          const safeUsers = await fetchEnrichedUsersList(users);
           return NextResponse.json({ success: true, users: safeUsers });
         }
         const { password: _pw, confirmationCode: _cc, confirmationCodeExpiresAt: _cce, ...safeUser } = (updated || {}) as any;
@@ -681,7 +780,7 @@ export async function POST(req: Request) {
         }
 
         const users = await UserModel.find({}).lean();
-        const safeUsers = users.map(({ password: _pw, confirmationCode: _cc, confirmationCodeExpiresAt: _cce, ...u }: any) => u);
+        const safeUsers = await fetchEnrichedUsersList(users);
         return NextResponse.json({ 
           success: true, 
           user: {
@@ -779,7 +878,7 @@ export async function POST(req: Request) {
           }
         }
         const users = await UserModel.find({}).lean();
-        const safeUsers = users.map(({ password: _pw, confirmationCode: _cc, confirmationCodeExpiresAt: _cce, ...u }: any) => u);
+        const safeUsers = await fetchEnrichedUsersList(users);
         return NextResponse.json({ success: true, users: safeUsers });
       }
       
@@ -848,7 +947,7 @@ export async function POST(req: Request) {
       password: incomingPassword, // Sempre guardado em hash
       plan: body.plan || 'none',
       status: body.status || 'pending',
-      dueDate: body.dueDate || 29,
+      ...(body.dueDate !== undefined && body.dueDate !== null ? { dueDate: Number(body.dueDate) } : {}),
       role: body.role || 'user',
       createdAt: body.createdAt || new Date().toISOString()
     };

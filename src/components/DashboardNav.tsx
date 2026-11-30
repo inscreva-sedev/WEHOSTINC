@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import { 
   Server, LayoutDashboard, Globe, Mail, 
   Database, Settings as SettingsIcon, LogOut, Menu, X, User, LifeBuoy, Sparkles, Link2, RefreshCw, FileText, Star, Package, BookOpen, Bell, Users, Activity,
@@ -13,6 +14,7 @@ import BrandLogo from '@/components/BrandLogo';
 import LanguageSelector from '@/components/LanguageSelector';
 import AdminClientViewBanner from '@/components/AdminClientViewBanner';
 import { auth, User as AuthUser } from '@/lib/auth';
+import { apiEndpoint } from '@/lib/siteConfig';
 import { useLanguage } from '@/context/LanguageContext';
 import { useTheme } from '@/context/ThemeContext';
 
@@ -26,6 +28,7 @@ interface DashboardNavProps {
 export default function DashboardNav({ userName, userAvatar, onLogout, onRefresh }: DashboardNavProps) {
   const { t } = useLanguage();
   const { theme, toggleTheme } = useTheme();
+  const { data: session, status: sessionStatus } = useSession();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
@@ -34,8 +37,58 @@ export default function DashboardNav({ userName, userAvatar, onLogout, onRefresh
   const isActualAdmin = auth.isAdminUser(actualUser);
 
   useEffect(() => {
-    setCurrentUser(auth.getCurrentUser());
-  }, []);
+    if (sessionStatus === 'loading') return;
+
+    let resolvedUser: AuthUser | null = null;
+    if (sessionStatus === 'authenticated' && session?.user) {
+      resolvedUser = {
+        id: (session.user as any)?.id || session.user.email || '',
+        name: session.user.name || '',
+        email: session.user.email || '',
+        plan: (session.user as any)?.plan || 'none',
+        status: (session.user as any)?.status || 'active',
+        role: (session.user as any)?.role || 'user',
+        avatar: session.user.image || undefined,
+        dueDate: (session.user as any)?.dueDate,
+        createdAt: (session.user as any)?.createdAt || new Date().toISOString(),
+      };
+    }
+
+    if (!resolvedUser) {
+      resolvedUser = auth.getCurrentUser();
+    }
+
+    if (!resolvedUser) return;
+    setCurrentUser(resolvedUser);
+
+    let active = true;
+    if (resolvedUser.email) {
+      fetch(apiEndpoint(`/api/users?email=${encodeURIComponent(resolvedUser.email)}`))
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          const serverUser = data?.user || (Array.isArray(data?.users) ? data.users.find((u: any) => u.email?.toLowerCase() === resolvedUser?.email?.toLowerCase()) : null);
+          if (active && serverUser) {
+            setCurrentUser({
+              ...resolvedUser!,
+              plan: serverUser.plan || resolvedUser!.plan,
+              status: serverUser.status || resolvedUser!.status,
+              dueDate: serverUser.dueDate,
+              nextBillingDate: serverUser.nextBillingDate,
+              billingCycle: serverUser.billingCycle,
+              billingTruthLabel: serverUser.billingTruthLabel,
+              daysUntilExpiry: serverUser.daysUntilExpiry,
+              isBillingOverdue: serverUser.isBillingOverdue,
+              createdAt: serverUser.createdAt || resolvedUser!.createdAt,
+            });
+          }
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [session, sessionStatus]);
 
   const getPlanBadge = (plan?: string) => {
     switch (plan) {

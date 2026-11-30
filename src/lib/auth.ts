@@ -9,6 +9,12 @@ export interface User {
   plan: 'none' | 'basic' | 'pro' | 'enterprise';
   status?: 'active' | 'pending' | 'suspended';
   dueDate?: number;
+  dueDateCustomized?: boolean;
+  nextBillingDate?: string;
+  billingCycle?: 'monthly' | 'quarterly' | 'semiannual' | 'annual';
+  billingTruthLabel?: string;
+  daysUntilExpiry?: number | null;
+  isBillingOverdue?: boolean;
   role?: 'super_admin' | 'admin' | 'user';
   avatar?: string;
   referralCode?: string;
@@ -140,7 +146,7 @@ export const auth = {
   },
 
   // Registrar novo usuário assincronamente (com confirmação garantida no banco de dados do servidor)
-  registerAsync: async (name: string, email: string, password: string, plan: 'none' | 'basic' | 'pro' | 'enterprise' = 'none', status: 'active' | 'pending' | 'suspended' = 'pending', dueDate: number = 29, referralCode?: string, inviteToken?: string, birthdate?: string): Promise<User> => {
+  registerAsync: async (name: string, email: string, password: string, plan: 'none' | 'basic' | 'pro' | 'enterprise' = 'none', status: 'active' | 'pending' | 'suspended' = 'pending', dueDate?: number, referralCode?: string, inviteToken?: string, birthdate?: string): Promise<User> => {
     console.log('[Register] Iniciando registro para:', email);
     seedDefaultUsers();
     
@@ -245,7 +251,7 @@ export const auth = {
   },
 
   // Registrar novo usuário
-  register: (name: string, email: string, password: string, plan: 'none' | 'basic' | 'pro' | 'enterprise' = 'none', status: 'active' | 'pending' | 'suspended' = 'pending', dueDate: number = 29): User => {
+  register: (name: string, email: string, password: string, plan: 'none' | 'basic' | 'pro' | 'enterprise' = 'none', status: 'active' | 'pending' | 'suspended' = 'pending', dueDate?: number): User => {
     seedDefaultUsers();
     const users = auth.getUsers();
     

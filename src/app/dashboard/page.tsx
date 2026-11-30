@@ -10,6 +10,7 @@ import {
   Activity, Cpu, HardDrive, Wifi, ShieldCheck, Zap, Star, Bell, X, Download, Layers, ChevronDown
 } from 'lucide-react';
 import { auth, User } from '@/lib/auth';
+import { computeUserBillingTruth } from '@/lib/billingDueDate';
 import { dataManager, hostingPlans } from '@/lib/data';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
 import { usePWAInstall } from '@/hooks/usePWAInstall';
@@ -191,7 +192,13 @@ export default function DashboardPage() {
               ...currentUser,
               plan: serverUser.plan || currentUser.plan,
               status: serverUser.status || currentUser.status,
-              dueDate: serverUser.dueDate !== undefined ? serverUser.dueDate : currentUser.dueDate,
+              dueDate: serverUser.dueDate,
+              dueDateCustomized: serverUser.dueDateCustomized,
+              nextBillingDate: serverUser.nextBillingDate,
+              billingCycle: serverUser.billingCycle,
+              billingTruthLabel: serverUser.billingTruthLabel,
+              daysUntilExpiry: serverUser.daysUntilExpiry,
+              isBillingOverdue: serverUser.isBillingOverdue,
               createdAt: serverUser.createdAt || currentUser.createdAt
             };
             setUser(updatedUser);
@@ -403,50 +410,9 @@ export default function DashboardPage() {
   // Calcular dias até expiração do plano
   const getDaysUntilExpiry = () => {
     if (!user || user.status !== 'active' || user.plan === 'none') return null;
-
-    const today = new Date();
-
-    // 1. Verificar se existe um pagamento recente de plano concluído nos últimos 30 dias
-    const completedOrders = orders.filter((o: any) => {
-      const isCompleted = o.status === 'completed' || o.status === 'approved' || o.status === 'active';
-      return isCompleted;
-    });
-
-    if (completedOrders.length > 0) {
-      completedOrders.sort((a: any, b: any) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
-      const latestOrder = completedOrders[0];
-      const orderDate = new Date(latestOrder.createdAt || today);
-      const diffMs = today.getTime() - orderDate.getTime();
-      const daysSincePayment = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-      // Se o pagamento foi concluído nos últimos 30 dias (ex: hoje = 0 dias), restam (30 - dias)
-      if (daysSincePayment >= 0 && daysSincePayment < 30) {
-        return 30 - daysSincePayment;
-      }
-    }
-
-    // 2. Se a conta ou plano foi ativado recentemente (últimos 30 dias), calcular 30 dias desde a criação
-    if (user.createdAt) {
-      const createdDate = new Date(user.createdAt);
-      const diffMs = today.getTime() - createdDate.getTime();
-      const daysSinceCreation = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-      if (daysSinceCreation >= 0 && daysSinceCreation < 30) {
-        return 30 - daysSinceCreation;
-      }
-    }
-
-    // 3. Fallback: Cálculo baseado em dueDate
-    if (!user.dueDate || typeof user.dueDate !== 'number') return null;
-    const currentDay = today.getDate();
-    const dueDay = user.dueDate;
-
-    if (dueDay > currentDay) {
-      return dueDay - currentDay;
-    } else {
-      const nextMonth = new Date(today.getFullYear(), today.getMonth() + 1, dueDay);
-      const diffTime = nextMonth.getTime() - today.getTime();
-      return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    }
+    if (typeof user.daysUntilExpiry === 'number') return user.daysUntilExpiry;
+    const computedTruth = computeUserBillingTruth({ user, orders, now: new Date() });
+    return computedTruth.daysRemaining;
   };
 
   const daysUntilExpiry = getDaysUntilExpiry();

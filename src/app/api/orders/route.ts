@@ -474,9 +474,19 @@ export async function POST(req: Request) {
                 }
 
                 if (detectedPlan && orderDoc.clientEmail) {
+                  const { inferBillingCycleFromOrder, addBillingCycle } = await import('@/lib/billingDueDate');
+                  const { cycle, durationMonths } = inferBillingCycleFromOrder(orderDoc);
+                  const paymentBase = new Date((orderDoc as any).paidAt || Date.now());
+                  const nextBilling = addBillingCycle(paymentBase, cycle, durationMonths);
                   await UserModel.findOneAndUpdate(
                     { email: { $regex: new RegExp(`^${orderDoc.clientEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') } },
-                    { plan: detectedPlan, status: 'active' }
+                    {
+                      plan: detectedPlan,
+                      status: 'active',
+                      dueDate: nextBilling.getDate(),
+                      nextBillingDate: nextBilling.toISOString(),
+                      billingCycle: cycle,
+                    }
                   );
                 }
               } catch (planErr) {

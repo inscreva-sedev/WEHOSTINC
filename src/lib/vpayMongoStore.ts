@@ -8,6 +8,7 @@ import EnrollmentModel from '@/lib/models/Enrollment';
 import CouponModel from '@/lib/models/Coupon';
 import SiteModel from '@/lib/models/Site';
 import { generateHostingCredentials } from '@/lib/provisioning';
+import { addBillingCycle, inferBillingCycleFromOrder } from '@/lib/billingDueDate';
 import type { VpayConfirmedEventPayload } from '@/lib/vpay';
 import type {
   ConfirmOrderParams,
@@ -202,6 +203,8 @@ export async function triggerVpayOrderFulfillment(
     order.clientEmail
   ) {
     try {
+      const { cycle, durationMonths } = inferBillingCycleFromOrder(order);
+      const nextBilling = addBillingCycle(new Date(payload.timestamp || Date.now()), cycle, durationMonths);
       await UserModel.findOneAndUpdate(
         {
           email: {
@@ -211,7 +214,13 @@ export async function triggerVpayOrderFulfillment(
             ),
           },
         },
-        { plan: planId, status: 'active' }
+        {
+          plan: planId,
+          status: 'active',
+          dueDate: nextBilling.getDate(),
+          nextBillingDate: nextBilling.toISOString(),
+          billingCycle: cycle,
+        }
       );
     } catch (planErr) {
       console.warn('[VPAY FULFILLMENT] Erro ao atualizar plano:', planErr);

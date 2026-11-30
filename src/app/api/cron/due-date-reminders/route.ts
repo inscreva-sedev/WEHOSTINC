@@ -2,7 +2,11 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import UserModel from '@/lib/models/User';
 import SiteModel from '@/lib/models/Site';
+import OrderModel from '@/lib/models/Order';
+import InvoiceModel from '@/lib/models/Invoice';
+import MonthlyPaymentModel from '@/lib/models/MonthlyPayment';
 import CommunicationLog from '@/lib/models/CommunicationLog';
+import { computeUserBillingTruth } from '@/lib/billingDueDate';
 import { dispatchMessage } from '@/lib/notifications';
 import { requireCronSecret } from '@/lib/serverAuth';
 
@@ -41,33 +45,29 @@ export async function GET(request: Request) {
         continue;
       }
 
-      // 2. Verificar e obter o site/serviço ativo do utilizador para determinar o dia exato de ativação
-      const userSite = await SiteModel.findOne({
-        userEmail: user.email.toLowerCase().trim(),
-        status: { $in: ['active', 'pending'] }
-      }).sort({ createdAt: 1 }).lean();
+      const emailLower = user.email.toLowerCase().trim();
+      const [userSites, userOrders, userInvoices, userMonthlyPayments] = await Promise.all([
+        SiteModel.find({ userEmail: emailLower }).lean(),
+        OrderModel.find({ $or: [{ clientEmail: emailLower }, { userEmail: emailLower }] }).lean(),
+        InvoiceModel.find({ customerEmail: emailLower }).lean(),
+        MonthlyPaymentModel.find({ clientEmail: emailLower }).lean(),
+      ]);
 
-      if (!userSite) {
+      const truth = computeUserBillingTruth({
+        user,
+        orders: userOrders,
+        invoices: userInvoices,
+        monthlyPayments: userMonthlyPayments,
+        sites: userSites,
+        now: today,
+      });
+
+      if (truth.daysRemaining === null || truth.isPendingActivation || !truth.dueDay) {
         continue;
       }
 
-      // O dia de vencimento mensal corresponde ao dia real de ativação do serviço (ou dueDate personalizado)
-      let dueDay = user.dueDate;
-      if (!dueDay && userSite.createdAt) {
-        dueDay = new Date(userSite.createdAt).getDate();
-      }
-      if (!dueDay) {
-        dueDay = 29;
-      }
-      
-      let daysUntilExpiry = 0;
-      if (dueDay >= currentDay) {
-        daysUntilExpiry = dueDay - currentDay;
-      } else {
-        const nextMonth = new Date(today.getFullYear(), today.getMonth() + 1, dueDay);
-        const diffTime = nextMonth.getTime() - today.getTime();
-        daysUntilExpiry = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-      }
+      const dueDay = truth.dueDay;
+      const daysUntilExpiry = truth.daysRemaining;
 
       // Enviar alerta automático APENAS quando faltar 3 dias, 1 dia ou no dia do vencimento (0)
       if (daysUntilExpiry <= 3 && daysUntilExpiry >= 0) {

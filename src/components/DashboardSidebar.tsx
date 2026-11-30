@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import { 
   LayoutDashboard, Globe, Mail, Database, Settings as SettingsIcon, 
   LifeBuoy, Link2, FileText, Star, Package, BookOpen, Activity, Bell, Users,
@@ -10,6 +11,8 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { auth, User } from '@/lib/auth';
+import { formatShortPtDate } from '@/lib/billingDueDate';
+import { apiEndpoint } from '@/lib/siteConfig';
 
 interface DashboardSidebarProps {
   currentPath?: string;
@@ -18,11 +21,76 @@ interface DashboardSidebarProps {
 export default function DashboardSidebar({ currentPath }: DashboardSidebarProps) {
   const { t } = useLanguage();
   const pathname = usePathname();
+  const { data: session, status: sessionStatus } = useSession();
   const [user, setUser] = useState<User | null>(null);
 
   useEffect(() => {
-    setUser(auth.getCurrentUser());
-  }, []);
+    if (sessionStatus === 'loading') return;
+
+    let currentUser: User | null = null;
+    if (sessionStatus === 'authenticated' && session?.user) {
+      currentUser = {
+        id: (session.user as any)?.id || session.user.email || '',
+        name: session.user.name || '',
+        email: session.user.email || '',
+        plan: (session.user as any)?.plan || 'none',
+        status: (session.user as any)?.status || 'active',
+        role: (session.user as any)?.role || 'user',
+        avatar: session.user.image || undefined,
+        dueDate: (session.user as any)?.dueDate,
+        createdAt: (session.user as any)?.createdAt || new Date().toISOString(),
+      };
+    }
+
+    if (!currentUser) {
+      currentUser = auth.getCurrentUser();
+    }
+
+    if (!currentUser) return;
+    setUser(currentUser);
+
+    let active = true;
+    const syncTruth = async () => {
+      if (!currentUser?.email) return;
+      try {
+        const res = await fetch(apiEndpoint(`/api/users?email=${encodeURIComponent(currentUser.email)}`));
+        if (!res.ok) return;
+        const data = await res.json();
+        const serverUser = data.user || (Array.isArray(data.users) ? data.users.find((u: any) => u.email?.toLowerCase() === currentUser?.email?.toLowerCase()) : null);
+        if (active && serverUser) {
+          const merged: User = {
+            ...currentUser,
+            plan: serverUser.plan || currentUser.plan,
+            status: serverUser.status || currentUser.status,
+            dueDate: serverUser.dueDate,
+            dueDateCustomized: serverUser.dueDateCustomized,
+            nextBillingDate: serverUser.nextBillingDate,
+            billingCycle: serverUser.billingCycle,
+            billingTruthLabel: serverUser.billingTruthLabel,
+            daysUntilExpiry: serverUser.daysUntilExpiry,
+            isBillingOverdue: serverUser.isBillingOverdue,
+            createdAt: serverUser.createdAt || currentUser.createdAt,
+          };
+          setUser(merged);
+        }
+      } catch {
+        // Mantém fallback local silenciosamente
+      }
+    };
+
+    syncTruth();
+    const handleStorageUpdate = () => {
+      const updated = auth.getCurrentUser();
+      if (updated) setUser((prev) => ({ ...(prev || {}), ...updated }));
+    };
+    window.addEventListener('storage', handleStorageUpdate);
+    window.addEventListener('wehost_auth_change', handleStorageUpdate);
+    return () => {
+      active = false;
+      window.removeEventListener('storage', handleStorageUpdate);
+      window.removeEventListener('wehost_auth_change', handleStorageUpdate);
+    };
+  }, [session, sessionStatus]);
 
   const getPlanConfig = (plan?: string) => {
     switch (plan) {
@@ -120,13 +188,52 @@ export default function DashboardSidebar({ currentPath }: DashboardSidebarProps)
           </div>
 
           <div className="mt-2 pt-1.5 border-t border-gray-100 flex items-center justify-between text-[10px] text-gray-500">
-            {user.dueDate ? (
+            {user.plan === 'none' ? (
+              <span className="text-gray-400">Sem plano ativo</span>
+            ) : user.nextBillingDate ? (
+              <span
+                className={`flex items-center gap-1 truncate ${
+                  user.isBillingOverdue
+                    ? 'text-rose-600 dark:text-rose-400 font-semibold'
+                    : typeof user.daysUntilExpiry === 'number' && user.daysUntilExpiry <= 5
+                    ? 'text-amber-600 dark:text-amber-400 font-semibold'
+                    : 'text-gray-500 dark:text-slate-400'
+                }`}
+                title={
+                  typeof user.daysUntilExpiry === 'number'
+                    ? user.daysUntilExpiry < 0
+                      ? `Vencido há ${Math.abs(user.daysUntilExpiry)} dia(s)`
+                      : user.daysUntilExpiry === 0
+                      ? 'Vence hoje'
+                      : `Faltam ${user.daysUntilExpiry} dia(s)`
+                    : undefined
+                }
+              >
+                <Calendar className="h-2.5 w-2.5 shrink-0 opacity-75" />
+                <span>
+                  {user.isBillingOverdue ? 'Vencido ' : 'Vence '}
+                  <strong className={user.isBillingOverdue ? 'text-rose-700 dark:text-rose-300' : 'text-gray-800 dark:text-slate-200'}>
+                    {formatShortPtDate(user.nextBillingDate)}
+                  </strong>
+                </span>
+              </span>
+            ) : user.status && user.status !== 'active' ? (
+              <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-medium truncate">
+                <Calendar className="h-2.5 w-2.5 shrink-0" />
+                <span>{user.status === 'suspended' ? 'Conta suspensa' : 'Ativação pendente'}</span>
+              </span>
+            ) : user.billingTruthLabel ? (
+              <span className="flex items-center gap-1 text-gray-500 dark:text-slate-400 truncate">
+                <Calendar className="h-2.5 w-2.5 text-gray-400 shrink-0" />
+                <span>{user.billingTruthLabel}</span>
+              </span>
+            ) : user.dueDate ? (
               <span className="flex items-center gap-1 text-gray-500 truncate">
                 <Calendar className="h-2.5 w-2.5 text-gray-400 shrink-0" />
                 <span>Vence dia <strong className="text-gray-800">{user.dueDate}</strong></span>
               </span>
             ) : (
-              <span className="text-gray-400">Mensal</span>
+              <span className="text-gray-400">Plano ativo</span>
             )}
             <Link
               href="/dashboard/billing"
