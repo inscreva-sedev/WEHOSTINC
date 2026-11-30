@@ -1,11 +1,20 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
 
+export interface ITicketAttachment {
+  url: string;
+  name: string;
+  type: 'image' | 'pdf' | 'file';
+  bytes?: number;
+}
+
 export interface ITicketMessage {
   id: string;
-  sender: 'client' | 'admin';
-  content: string;
+  sender: 'client' | 'support' | 'admin';
+  message?: string;
+  content?: string;
   timestamp: string;
   senderName?: string;
+  attachments?: ITicketAttachment[];
 }
 
 export interface ITicket extends Document {
@@ -22,12 +31,21 @@ export interface ITicket extends Document {
   updatedAt: string;
 }
 
+const TicketAttachmentSchema = new Schema<ITicketAttachment>({
+  url: { type: String, required: true },
+  name: { type: String, required: true },
+  type: { type: String, enum: ['image', 'pdf', 'file'], default: 'file' },
+  bytes: { type: Number },
+}, { _id: false });
+
 const TicketMessageSchema = new Schema<ITicketMessage>({
   id: { type: String, required: true },
-  sender: { type: String, enum: ['client', 'admin'], required: true },
-  content: { type: String, required: true },
+  sender: { type: String, enum: ['client', 'support', 'admin'], required: true },
+  message: { type: String, default: '' },
+  content: { type: String, default: '' },
   timestamp: { type: String, required: true },
   senderName: { type: String },
+  attachments: { type: [TicketAttachmentSchema], default: [] },
 }, { _id: false });
 
 const TicketSchema = new Schema<ITicket>({

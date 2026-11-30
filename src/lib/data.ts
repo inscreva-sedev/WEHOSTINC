@@ -1133,7 +1133,16 @@ export const dataManager = {
       if (res.ok) {
         const data = await res.json();
         if (data.tickets && Array.isArray(data.tickets)) {
-          const serverTickets: SupportTicket[] = data.tickets;
+          const serverTickets: SupportTicket[] = data.tickets.map((t: any) => ({
+            ...t,
+            messages: Array.isArray(t.messages)
+              ? t.messages.map((m: any) => ({
+                  ...m,
+                  message: m.message || m.content || '',
+                  attachments: Array.isArray(m.attachments) ? m.attachments : [],
+                }))
+              : [],
+          }));
           const localTickets = dataManager.getTickets();
           const serverKeySet = new Set(serverTickets.map(t => t.id));
 
@@ -1182,6 +1191,7 @@ export const dataManager = {
           sender: 'client',
           senderName: ticketData.userName,
           message: ticketData.initialMessage,
+          content: ticketData.initialMessage,
           timestamp: now,
           attachments: ticketData.initialAttachments || []
         }
@@ -1200,7 +1210,7 @@ export const dataManager = {
     return newTicket;
   },
 
-  addTicketReply: (ticketId: string, sender: 'client' | 'support' | 'admin', senderName: string, message: string, newStatus?: SupportTicket['status'], attachments?: TicketAttachment[]): SupportTicket | null => {
+  addTicketReply: (ticketId: string, sender: 'client' | 'support' | 'admin', senderName: string, message: string, newStatus?: SupportTicket['status'], attachments?: TicketAttachment[], syncRemote: boolean = true): SupportTicket | null => {
     const tickets = dataManager.getTickets();
     const index = tickets.findIndex(t => t.id === ticketId);
     if (index === -1) return null;
@@ -1211,6 +1221,7 @@ export const dataManager = {
       sender,
       senderName,
       message,
+      content: message,
       timestamp: now,
       attachments: attachments || []
     };
@@ -1226,11 +1237,13 @@ export const dataManager = {
     if (typeof window !== 'undefined') {
       localStorage.setItem('wehosthere_tickets', JSON.stringify(tickets));
 
-      fetch(apiEndpoint('/api/tickets'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'reply', ticketId, message: newMessage, newStatus: updatedTicket.status })
-      }).catch(err => console.error('Erro de sync de resposta de ticket no servidor:', err));
+      if (syncRemote) {
+        fetch(apiEndpoint('/api/tickets'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'reply', ticketId, message: newMessage, newStatus: updatedTicket.status })
+        }).catch(err => console.error('Erro de sync de resposta de ticket no servidor:', err));
+      }
     }
     return updatedTicket;
   },
@@ -2613,6 +2626,7 @@ export interface TicketMessage {
   sender: 'client' | 'support' | 'admin';
   senderName: string;
   message: string;
+  content?: string;
   timestamp: string;
   attachments?: TicketAttachment[];
 }

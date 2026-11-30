@@ -117,15 +117,33 @@ export default function ClientTicketsPage() {
     setUser(currentUser);
     setLoading(false);
 
-    // Carregar tickets do usuário
-    const loadTickets = async () => {
-      const allTickets = await dataManager.fetchTicketsAsync();
-      const myTickets = allTickets.filter(t => 
-        t.userEmail.toLowerCase() === currentUser.email.toLowerCase()
+    // Carregar tickets do cliente e atualizar a cada 5s (funciona com NextAuth e auth local)
+    const filterUserTickets = (list: SupportTicket[]) => {
+      const targetEmail = (currentUser?.email || '').toLowerCase();
+      return list.filter(t =>
+        (targetEmail && t.userEmail?.toLowerCase() === targetEmail) ||
+        (currentUser?.id && t.userId === currentUser.id)
       );
-      setTickets(myTickets);
     };
-    loadTickets();
+
+    const cached = filterUserTickets(dataManager.getTickets());
+    if (cached.length > 0) setTickets(cached);
+
+    let active = true;
+    const syncTickets = async () => {
+      const fetched = await dataManager.fetchTicketsAsync();
+      if (!active || !fetched) return;
+      const filtered = filterUserTickets(fetched);
+      setTickets(filtered);
+      setSelectedTicket(prev => prev ? filtered.find(t => t.id === prev.id) || prev : null);
+    };
+    syncTickets();
+
+    const interval = setInterval(syncTickets, 5000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
   }, [session, status, router]);
 
   // Anexos
@@ -171,47 +189,6 @@ export default function ClientTicketsPage() {
     }
   };
 
-  useEffect(() => {
-    const currentUser = auth.getCurrentUser();
-    if (!currentUser) {
-      router.push('/login');
-      return;
-    }
-    if (auth.isAdminUser(currentUser) && !auth.isClientViewActive()) {
-      router.push('/admin');
-      return;
-    }
-    setUser(currentUser);
-
-    // Carregar tickets do cliente
-    const allTickets = dataManager.getTickets();
-    const userTickets = allTickets.filter(t => t.userId === currentUser.id || t.userEmail === currentUser.email);
-    setTickets(userTickets);
-    setLoading(false);
-
-    // Sincronizar via API
-    dataManager.fetchTicketsAsync().then(fetched => {
-      if (fetched) {
-        const filtered = fetched.filter(t => t.userId === currentUser.id || t.userEmail === currentUser.email);
-        setTickets(filtered);
-      }
-    });
-
-    // Polling a cada 5s
-    const interval = setInterval(() => {
-      dataManager.fetchTicketsAsync().then(fetched => {
-        if (fetched) {
-          const filtered = fetched.filter(t => t.userId === currentUser.id || t.userEmail === currentUser.email);
-          setTickets(filtered);
-          // Se houver um ticket aberto no modal, atualizar conversa
-          setSelectedTicket(prev => prev ? filtered.find(t => t.id === prev.id) || prev : null);
-        }
-      });
-    }, 5000);
-
-    return () => clearInterval(interval);
-  }, [router]);
-
   const handleLogout = () => {
     auth.logout();
     router.push('/login');
@@ -254,28 +231,68 @@ export default function ClientTicketsPage() {
     }
   };
 
-  const handleSendReply = (e: React.FormEvent) => {
+  const handleSendReply = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedTicket || (!replyMessage.trim() && replyAttachments.length === 0) || !user) return;
 
     setReplying(true);
-    const updated = dataManager.addTicketReply(
+    const text = replyMessage.trim();
+    const attachmentsList = [...replyAttachments];
+    const now = new Date().toISOString();
+    const newMsg: TicketMessage = {
+      id: `msg-${Date.now()}`,
+      sender: 'client',
+      senderName: user.name,
+      message: text,
+      content: text,
+      timestamp: now,
+      attachments: attachmentsList,
+    };
+
+    const optimistic = dataManager.addTicketReply(
       selectedTicket.id,
       'client',
       user.name,
-      replyMessage.trim(),
+      text,
       'open',
-      replyAttachments
-    );
+      attachmentsList,
+      false
+    ) || {
+      ...selectedTicket,
+      updatedAt: now,
+      status: 'open' as const,
+      messages: [...selectedTicket.messages, newMsg],
+    };
 
-    if (updated) {
-      soundEffects.playReplyTicketSound();
-      setSelectedTicket(updated);
-      setTickets(prev => prev.map(t => t.id === updated.id ? updated : t));
-      setReplyMessage('');
-      setReplyAttachments([]);
+    soundEffects.playReplyTicketSound();
+    setSelectedTicket(optimistic);
+    setTickets(prev => prev.map(t => t.id === optimistic.id ? optimistic : t));
+    setReplyMessage('');
+    setReplyAttachments([]);
+
+    try {
+      const res = await fetch(apiEndpoint('/api/tickets'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'reply',
+          ticketId: selectedTicket.id,
+          message: newMsg,
+          newStatus: 'open',
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.ticket) {
+          setSelectedTicket(data.ticket);
+          setTickets(prev => prev.map(t => t.id === data.ticket.id ? data.ticket : t));
+        }
+      }
+    } catch (err) {
+      console.error('Erro ao enviar resposta do ticket:', err);
+    } finally {
+      setReplying(false);
     }
-    setReplying(false);
   };
 
   const handleCloseTicket = (ticketId: string) => {
@@ -774,10 +791,10 @@ export default function ClientTicketsPage() {
                       className={`max-w-xl p-4 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap ${
                         isClient
                           ? 'bg-primary-600 text-white rounded-br-none shadow-sm'
-                          : 'bg-white border border-gray-200 text-gray-900 rounded-bl-none shadow-sm'
+                          : 'bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-900 dark:text-slate-100 rounded-bl-none shadow-sm'
                       }`}
                     >
-                      {msg.message}
+                      {msg.message || (msg as any).content || (!msg.attachments?.length ? <span className="italic opacity-60">(Mensagem sem conteúdo textual)</span> : null)}
 
                       {msg.attachments && msg.attachments.length > 0 && (
                         <div className="mt-3 space-y-2 border-t border-gray-100/30 pt-2">

@@ -50,6 +50,7 @@ const INCREMENTAL_SEEDS = [
   { key: 'v8-soltropical', id: 'sol-tropical-bebidas' },
   { key: 'v9-aadois', id: 'aadois' },
   { key: 'v10-sigdren', id: 'sigdren' },
+  { key: 'v11-wagaservices', id: 'waga-services' },
 ] as const;
 
 async function ensureSeededAndFetch(includeInactive: boolean): Promise<PortfolioProject[]> {

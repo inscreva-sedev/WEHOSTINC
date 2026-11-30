@@ -879,24 +879,81 @@ export default function AdminPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visitStatsPeriod]);
 
-  const handleAdminSendReply = (e: React.FormEvent) => {
+  const handleAdminSendReply = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedTicket || (!adminReplyMessage.trim() && adminReplyAttachments.length === 0)) return;
 
-    const updated = dataManager.addTicketReply(
+    const replyText = adminReplyMessage.trim();
+    const replyAttachmentsList = [...adminReplyAttachments];
+    const now = new Date().toISOString();
+    const newMsg = {
+      id: `msg-${Date.now()}`,
+      sender: 'support' as const,
+      senderName: 'Equipa de Suporte WeHostHere',
+      message: replyText,
+      content: replyText,
+      timestamp: now,
+      attachments: replyAttachmentsList,
+    };
+
+    const optimistic = dataManager.addTicketReply(
       selectedTicket.id,
       'support',
       'Equipa de Suporte WeHostHere',
-      adminReplyMessage.trim(),
+      replyText,
       'answered',
-      adminReplyAttachments
-    );
+      replyAttachmentsList,
+      false
+    ) || {
+      ...selectedTicket,
+      updatedAt: now,
+      status: 'answered' as const,
+      messages: [...selectedTicket.messages, newMsg],
+    };
 
-    if (updated) {
-      setSelectedTicket(updated);
-      setTickets(prev => prev.map(t => t.id === updated.id ? updated : t));
-      setAdminReplyMessage('');
-      setAdminReplyAttachments([]);
+    setSelectedTicket(optimistic);
+    setTickets(prev => prev.map(t => t.id === optimistic.id ? optimistic : t));
+    setAdminReplyMessage('');
+    setAdminReplyAttachments([]);
+
+    try {
+      const res = await fetch(apiEndpoint('/api/tickets'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'reply',
+          ticketId: selectedTicket.id,
+          message: newMsg,
+          newStatus: 'answered',
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data?.ticket) {
+        const sentList = Array.isArray(data.notifiedEmails) && data.notifiedEmails.length > 0
+          ? data.notifiedEmails.join(', ')
+          : selectedTicket.userEmail;
+        setSelectedTicket(data.ticket);
+        setTickets(prev => prev.map(t => t.id === data.ticket.id ? data.ticket : t));
+        setToastMsg({
+          title: 'Resposta Enviada ao Cliente',
+          message: data.emailDispatched
+            ? `Guardada no painel do cliente (/dashboard/tickets) e enviada por e-mail para ${sentList}.`
+            : `Guardada no painel do cliente (/dashboard/tickets). Nota: e-mail não foi disparado para ${sentList}.`,
+          type: data.emailDispatched ? 'success' : 'warning',
+        });
+      } else {
+        setToastMsg({
+          title: 'Erro ao Sincronizar Resposta',
+          message: data?.error || 'Não foi possível gravar a resposta no servidor.',
+          type: 'error',
+        });
+      }
+    } catch {
+      setToastMsg({
+        title: 'Erro de Rede',
+        message: 'A resposta não pôde ser enviada ao servidor. Tente novamente.',
+        type: 'error',
+      });
     }
   };
 
@@ -4568,10 +4625,10 @@ export default function AdminPage() {
                       className={`max-w-xl p-4 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap ${
                         !isClient
                           ? 'bg-primary-600 text-white rounded-br-none shadow-sm'
-                          : 'bg-white border border-gray-200 text-gray-900 rounded-bl-none shadow-sm'
+                          : 'bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-900 dark:text-slate-100 rounded-bl-none shadow-sm'
                       }`}
                     >
-                      {msg.message}
+                      {msg.message || (msg as any).content || (!msg.attachments?.length ? <span className="italic opacity-60">(Mensagem sem conteúdo textual)</span> : null)}
 
                       {msg.attachments && msg.attachments.length > 0 && (
                         <div className="mt-3 space-y-2 border-t border-gray-100/30 pt-2">
@@ -4695,6 +4752,9 @@ export default function AdminPage() {
                     <span>Enviar Resposta ao Cliente</span>
                   </button>
                 </div>
+                <p className="text-[11px] text-gray-500">
+                  Entrega automática: fica disponível na hora em <strong>Painel do Cliente → Tickets</strong> e envia cópia por e-mail para <strong>{selectedTicket.userEmail}</strong>.
+                </p>
               </form>
             </div>
           </div>

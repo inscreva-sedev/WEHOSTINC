@@ -1,7 +1,75 @@
 import { NextResponse } from 'next/server';
+import webpush from 'web-push';
 import { connectDB } from '@/lib/mongodb';
 import TicketModel from '@/lib/models/Ticket';
+import UserModel from '@/lib/models/User';
+import PushSubscriptionModel from '@/lib/models/PushSubscription';
 import { addAdminNotification, dispatchMessage } from '@/lib/notifications';
+
+const TICKET_STATUS_LABELS: Record<string, string> = {
+  open: 'Aberto',
+  in_progress: 'Em Análise Técnica',
+  answered: 'Respondido',
+  closed: 'Fechado',
+};
+
+function normalizeTicketMessage(raw: any) {
+  const text = String(raw?.message ?? raw?.content ?? '').trim();
+  const sender = raw?.sender === 'client' || raw?.sender === 'admin' || raw?.sender === 'support'
+    ? raw.sender
+    : 'client';
+  return {
+    id: String(raw?.id || `msg-${Date.now()}`),
+    sender,
+    senderName: String(raw?.senderName || (sender === 'client' ? 'Cliente' : 'Equipa de Suporte WeHostHere')),
+    message: text,
+    content: text,
+    timestamp: String(raw?.timestamp || new Date().toISOString()),
+    attachments: Array.isArray(raw?.attachments) ? raw.attachments : [],
+  };
+}
+
+function normalizeTicket(raw: any) {
+  if (!raw) return raw;
+  return {
+    ...raw,
+    messages: Array.isArray(raw.messages) ? raw.messages.map(normalizeTicketMessage) : [],
+  };
+}
+
+async function sendClientTicketPush(ticket: any, replyText: string) {
+  const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+  const privateKey = process.env.VAPID_PRIVATE_KEY;
+  if (!publicKey || !privateKey) return;
+
+  try {
+    webpush.setVapidDetails('mailto:info@wehosthere.com', publicKey, privateKey);
+    const orFilters: any[] = [];
+    if (ticket.userEmail) orFilters.push({ userEmail: String(ticket.userEmail).toLowerCase().trim() });
+    if (ticket.userId) orFilters.push({ userId: String(ticket.userId) });
+    if (orFilters.length === 0) return;
+
+    const subs = await PushSubscriptionModel.find({ $or: orFilters }).lean();
+    if (!subs || subs.length === 0) return;
+
+    const preview = replyText ? replyText.slice(0, 120) : 'Nova resposta disponível no seu ticket.';
+    const payload = JSON.stringify({
+      title: `💬 Resposta no Ticket #${ticket.id}`,
+      message: `${ticket.subject}: ${preview}`,
+      type: 'support_ticket_reply',
+      url: '/dashboard/tickets',
+      data: { ticketId: ticket.id, url: '/dashboard/tickets' },
+    });
+
+    await Promise.allSettled(
+      subs.map((sub: any) =>
+        webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload)
+      )
+    );
+  } catch (err) {
+    console.warn('[Tickets Push] Aviso ao enviar push ao cliente:', err);
+  }
+}
 
 let FALLBACK_TICKETS: any[] = [];
 
@@ -22,13 +90,13 @@ export async function GET(req: Request) {
     if (await tryMongo()) {
       const query = userId ? { userId } : {};
       const tickets = await TicketModel.find(query).sort({ updatedAt: -1 }).lean();
-      return NextResponse.json({ tickets });
+      return NextResponse.json({ tickets: tickets.map(normalizeTicket) });
     }
   } catch (e) { console.error('MongoDB indisponível (tickets):', e); }
   const { searchParams } = new URL(req.url);
   const userId = searchParams.get('userId');
   const tickets = userId ? FALLBACK_TICKETS.filter(t => t.userId === userId) : FALLBACK_TICKETS;
-  return NextResponse.json({ tickets });
+  return NextResponse.json({ tickets: tickets.map(normalizeTicket) });
 }
 
 export async function POST(req: Request) {
@@ -39,25 +107,108 @@ export async function POST(req: Request) {
 
     if (action === 'reply') {
       const now = new Date().toISOString();
-      const finalStatus = newStatus || (message.sender === 'client' ? 'open' : 'answered');
+      const normalizedMessage = normalizeTicketMessage(message);
+      const finalStatus = newStatus || (normalizedMessage.sender === 'client' ? 'open' : 'answered');
+
+      let updatedTicket: any = null;
       if (useMongo) {
-        const updated = await TicketModel.findOneAndUpdate({ id: ticketId }, { $push: { messages: message }, $set: { updatedAt: now, status: finalStatus } }, { new: true }).lean();
+        const updated = await TicketModel.findOneAndUpdate(
+          { id: ticketId },
+          { $push: { messages: normalizedMessage }, $set: { updatedAt: now, status: finalStatus } },
+          { new: true }
+        ).lean();
         if (!updated) return NextResponse.json({ error: 'Ticket não encontrado' }, { status: 404 });
-        return NextResponse.json({ success: true, ticket: updated });
+        updatedTicket = normalizeTicket(updated);
+      } else {
+        const idx = FALLBACK_TICKETS.findIndex(t => t.id === ticketId);
+        if (idx === -1) return NextResponse.json({ error: 'Ticket não encontrado' }, { status: 404 });
+        FALLBACK_TICKETS[idx] = normalizeTicket({
+          ...FALLBACK_TICKETS[idx],
+          updatedAt: now,
+          status: finalStatus,
+          messages: [...(FALLBACK_TICKETS[idx].messages || []), normalizedMessage],
+        });
+        updatedTicket = FALLBACK_TICKETS[idx];
       }
-      const idx = FALLBACK_TICKETS.findIndex(t => t.id === ticketId);
-      if (idx === -1) return NextResponse.json({ error: 'Ticket não encontrado' }, { status: 404 });
-      FALLBACK_TICKETS[idx] = { ...FALLBACK_TICKETS[idx], updatedAt: now, status: finalStatus, messages: [...(FALLBACK_TICKETS[idx].messages || []), message] };
-      return NextResponse.json({ success: true, ticket: FALLBACK_TICKETS[idx] });
+
+      let emailDispatched = false;
+      const notifiedEmails: string[] = [];
+      if (normalizedMessage.sender === 'client') {
+        await addAdminNotification({
+          title: `💬 Nova resposta no Ticket #${updatedTicket.id}`,
+          message: `${updatedTicket.userName || updatedTicket.userEmail || 'Cliente'} respondeu em "${updatedTicket.subject}": "${normalizedMessage.message.slice(0, 120) || 'Anexo enviado'}"`,
+          type: 'support_ticket',
+          userEmail: updatedTicket.userEmail,
+          userName: updatedTicket.userName,
+          link: '/admin?tab=tickets',
+        });
+      } else {
+        // Garantir envio para o e-mail de cadastro do cliente na tabela User (e do ticket caso diferente)
+        const targetEmails = new Set<string>();
+        let recipientName = updatedTicket.userName || '';
+
+        if (useMongo) {
+          const userQuery: any[] = [];
+          if (updatedTicket.userId) userQuery.push({ id: String(updatedTicket.userId) });
+          if (updatedTicket.userEmail) userQuery.push({ email: String(updatedTicket.userEmail).toLowerCase().trim() });
+          if (userQuery.length > 0) {
+            const registeredUser = await UserModel.findOne({ $or: userQuery }).lean();
+            if (registeredUser?.email) {
+              targetEmails.add(String(registeredUser.email).toLowerCase().trim());
+              if (!recipientName && registeredUser.name) {
+                recipientName = registeredUser.name;
+              }
+            }
+          }
+        }
+
+        if (updatedTicket.userEmail) {
+          targetEmails.add(String(updatedTicket.userEmail).toLowerCase().trim());
+        }
+
+        const attachmentNotice = normalizedMessage.attachments.length > 0
+          ? `\n\nAnexos incluídos: ${normalizedMessage.attachments.map((a: any) => a.name).join(', ')}`
+          : '';
+        const replySummary = `${normalizedMessage.message || 'Foi enviada uma resposta com anexo(s) no seu ticket.'}${attachmentNotice}`;
+
+        for (const emailAddr of Array.from(targetEmails)) {
+          if (!emailAddr) continue;
+          const emailRes = await dispatchMessage({
+            recipientEmail: emailAddr,
+            recipientName: recipientName || emailAddr.split('@')[0],
+            templateId: 'support-ticket-reply',
+            variables: {
+              numero_ticket: updatedTicket.id,
+              assunto: updatedTicket.subject || 'Suporte Técnico',
+              estado_ticket: TICKET_STATUS_LABELS[finalStatus] || finalStatus,
+              nome_atendente: normalizedMessage.senderName || 'Equipa de Suporte WeHostHere',
+              resposta_suporte: replySummary,
+            },
+            isAutomatic: true,
+            eventType: 'support_ticket_reply',
+          });
+          if (emailRes?.success) {
+            emailDispatched = true;
+            notifiedEmails.push(emailAddr);
+          }
+        }
+
+        if (useMongo) {
+          await sendClientTicketPush(updatedTicket, normalizedMessage.message);
+        }
+      }
+
+      return NextResponse.json({ success: true, ticket: updatedTicket, emailDispatched, notifiedEmails });
     }
 
     if (action === 'update_status') {
       if (useMongo) {
         await TicketModel.findOneAndUpdate({ id: ticketId }, { status, ...(priority ? { priority } : {}), updatedAt: new Date().toISOString() });
-        return NextResponse.json({ success: true, tickets: await TicketModel.find({}).sort({ updatedAt: -1 }).lean() });
+        const docs = await TicketModel.find({}).sort({ updatedAt: -1 }).lean();
+        return NextResponse.json({ success: true, tickets: docs.map(normalizeTicket) });
       }
       FALLBACK_TICKETS = FALLBACK_TICKETS.map(t => t.id === ticketId ? { ...t, status, ...(priority ? { priority } : {}), updatedAt: new Date().toISOString() } : t);
-      return NextResponse.json({ success: true, tickets: FALLBACK_TICKETS });
+      return NextResponse.json({ success: true, tickets: FALLBACK_TICKETS.map(normalizeTicket) });
     }
 
     if (action === 'delete') {
@@ -66,17 +217,19 @@ export async function POST(req: Request) {
         if (targetId) {
           await TicketModel.deleteMany({ id: { $regex: new RegExp(`^${targetId}$`, 'i') } });
         }
-        return NextResponse.json({ success: true, tickets: await TicketModel.find({}).sort({ updatedAt: -1 }).lean() });
+        const docs = await TicketModel.find({}).sort({ updatedAt: -1 }).lean();
+        return NextResponse.json({ success: true, tickets: docs.map(normalizeTicket) });
       }
       FALLBACK_TICKETS = FALLBACK_TICKETS.filter(t => t.id?.toLowerCase() !== targetId);
-      return NextResponse.json({ success: true, tickets: FALLBACK_TICKETS });
+      return NextResponse.json({ success: true, tickets: FALLBACK_TICKETS.map(normalizeTicket) });
     }
 
     if (action === 'create' || ticket) {
-      const newTicket = ticket || { id: `TCK-${Math.floor(1000 + Math.random() * 9000)}`, userId: body.userId, userName: body.userName, userEmail: body.userEmail, subject: body.subject, category: body.category || 'technical', priority: body.priority || 'medium', status: body.status || 'open', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), messages: body.messages || [] };
+      const rawTicket = ticket || { id: `TCK-${Math.floor(1000 + Math.random() * 9000)}`, userId: body.userId, userName: body.userName, userEmail: body.userEmail, subject: body.subject, category: body.category || 'technical', priority: body.priority || 'medium', status: body.status || 'open', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), messages: body.messages || [] };
+      const newTicket = normalizeTicket(rawTicket);
 
       // Notificar administrador do novo ticket
-      addAdminNotification({
+      await addAdminNotification({
         title: `🎫 Novo Ticket de Suporte: #${newTicket.id}`,
         message: `${newTicket.userName || newTicket.userEmail || 'Cliente'} abriu um ticket: "${newTicket.subject}".`,
         type: 'support_ticket',
@@ -87,7 +240,7 @@ export async function POST(req: Request) {
 
       // Confirmar ao cliente que o ticket foi recebido
       if (newTicket.userEmail) {
-        dispatchMessage({
+        await dispatchMessage({
           recipientEmail: newTicket.userEmail,
           recipientName: newTicket.userName || newTicket.userEmail.split('@')[0],
           templateId: 'support-ticket-received',
@@ -103,10 +256,11 @@ export async function POST(req: Request) {
 
       if (useMongo) {
         await TicketModel.findOneAndUpdate({ id: newTicket.id }, newTicket, { upsert: true, new: true });
-        return NextResponse.json({ success: true, ticket: newTicket, tickets: await TicketModel.find({}).sort({ updatedAt: -1 }).lean() });
+        const docs = await TicketModel.find({}).sort({ updatedAt: -1 }).lean();
+        return NextResponse.json({ success: true, ticket: newTicket, tickets: docs.map(normalizeTicket) });
       }
       FALLBACK_TICKETS.unshift(newTicket);
-      return NextResponse.json({ success: true, ticket: newTicket, tickets: FALLBACK_TICKETS });
+      return NextResponse.json({ success: true, ticket: newTicket, tickets: FALLBACK_TICKETS.map(normalizeTicket) });
     }
 
     return NextResponse.json({ error: 'Ação inválida' }, { status: 400 });

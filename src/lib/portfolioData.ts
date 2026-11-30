@@ -198,4 +198,16 @@ export const portfolioProjects: PortfolioProject[] = [
     image: '/portfolio/sigdren.svg',
     quoteHref: '/site-quote',
   },
+  {
+    id: 'waga-services',
+    name: 'WAGA Services',
+    domain: 'wagaserivice.com',
+    url: 'https://wagaserivice.com/',
+    categoryPt: 'Manutenção & Serviços Técnicos',
+    categoryEn: 'Maintenance & Technical Services',
+    descriptionPt: 'Website institucional para empresa especializada em canalização, electricidade, pintura e manutenção geral 24h.',
+    descriptionEn: 'Corporate website for a technical services company specializing in plumbing, electrical work, painting, and 24/7 maintenance.',
+    image: '/portfolio/wagaservices.jpg',
+    quoteHref: '/site-quote',
+  },
 ];

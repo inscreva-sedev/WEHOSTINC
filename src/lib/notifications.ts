@@ -368,6 +368,30 @@ Equipa de Suporte {{nome_empresa}}`,
     createdAt: new Date().toISOString()
   },
   {
+    id: 'support-ticket-reply',
+    name: 'Resposta de Suporte ao Ticket',
+    category: 'Suporte',
+    subject: 'Nova resposta no Ticket #{{numero_ticket}}: {{assunto}} - {{nome_empresa}}',
+    body: `Olá {{nome_cliente}},
+
+A nossa equipa de suporte respondeu ao seu ticket #{{numero_ticket}} ({{assunto}}).
+
+Estado atual: {{estado_ticket}}
+Atendente: {{nome_atendente}}
+
+Resposta do Suporte:
+{{resposta_suporte}}
+
+Pode ver a conversa completa, anexos e responder diretamente no seu painel de cliente:
+https://wehosthere.com/dashboard/tickets
+
+Estamos sempre à disposição,
+Equipa de Suporte {{nome_empresa}}`,
+    channel: 'email',
+    isSystem: true,
+    createdAt: new Date().toISOString()
+  },
+  {
     id: 'abandoned-cart',
     name: 'Carrinho Abandonado',
     category: 'Vendas',
