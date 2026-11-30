@@ -937,10 +937,8 @@ export default function AdminPage() {
         setToastMsg({
           title: 'Resposta Enviada ao Cliente',
           message: data.emailDispatched
-            ? `Guardada no painel do cliente (/dashboard/tickets) e enviada por e-mail para ${selectedTicket.userEmail}.`
-            : `Guardada no painel do cliente (/dashboard/tickets). Nota: e-mail não foi disparado para ${selectedTicket.userEmail}.`,
             ? `Guardada no painel do cliente (/dashboard/tickets) e enviada por e-mail para ${sentList}.`
-          : `Guardada no painel do cliente (/dashboard/tickets). Nota: e-mail não foi disparado para ${sentList}.`,
+            : `Guardada no painel do cliente (/dashboard/tickets). Nota: e-mail não foi disparado para ${sentList}.`,
           type: data.emailDispatched ? 'success' : 'warning',
         });
     } else {
@@ -1021,12 +1019,9 @@ const handleUpdateOrderStatus = (id: string, newStatus: ServiceOrder['status']) 
         const allUsers = auth.getUsers();
         const matchedUser = allUsers.find(u => u.email.toLowerCase() === clientEmail.toLowerCase());
         
-        if (matchedUser) {
-          if (detectedPlan) {
-            auth.updatePlan(matchedUser.id, detectedPlan);
-          }
-          auth.updateUserStatus(matchedUser.id, 'active');
-          setUsers(auth.getUsers());
+      if (matchedUser) {
+        if (detectedPlan) {
+          auth.updatePlan(matchedUser.id, detectedPlan);
         }
         auth.updateUserStatus(matchedUser.id, 'active');
         if (typeof window !== 'undefined') {
@@ -1037,65 +1032,65 @@ const handleUpdateOrderStatus = (id: string, newStatus: ServiceOrder['status']) 
         setUsers(auth.getUsers());
       }
 
-      // Sincronizar também no backend MongoDB
-      fetch(apiEndpoint('/api/users'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'update_plan',
-          email: clientEmail,
-          plan: detectedPlan || 'basic',
-          status: 'active',
-          dueDate: renewalDueDay
-        })
-      }).catch(err => console.error('Erro ao sincronizar plano:', err));
+    // Sincronizar também no backend MongoDB
+    fetch(apiEndpoint('/api/users'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'update_plan',
+        email: clientEmail,
+        plan: detectedPlan || 'basic',
+        status: 'active',
+        dueDate: renewalDueDay
+      })
+    }).catch(err => console.error('Erro ao sincronizar plano:', err));
 
-      // Ativar sites pendentes deste cliente
-      const clientSites = sites.filter(s => s.userEmail?.toLowerCase() === clientEmail.toLowerCase() && s.status === 'pending');
-      clientSites.forEach(s => {
-        handleUpdateSiteStatus(s.id, 'active');
-      });
-
-      setToastMsg({
-        title: '✅ Pedido Aprovado com Sucesso!',
-        message: `O pedido #${id} foi aprovado. O plano ${detectedPlan ? detectedPlan.toUpperCase() : 'de Hospedagem'} de ${clientName} foi ativado com vencimento para daqui a 30 dias!`,
-        type: 'success'
-      });
-    } else {
-      setToastMsg({
-        title: `Status do Pedido Atualizado: #${id}`,
-        message: `O pedido foi alterado para: ${newStatus}`,
-        type: 'success'
-      });
-    }
-
-    // 1. Notificar o Administrador
-    addAdminNotification({
-      title: `Pedido ${newStatus === 'completed' ? 'Aprovado' : newStatus === 'cancelled' ? 'Cancelado' : 'Atualizado'}: #${id}`,
-      message: `O pedido #${id} do cliente ${clientName} foi alterado para: ${newStatus}.`,
-      type: newStatus === 'completed' ? 'order_approved' : newStatus === 'cancelled' ? 'order_cancelled' : 'order_updated',
-      userEmail: clientEmail,
-      userName: clientName,
-      link: '/admin?tab=orders'
+    // Ativar sites pendentes deste cliente
+    const clientSites = sites.filter(s => s.userEmail?.toLowerCase() === clientEmail.toLowerCase() && s.status === 'pending');
+    clientSites.forEach(s => {
+      handleUpdateSiteStatus(s.id, 'active');
     });
 
-    // 2. Disparar e-mail automático oficial de confirmação de pagamento para o cliente
-    const orderAmountVal = getOrderAmount(targetOrder);
-    const templateId = newStatus === 'completed' ? 'payment-confirmed' : newStatus === 'cancelled' ? 'order-cancelled' : 'order-status-changed';
-    dispatchMessage({
-      recipientEmail: clientEmail,
-      recipientName: clientName,
-      templateId,
-      variables: {
-        numero_pedido: targetOrder.id,
-        valor: `${orderAmountVal.toLocaleString('pt-MZ')} MT`,
-        data: new Date().toLocaleDateString('pt-BR'),
-        estado_pedido: newStatus === 'completed' ? 'Confirmado / Ativo' : newStatus === 'cancelled' ? 'Cancelado' : newStatus
-      },
-      isAutomatic: true,
-      eventType: newStatus === 'completed' ? 'payment_approved' : `order_${newStatus}`
+    setToastMsg({
+      title: '✅ Pedido Aprovado com Sucesso!',
+      message: `O pedido #${id} foi aprovado. O plano ${detectedPlan ? detectedPlan.toUpperCase() : 'de Hospedagem'} de ${clientName} foi ativado com vencimento para daqui a 30 dias!`,
+      type: 'success'
+    });
+  } else {
+    setToastMsg({
+      title: `Status do Pedido Atualizado: #${id}`,
+      message: `O pedido foi alterado para: ${newStatus}`,
+      type: 'success'
     });
   }
+
+  // 1. Notificar o Administrador
+  addAdminNotification({
+    title: `Pedido ${newStatus === 'completed' ? 'Aprovado' : newStatus === 'cancelled' ? 'Cancelado' : 'Atualizado'}: #${id}`,
+    message: `O pedido #${id} do cliente ${clientName} foi alterado para: ${newStatus}.`,
+    type: newStatus === 'completed' ? 'order_approved' : newStatus === 'cancelled' ? 'order_cancelled' : 'order_updated',
+    userEmail: clientEmail,
+    userName: clientName,
+    link: '/admin?tab=orders'
+  });
+
+  // 2. Disparar e-mail automático oficial de confirmação de pagamento para o cliente
+  const orderAmountVal = getOrderAmount(targetOrder);
+  const templateId = newStatus === 'completed' ? 'payment-confirmed' : newStatus === 'cancelled' ? 'order-cancelled' : 'order-status-changed';
+  dispatchMessage({
+    recipientEmail: clientEmail,
+    recipientName: clientName,
+    templateId,
+    variables: {
+      numero_pedido: targetOrder.id,
+      valor: `${orderAmountVal.toLocaleString('pt-MZ')} MT`,
+      data: new Date().toLocaleDateString('pt-BR'),
+      estado_pedido: newStatus === 'completed' ? 'Confirmado / Ativo' : newStatus === 'cancelled' ? 'Cancelado' : newStatus
+    },
+    isAutomatic: true,
+    eventType: newStatus === 'completed' ? 'payment_approved' : `order_${newStatus}`
+  });
+}
 };
 
 const handleUpdateSiteStatus = (id: string, newStatus: 'active' | 'pending' | 'suspended') => {
@@ -3303,7 +3298,7 @@ return (
                                       email: user.email,
                                       plan: newPl,
                                       status: user.status || 'active',
-                                      dueDate: user.dueDate || 28
+                                      ...(user.dueDate ? { dueDate: user.dueDate } : {})
                                     })
                                   }).catch(() => { });
                                   setToastMsg({
@@ -3336,22 +3331,35 @@ return (
                             {isTargetAdmin ? (
                               <span className="text-gray-400 font-mono text-xs">N/A</span>
                             ) : (
-                              <select
-                                value={user.dueDate || 29}
-                                onChange={(e) => {
-                                  const newDay = Number(e.target.value);
-                                  auth.updateUserDueDate(user.id, newDay);
-                                  setUsers(prev => prev.map(u => u.id === user.id ? { ...u, dueDate: newDay } : u));
-                                }}
-                                className="bg-gray-50 hover:bg-gray-100 border border-gray-200 hover:border-gray-300 text-gray-800 text-[11px] sm:text-xs font-bold rounded-lg px-2 py-1 outline-none focus:ring-2 focus:ring-primary-500 cursor-pointer"
-                                title="Alterar dia de vencimento mensal"
-                              >
-                                {Array.from({ length: 31 }, (_, i) => i + 1).map(day => (
-                                  <option key={day} value={day}>
-                                    Dia {day}
-                                  </option>
-                                ))}
-                              </select>
+                              <div className="flex flex-col gap-0.5">
+                                <select
+                                  value={user.dueDate ? String(user.dueDate) : ''}
+                                  onChange={(e) => {
+                                    if (!e.target.value) return;
+                                    const newDay = Number(e.target.value);
+                                    auth.updateUserDueDate(user.id, newDay);
+                                    setUsers(prev => prev.map(u => u.id === user.id ? { ...u, dueDate: newDay, dueDateCustomized: true } : u));
+                                  }}
+                                  className="bg-gray-50 hover:bg-gray-100 border border-gray-200 hover:border-gray-300 text-gray-800 text-[11px] sm:text-xs font-bold rounded-lg px-2 py-1 outline-none focus:ring-2 focus:ring-primary-500 cursor-pointer"
+                                  title="Alterar dia de vencimento mensal"
+                                >
+                                  <option value="">Sem vencimento</option>
+                                  {Array.from({ length: 31 }, (_, i) => i + 1).map(day => (
+                                    <option key={day} value={String(day)}>
+                                      Dia {day}
+                                    </option>
+                                  ))}
+                                </select>
+                                {user.nextBillingDate ? (
+                                  <span className={`text-[10px] font-semibold ${user.isBillingOverdue ? 'text-rose-600' : 'text-gray-500'}`}>
+                                    {user.billingTruthLabel || ''}
+                                  </span>
+                                ) : user.billingTruthLabel ? (
+                                  <span className="text-[10px] text-amber-600 font-medium">
+                                    {user.billingTruthLabel}
+                                  </span>
+                                ) : null}
+                              </div>
                             )}
                           </td>
                           <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
@@ -3407,1490 +3415,1461 @@ return (
                                 <Key className="h-3 w-3 sm:h-4 sm:w-4" />
                               </button>
 
-                      <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
-                        <div className="flex flex-col gap-1">
-                          <select
-                            value={user.plan || 'none'}
-                            onChange={(e) => {
-                              const newPl = e.target.value as 'none' | 'basic' | 'pro' | 'enterprise';
-                              auth.updatePlan(user.id, newPl);
-                              setUsers(prev => prev.map(u => u.id === user.id ? { ...u, plan: newPl } : u));
-                              fetch(apiEndpoint('/api/users'), {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({
-                                  action: 'update_plan',
-                                  email: user.email,
-                                  plan: newPl,
-                                  status: user.status || 'active',
-                                  ...(user.dueDate ? { dueDate: user.dueDate } : {})
-                                })
-                              }).catch(() => {});
-                              setToastMsg({
-                                title: 'Plano Atualizado',
-                                message: `Plano de ${user.name} alterado para ${newPl === 'basic' ? 'Básico' : newPl === 'pro' ? 'Profissional' : newPl === 'enterprise' ? 'Empresarial' : 'Nenhum'}.`,
-                                type: 'success'
-                              });
-                            }}
-                            className="bg-gray-50 hover:bg-gray-100 border border-gray-200 text-gray-800 text-[11px] sm:text-xs font-bold rounded-lg px-2 py-1 outline-none focus:ring-2 focus:ring-primary-500 cursor-pointer"
-                            title="Alterar plano de hospedagem"
-                          >
-                            <option value="none">⚪ Sem Plano</option>
-                            <option value="basic">⭐ Plano Básico</option>
-                            <option value="pro">🚀 Plano Profissional</option>
-                            <option value="enterprise">🏢 Plano Empresarial</option>
-                          </select>
-
                               {!isTargetAdmin && (
                                 <button
                                   onClick={() => {
-                                    setConfirmModalData({
-                                      isOpen: true,
-                                      title: 'Eliminar Utilizador',
-                                      message: `Tem certeza que deseja eliminar permanentemente o utilizador "${user.name}" (${user.email})?`,
-                                      variant: 'danger',
-                                      onConfirm: async () => {
-                                        auth.deleteUser(user.id, user.email);
-                                        setUsers(auth.getUsers());
-                                        setConfirmModalData(null);
-                                        setToastMsg({ title: 'Utilizador Eliminado', message: `O utilizador ${user.name} foi removido da plataforma.`, type: 'success' });
-                                      }
-                                    });
+                                    const currentSt = user.status || 'active';
+                                    const newStatus = currentSt === 'suspended' ? 'active' : 'suspended';
+                                    auth.updateUserStatus(user.id, newStatus);
+                                    setUsers(prev => prev.map(u => u.id === user.id ? { ...u, status: newStatus } : u));
                                   }}
-                                  className="p-1 sm:p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-md transition cursor-pointer"
-                                  title="Eliminar utilizador"
+                                  className={`px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-md text-[9px] sm:text-xs font-semibold transition ${
+                                    (user.status || 'active') === 'suspended'
+                                      ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                                      : 'bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200'
+                                  }`}
                                 >
-                                  <Trash2 className="h-3 w-3 sm:h-4 sm:w-4" />
+                                  {(user.status || 'active') === 'suspended' ? 'Reativar' : 'Suspender'}
                                 </button>
                               )}
-                            </div>
-                          </td>
-                        </tr>
-                      );
+
+                                  {!isTargetAdmin && (
+                                    <button
+                                      onClick={() => {
+                                        setConfirmModalData({
+                                          isOpen: true,
+                                          title: 'Eliminar Utilizador',
+                                          message: `Tem certeza que deseja eliminar permanentemente o utilizador "${user.name}" (${user.email})?`,
+                                          variant: 'danger',
+                                          onConfirm: async () => {
+                                            auth.deleteUser(user.id, user.email);
+                                            setUsers(auth.getUsers());
+                                            setConfirmModalData(null);
+                                            setToastMsg({ title: 'Utilizador Eliminado', message: `O utilizador ${user.name} foi removido da plataforma.`, type: 'success' });
+                                          }
+                                        });
+                                      }}
+                                      className="p-1 sm:p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-md transition cursor-pointer"
+                                      title="Eliminar utilizador"
+                                    >
+                                      <Trash2 className="h-3 w-3 sm:h-4 sm:w-4" />
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                            );
                     })}
-                  </tbody>
-                </table>
+                          </tbody>
+                        </table>
               </div>
             )}
-          </div>
+              </div>
 
           {/* ===== ACADEMIA - GESTÃO ADMIN ===== */}
-          <div className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6 shadow-sm mb-6 sm:mb-8">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 sm:mb-6">
-              <div>
-                <h2 className="text-lg sm:text-xl font-bold text-gray-900 flex items-center space-x-2">
-                  <BookOpen className="h-5 w-5 sm:h-6 sm:w-6 text-indigo-600" />
-                  <span>Academia Web - Gestão de Cursos</span>
-                </h2>
-                <p className="text-[10px] sm:text-sm text-gray-500 mt-1">Pagamentos de cursos, alunos inscritos e certificados emitidos</p>
+            <div className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6 shadow-sm mb-6 sm:mb-8">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 sm:mb-6">
+                <div>
+                  <h2 className="text-lg sm:text-xl font-bold text-gray-900 flex items-center space-x-2">
+                    <BookOpen className="h-5 w-5 sm:h-6 sm:w-6 text-indigo-600" />
+                    <span>Academia Web - Gestão de Cursos</span>
+                  </h2>
+                  <p className="text-[10px] sm:text-sm text-gray-500 mt-1">Pagamentos de cursos, alunos inscritos e certificados emitidos</p>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <a
+                    href="/verify-certificate"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 rounded-lg text-xs font-semibold transition"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    <span>Portal de Verificação</span>
+                  </a>
+                </div>
               </div>
-              <div className="flex items-center space-x-2">
-                <a
-                  href="/verify-certificate"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 rounded-lg text-xs font-semibold transition"
-                >
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  <span>Portal de Verificação</span>
-                </a>
-              </div>
-            </div>
 
-            {/* KPI Cards */}
-            <div className="grid grid-cols-3 gap-3 mb-5">
-              <div className="bg-indigo-50 border border-indigo-100 rounded-xl p-3 text-center">
-                <p className="text-xl sm:text-2xl font-extrabold text-indigo-700">
-                  {orders.filter(o => o.serviceName?.toLowerCase().includes('curso')).length}
-                </p>
-                <p className="text-[10px] sm:text-xs text-indigo-600 font-semibold mt-0.5">Pagamentos</p>
+              {/* KPI Cards */}
+              <div className="grid grid-cols-3 gap-3 mb-5">
+                <div className="bg-indigo-50 border border-indigo-100 rounded-xl p-3 text-center">
+                  <p className="text-xl sm:text-2xl font-extrabold text-indigo-700">
+                    {orders.filter(o => o.serviceName?.toLowerCase().includes('curso')).length}
+                  </p>
+                  <p className="text-[10px] sm:text-xs text-indigo-600 font-semibold mt-0.5">Pagamentos</p>
+                </div>
+                <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-3 text-center">
+                  <p className="text-xl sm:text-2xl font-extrabold text-emerald-700">{academyEnrollments.length}</p>
+                  <p className="text-[10px] sm:text-xs text-emerald-600 font-semibold mt-0.5">Inscrições</p>
+                </div>
+                <div className="bg-purple-50 border border-purple-100 rounded-xl p-3 text-center">
+                  <p className="text-xl sm:text-2xl font-extrabold text-purple-700">{academyCertificates.length}</p>
+                  <p className="text-[10px] sm:text-xs text-purple-600 font-semibold mt-0.5">Certificados</p>
+                </div>
               </div>
-              <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-3 text-center">
-                <p className="text-xl sm:text-2xl font-extrabold text-emerald-700">{academyEnrollments.length}</p>
-                <p className="text-[10px] sm:text-xs text-emerald-600 font-semibold mt-0.5">Inscrições</p>
-              </div>
-              <div className="bg-purple-50 border border-purple-100 rounded-xl p-3 text-center">
-                <p className="text-xl sm:text-2xl font-extrabold text-purple-700">{academyCertificates.length}</p>
-                <p className="text-[10px] sm:text-xs text-purple-600 font-semibold mt-0.5">Certificados</p>
-              </div>
-            </div>
 
-            {/* Tabs */}
-            <div className="flex space-x-1 bg-gray-100 rounded-xl p-1 mb-5">
-              {[
-                { id: 'orders', label: '💳 Pagamentos' },
-                { id: 'enrollments', label: '📋 Inscrições' },
-                { id: 'certificates', label: '🏆 Certificados' },
-              ].map(tab => (
-                <button
-                  key={tab.id}
-                  onClick={() => setAcademyTab(tab.id as any)}
-                  className={`flex-1 py-2 px-2 text-[11px] sm:text-xs font-semibold rounded-lg transition cursor-pointer ${academyTab === tab.id
-                    ? 'bg-white text-gray-900 shadow-sm'
-                    : 'text-gray-500 hover:text-gray-700'
-                    }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+              {/* Tabs */}
+              <div className="flex space-x-1 bg-gray-100 rounded-xl p-1 mb-5">
+                {[
+                  { id: 'orders', label: '💳 Pagamentos' },
+                  { id: 'enrollments', label: '📋 Inscrições' },
+                  { id: 'certificates', label: '🏆 Certificados' },
+                ].map(tab => (
+                  <button
+                    key={tab.id}
+                    onClick={() => setAcademyTab(tab.id as any)}
+                    className={`flex-1 py-2 px-2 text-[11px] sm:text-xs font-semibold rounded-lg transition cursor-pointer ${academyTab === tab.id
+                      ? 'bg-white text-gray-900 shadow-sm'
+                      : 'text-gray-500 hover:text-gray-700'
+                      }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
 
-            {/* Tab: Pagamentos de Cursos */}
-            {academyTab === 'orders' && (
-              <>
-                {orders.filter(o => o.serviceName?.toLowerCase().includes('curso')).length === 0 ? (
-                  <div className="text-center py-10">
-                    <BookOpen className="h-10 w-10 text-gray-300 mx-auto mb-3" />
-                    <p className="text-sm font-semibold text-gray-500">Nenhum pagamento de curso registado</p>
-                    <p className="text-xs text-gray-400 mt-1">Os pagamentos de 500 MT aparecerão aqui após o checkout</p>
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
-                    <table className="w-full min-w-[600px] text-sm">
-                      <thead>
-                        <tr className="border-b border-gray-100">
-                          <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Aluno</th>
-                          <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Curso</th>
-                          <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Valor</th>
-                          <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Método</th>
-                          <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Estado</th>
-                          <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Data</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-50">
-                        {orders.filter(o => o.serviceName?.toLowerCase().includes('curso')).map(order => (
-                          <tr key={order.id} className="hover:bg-gray-50 transition">
-                            <td className="py-3 px-2">
-                              <p className="font-semibold text-gray-900 text-xs">{order.clientName}</p>
-                              <p className="text-[10px] text-gray-400">{order.clientEmail}</p>
-                            </td>
-                            <td className="py-3 px-2 text-xs text-gray-700 max-w-[180px] truncate">{order.serviceName}</td>
-                            <td className="py-3 px-2 text-xs font-bold text-emerald-700">{formatPrice(order.amount || 0)}</td>
-                            <td className="py-3 px-2">{renderPaymentMethodBadge(order.paymentMethod)}</td>
-                            <td className="py-3 px-2">
-                              <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${order.status === 'completed' ? 'bg-emerald-100 text-emerald-700' :
-                                order.status === 'pending' ? 'bg-amber-100 text-amber-700' :
-                                  'bg-blue-100 text-blue-700'
-                                }`}>
-                                {order.status === 'completed' ? '✓ Pago' : order.status === 'pending' ? '⏳ Pendente' : '🔄 Em progresso'}
-                              </span>
-                            </td>
-                            <td className="py-3 px-2 text-[10px] text-gray-400">{new Date(order.createdAt).toLocaleDateString('pt-MZ')}</td>
+              {/* Tab: Pagamentos de Cursos */}
+              {academyTab === 'orders' && (
+                <>
+                  {orders.filter(o => o.serviceName?.toLowerCase().includes('curso')).length === 0 ? (
+                    <div className="text-center py-10">
+                      <BookOpen className="h-10 w-10 text-gray-300 mx-auto mb-3" />
+                      <p className="text-sm font-semibold text-gray-500">Nenhum pagamento de curso registado</p>
+                      <p className="text-xs text-gray-400 mt-1">Os pagamentos de 500 MT aparecerão aqui após o checkout</p>
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
+                      <table className="w-full min-w-[600px] text-sm">
+                        <thead>
+                          <tr className="border-b border-gray-100">
+                            <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Aluno</th>
+                            <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Curso</th>
+                            <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Valor</th>
+                            <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Método</th>
+                            <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Estado</th>
+                            <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Data</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </>
-            )}
+                        </thead>
+                        <tbody className="divide-y divide-gray-50">
+                          {orders.filter(o => o.serviceName?.toLowerCase().includes('curso')).map(order => (
+                            <tr key={order.id} className="hover:bg-gray-50 transition">
+                              <td className="py-3 px-2">
+                                <p className="font-semibold text-gray-900 text-xs">{order.clientName}</p>
+                                <p className="text-[10px] text-gray-400">{order.clientEmail}</p>
+                              </td>
+                              <td className="py-3 px-2 text-xs text-gray-700 max-w-[180px] truncate">{order.serviceName}</td>
+                              <td className="py-3 px-2 text-xs font-bold text-emerald-700">{formatPrice(order.amount || 0)}</td>
+                              <td className="py-3 px-2">{renderPaymentMethodBadge(order.paymentMethod)}</td>
+                              <td className="py-3 px-2">
+                                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${order.status === 'completed' ? 'bg-emerald-100 text-emerald-700' :
+                                  order.status === 'pending' ? 'bg-amber-100 text-amber-700' :
+                                    'bg-blue-100 text-blue-700'
+                                  }`}>
+                                  {order.status === 'completed' ? '✓ Pago' : order.status === 'pending' ? '⏳ Pendente' : '🔄 Em progresso'}
+                                </span>
+                              </td>
+                              <td className="py-3 px-2 text-[10px] text-gray-400">{new Date(order.createdAt).toLocaleDateString('pt-MZ')}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </>
+              )}
 
-            {/* Tab: Inscrições */}
-            {academyTab === 'enrollments' && (
-              <>
-                {academyEnrollments.length === 0 ? (
-                  <div className="text-center py-10">
-                    <Users className="h-10 w-10 text-gray-300 mx-auto mb-3" />
-                    <p className="text-sm font-semibold text-gray-500">Nenhuma inscrição registada</p>
-                    <p className="text-xs text-gray-400 mt-1">As inscrições de alunos aparecerão aqui automaticamente</p>
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[500px] text-sm">
-                      <thead>
-                        <tr className="border-b border-gray-100">
-                          <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Aluno</th>
-                          <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Curso</th>
-                          <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Progresso</th>
-                          <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Data</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-50">
-                        {academyEnrollments.map((enr: any, i: number) => (
-                          <tr key={enr.id || i} className="hover:bg-gray-50 transition">
-                            <td className="py-3 px-2">
-                              <p className="font-semibold text-gray-900 text-xs">{enr.userName || enr.userEmail}</p>
-                              <p className="text-[10px] text-gray-400">{enr.userEmail}</p>
-                            </td>
-                            <td className="py-3 px-2 text-xs text-gray-700">{enr.courseTitle || enr.courseId}</td>
-                            <td className="py-3 px-2">
-                              <div className="flex items-center space-x-2">
-                                <div className="w-20 bg-gray-100 rounded-full h-1.5 overflow-hidden">
-                                  <div className="bg-indigo-500 h-1.5 rounded-full" style={{ width: `${enr.progress || 0}%` }} />
+              {/* Tab: Inscrições */}
+              {academyTab === 'enrollments' && (
+                <>
+                  {academyEnrollments.length === 0 ? (
+                    <div className="text-center py-10">
+                      <Users className="h-10 w-10 text-gray-300 mx-auto mb-3" />
+                      <p className="text-sm font-semibold text-gray-500">Nenhuma inscrição registada</p>
+                      <p className="text-xs text-gray-400 mt-1">As inscrições de alunos aparecerão aqui automaticamente</p>
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[500px] text-sm">
+                        <thead>
+                          <tr className="border-b border-gray-100">
+                            <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Aluno</th>
+                            <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Curso</th>
+                            <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Progresso</th>
+                            <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Data</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-50">
+                          {academyEnrollments.map((enr: any, i: number) => (
+                            <tr key={enr.id || i} className="hover:bg-gray-50 transition">
+                              <td className="py-3 px-2">
+                                <p className="font-semibold text-gray-900 text-xs">{enr.userName || enr.userEmail}</p>
+                                <p className="text-[10px] text-gray-400">{enr.userEmail}</p>
+                              </td>
+                              <td className="py-3 px-2 text-xs text-gray-700">{enr.courseTitle || enr.courseId}</td>
+                              <td className="py-3 px-2">
+                                <div className="flex items-center space-x-2">
+                                  <div className="w-20 bg-gray-100 rounded-full h-1.5 overflow-hidden">
+                                    <div className="bg-indigo-500 h-1.5 rounded-full" style={{ width: `${enr.progress || 0}%` }} />
+                                  </div>
+                                  <span className="text-[10px] text-gray-500 font-semibold">{enr.progress || 0}%</span>
                                 </div>
-                                <span className="text-[10px] text-gray-500 font-semibold">{enr.progress || 0}%</span>
-                              </div>
-                            </td>
-                            <td className="py-3 px-2 text-[10px] text-gray-400">{new Date(enr.enrolledAt || enr.createdAt).toLocaleDateString('pt-MZ')}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </>
-            )}
+                              </td>
+                              <td className="py-3 px-2 text-[10px] text-gray-400">{new Date(enr.enrolledAt || enr.createdAt).toLocaleDateString('pt-MZ')}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </>
+              )}
 
-            {/* Tab: Certificados */}
-            {academyTab === 'certificates' && (
-              <>
-                {academyCertificates.length === 0 ? (
-                  <div className="text-center py-10">
-                    <ShieldCheck className="h-10 w-10 text-gray-300 mx-auto mb-3" />
-                    <p className="text-sm font-semibold text-gray-500">Nenhum certificado emitido</p>
-                    <p className="text-xs text-gray-400 mt-1">Os certificados emitidos após conclusão do curso aparecerão aqui</p>
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[500px] text-sm">
-                      <thead>
-                        <tr className="border-b border-gray-100">
-                          <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Código</th>
-                          <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Aluno</th>
-                          <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Curso</th>
-                          <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Data</th>
-                          <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Ação</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-50">
-                        {academyCertificates.map((cert: any, i: number) => (
-                          <tr key={cert.id || i} className="hover:bg-gray-50 transition">
-                            <td className="py-3 px-2 font-mono text-[10px] text-purple-700 font-bold">{cert.certificateNumber}</td>
-                            <td className="py-3 px-2">
-                              <p className="font-semibold text-gray-900 text-xs">{cert.userName || cert.userEmail}</p>
-                              <p className="text-[10px] text-gray-400">{cert.userEmail}</p>
-                            </td>
-                            <td className="py-3 px-2 text-xs text-gray-700">{cert.courseTitle}</td>
-                            <td className="py-3 px-2 text-[10px] text-gray-400">{new Date(cert.completionDate || cert.createdAt).toLocaleDateString('pt-MZ')}</td>
-                            <td className="py-3 px-2">
-                              <a
-                                href={`/verify-certificate?code=${cert.certificateNumber}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center space-x-1 text-[10px] text-indigo-600 hover:underline font-semibold"
-                              >
-                                <ExternalLink className="h-3 w-3" />
-                                <span>Verificar</span>
-                              </a>
-                            </td>
+              {/* Tab: Certificados */}
+              {academyTab === 'certificates' && (
+                <>
+                  {academyCertificates.length === 0 ? (
+                    <div className="text-center py-10">
+                      <ShieldCheck className="h-10 w-10 text-gray-300 mx-auto mb-3" />
+                      <p className="text-sm font-semibold text-gray-500">Nenhum certificado emitido</p>
+                      <p className="text-xs text-gray-400 mt-1">Os certificados emitidos após conclusão do curso aparecerão aqui</p>
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[500px] text-sm">
+                        <thead>
+                          <tr className="border-b border-gray-100">
+                            <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Código</th>
+                            <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Aluno</th>
+                            <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Curso</th>
+                            <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Data</th>
+                            <th className="text-left py-2.5 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Ação</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-
-          {/* Gestão de Pedidos de Serviços */}
-          <div id="sec-pedidos" className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6 shadow-sm mb-6 sm:mb-8 scroll-mt-28">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 sm:mb-6">
-              <div>
-                <h2 className="text-lg sm:text-xl font-bold text-gray-900 flex items-center space-x-2">
-                  <ShoppingBag className="h-5 w-5 sm:h-6 sm:w-6 text-primary-600" />
-                  <span>Gestão de Pedidos & Serviços</span>
-                </h2>
-                <p className="text-[10px] sm:text-sm text-gray-500 mt-1">Acompanhamento de solicitações de hospedagem e criação de sites</p>
-              </div>
-              <div className="flex items-center space-x-1.5 sm:space-x-2 bg-primary-50 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg border border-primary-200 text-primary-700 font-semibold text-[10px] sm:text-xs">
-                <span>{orders.length} pedidos totais</span>
-              </div>
+                        </thead>
+                        <tbody className="divide-y divide-gray-50">
+                          {academyCertificates.map((cert: any, i: number) => (
+                            <tr key={cert.id || i} className="hover:bg-gray-50 transition">
+                              <td className="py-3 px-2 font-mono text-[10px] text-purple-700 font-bold">{cert.certificateNumber}</td>
+                              <td className="py-3 px-2">
+                                <p className="font-semibold text-gray-900 text-xs">{cert.userName || cert.userEmail}</p>
+                                <p className="text-[10px] text-gray-400">{cert.userEmail}</p>
+                              </td>
+                              <td className="py-3 px-2 text-xs text-gray-700">{cert.courseTitle}</td>
+                              <td className="py-3 px-2 text-[10px] text-gray-400">{new Date(cert.completionDate || cert.createdAt).toLocaleDateString('pt-MZ')}</td>
+                              <td className="py-3 px-2">
+                                <a
+                                  href={`/verify-certificate?code=${cert.certificateNumber}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center space-x-1 text-[10px] text-indigo-600 hover:underline font-semibold"
+                                >
+                                  <ExternalLink className="h-3 w-3" />
+                                  <span>Verificar</span>
+                                </a>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
 
-            {orders.length === 0 ? (
-              <div className="text-center py-8 sm:py-12">
-                <ShoppingBag className="h-12 w-12 sm:h-16 sm:w-16 text-gray-300 mx-auto mb-3 sm:mb-4" />
-                <h3 className="text-base sm:text-lg font-semibold text-gray-800 mb-1">Nenhum pedido de serviço recebido</h3>
-                <p className="text-[10px] sm:text-sm text-gray-500">Os pedidos efetuados no checkout aparecerão aqui</p>
+            {/* Gestão de Pedidos de Serviços */}
+            <div id="sec-pedidos" className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6 shadow-sm mb-6 sm:mb-8 scroll-mt-28">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 sm:mb-6">
+                <div>
+                  <h2 className="text-lg sm:text-xl font-bold text-gray-900 flex items-center space-x-2">
+                    <ShoppingBag className="h-5 w-5 sm:h-6 sm:w-6 text-primary-600" />
+                    <span>Gestão de Pedidos & Serviços</span>
+                  </h2>
+                  <p className="text-[10px] sm:text-sm text-gray-500 mt-1">Acompanhamento de solicitações de hospedagem e criação de sites</p>
+                </div>
+                <div className="flex items-center space-x-1.5 sm:space-x-2 bg-primary-50 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg border border-primary-200 text-primary-700 font-semibold text-[10px] sm:text-xs">
+                  <span>{orders.length} pedidos totais</span>
+                </div>
               </div>
-            ) : (
-              <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
-                <table className="w-full min-w-[600px] sm:min-w-0">
-                  <thead>
-                    <tr className="border-b border-gray-200 bg-gray-50/50">
-                      <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">ID / Data</th>
-                      <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500 hidden sm:table-cell">Cliente</th>
-                      <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Serviço</th>
-                      <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Valor / Método</th>
-                      <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Status</th>
-                      <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Ações</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {orders.map((order) => (
-                      <tr key={order.id} className="hover:bg-gray-50/80 transition">
-                        <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
-                          <span className="font-mono font-bold text-gray-900 text-[10px] sm:text-sm block">{order.id}</span>
-                          <span className="text-[9px] sm:text-xs text-gray-500 block">{new Date(order.createdAt).toLocaleDateString('pt-BR')}</span>
-                          <span className="text-[9px] sm:text-xs text-gray-400 font-mono block sm:hidden">{order.clientName}</span>
-                        </td>
-                        <td className="py-2.5 sm:py-3.5 px-2 sm:px-4 text-gray-600 text-[10px] sm:text-sm hidden sm:table-cell">
-                          <div>
-                            <span className="font-semibold text-gray-900 block">{order.clientName}</span>
-                            <span className="text-gray-500 text-xs block">{order.clientEmail}</span>
-                          </div>
-                        </td>
-                        <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
-                          <span className="font-semibold text-gray-900 text-[10px] sm:text-sm block">{order.serviceName}</span>
-                        </td>
-                        <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
-                          <span className="font-bold text-gray-900 text-[10px] sm:text-sm block">{getOrderAmount(order).toLocaleString('pt-MZ')} MT</span>
-                          <div className="mt-1">{renderPaymentMethodBadge(order.paymentMethod)}</div>
-                          {order.proofUrl && (
-                            <a
-                              href={order.proofUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded text-[9px] sm:text-[10px] font-semibold transition cursor-pointer"
-                              title="Ver / Baixar Comprovativo Bancário"
-                            >
-                              <FileText className="h-2.5 w-2.5 sm:h-3 sm:w-3 text-blue-600" />
-                              <span>Comprovativo</span>
-                              <ExternalLink className="h-2 w-2 text-blue-400" />
-                            </a>
-                          )}
-                        </td>
-                        <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
-                          <div className="flex flex-col gap-0.5">
-                            <select
-                              value={user.dueDate ? String(user.dueDate) : ''}
-                              onChange={(e) => {
-                                if (!e.target.value) return;
-                                const newDay = Number(e.target.value);
-                                auth.updateUserDueDate(user.id, newDay);
-                                setUsers(prev => prev.map(u => u.id === user.id ? { ...u, dueDate: newDay, dueDateCustomized: true } : u));
-                              }}
-                              className="bg-gray-50 hover:bg-gray-100 border border-gray-200 hover:border-gray-300 text-gray-800 text-[11px] sm:text-xs font-bold rounded-lg px-2 py-1 outline-none focus:ring-2 focus:ring-primary-500 cursor-pointer"
-                              title="Alterar dia de vencimento mensal"
-                            >
-                              <option value="">Sem vencimento</option>
-                              {Array.from({ length: 31 }, (_, i) => i + 1).map(day => (
-                                <option key={day} value={String(day)}>
-                                  Dia {day}
-                                </option>
-                              ))}
-                            </select>
-                            {user.nextBillingDate ? (
-                              <span className={`text-[10px] font-semibold ${user.isBillingOverdue ? 'text-rose-600' : 'text-gray-500'}`}>
-                                {user.billingTruthLabel || ''}
-                              </span>
-                            ) : user.billingTruthLabel ? (
-                              <span className="text-[10px] text-amber-600 font-medium">
-                                {user.billingTruthLabel}
-                              </span>
-                            ) : null}
-                          </div>
-                        </td>
-                        <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
-                          <div className="flex items-center gap-1.5">
-                            {order.status !== 'completed' ? (
-                              <button
-                                onClick={() => handleUpdateOrderStatus(order.id, 'completed')}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] sm:text-xs font-bold transition shadow-sm cursor-pointer whitespace-nowrap"
-                                title="Aprovar pedido e ativar plano imediatamente"
-                              >
-                                <CheckCircle2 className="h-3.5 w-3.5" />
-                                <span>Aprovar</span>
-                              </button>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 text-[10px] sm:text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                                <CheckCircle className="h-3 w-3 text-emerald-600" />
-                                <span>Ativo</span>
-                              </span>
-                            )}
+
+              {orders.length === 0 ? (
+                <div className="text-center py-8 sm:py-12">
+                  <ShoppingBag className="h-12 w-12 sm:h-16 sm:w-16 text-gray-300 mx-auto mb-3 sm:mb-4" />
+                  <h3 className="text-base sm:text-lg font-semibold text-gray-800 mb-1">Nenhum pedido de serviço recebido</h3>
+                  <p className="text-[10px] sm:text-sm text-gray-500">Os pedidos efetuados no checkout aparecerão aqui</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
+                  <table className="w-full min-w-[600px] sm:min-w-0">
+                    <thead>
+                      <tr className="border-b border-gray-200 bg-gray-50/50">
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">ID / Data</th>
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500 hidden sm:table-cell">Cliente</th>
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Serviço</th>
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Valor / Método</th>
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Status</th>
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Ações</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {orders.map((order) => (
+                        <tr key={order.id} className="hover:bg-gray-50/80 transition">
+                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
+                            <span className="font-mono font-bold text-gray-900 text-[10px] sm:text-sm block">{order.id}</span>
+                            <span className="text-[9px] sm:text-xs text-gray-500 block">{new Date(order.createdAt).toLocaleDateString('pt-BR')}</span>
+                            <span className="text-[9px] sm:text-xs text-gray-400 font-mono block sm:hidden">{order.clientName}</span>
+                          </td>
+                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-4 text-gray-600 text-[10px] sm:text-sm hidden sm:table-cell">
+                            <div>
+                              <span className="font-semibold text-gray-900 block">{order.clientName}</span>
+                              <span className="text-gray-500 text-xs block">{order.clientEmail}</span>
+                            </div>
+                          </td>
+                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
+                            <span className="font-semibold text-gray-900 text-[10px] sm:text-sm block">{order.serviceName}</span>
+                          </td>
+                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
+                            <span className="font-bold text-gray-900 text-[10px] sm:text-sm block">{getOrderAmount(order).toLocaleString('pt-MZ')} MT</span>
+                            <div className="mt-1">{renderPaymentMethodBadge(order.paymentMethod)}</div>
                             {order.proofUrl && (
                               <a
                                 href={order.proofUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="p-1 sm:p-1.5 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-md transition cursor-pointer"
-                                title="Abrir Comprovativo em nova aba"
+                                className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded text-[9px] sm:text-[10px] font-semibold transition cursor-pointer"
+                                title="Ver / Baixar Comprovativo Bancário"
                               >
-                                <ExternalLink className="h-3 w-3 sm:h-4 sm:w-4" />
+                                <FileText className="h-2.5 w-2.5 sm:h-3 sm:w-3 text-blue-600" />
+                                <span>Comprovativo</span>
+                                <ExternalLink className="h-2 w-2 text-blue-400" />
                               </a>
                             )}
-                            <button
-                              onClick={() => handleAdminDeleteOrder(order.id)}
-                              className="p-1 sm:p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-md transition cursor-pointer"
-                              title="Eliminar pedido"
+                          </td>
+                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
+                            <select
+                              value={order.status}
+                              onChange={(e) => handleUpdateOrderStatus(order.id, e.target.value as any)}
+                              className={`text-[9px] sm:text-xs font-bold rounded-lg px-2 py-1 border transition cursor-pointer ${
+                                order.status === 'completed' ? 'bg-emerald-50 text-emerald-800 border-emerald-300' :
+                                order.status === 'in_progress' ? 'bg-blue-50 text-blue-800 border-blue-300' :
+                                order.status === 'pending' ? 'bg-amber-50 text-amber-800 border-amber-300' :
+                                order.status === 'cancelled' ? 'bg-red-50 text-red-800 border-red-300' :
+                                'bg-gray-50 text-gray-800 border-gray-300'
+                              }`}
                             >
-                              <Trash2 className="h-3 w-3 sm:h-4 sm:w-4" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          {/* Gestão e Aprovação de Contas de E-mail Corporativo */}
-          <div id="sec-emails-aprovacao" className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6 shadow-sm mb-6 sm:mb-8 scroll-mt-28">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 sm:mb-6">
-              <div>
-                <h2 className="text-lg sm:text-xl font-bold text-gray-900 flex items-center space-x-2">
-                  <Mail className="h-5 w-5 sm:h-6 sm:w-6 text-primary-600" />
-                  <span>Gestão de E-mails Corporativos</span>
-                </h2>
-                <p className="text-[10px] sm:text-sm text-gray-500 mt-1">Aprove ou suspenda solicitações de caixas de e-mail corporativo</p>
-              </div>
-              <div className="flex items-center space-x-1.5 sm:space-x-2">
-                <span className="bg-amber-100 text-amber-800 text-[10px] sm:text-xs font-bold px-2 sm:px-3 py-1 sm:py-1.5 rounded-full border border-amber-300">
-                  {emails.filter(e => e.status === 'pending' || !e.status).length} Pendente(s)
-                </span>
-                <span className="bg-blue-100 text-blue-800 text-[10px] sm:text-xs font-bold px-2 sm:px-3 py-1 sm:py-1.5 rounded-full border border-blue-300">
-                  {emails.length} Totais
-                </span>
-              </div>
-            </div>
-
-            {emails.length === 0 ? (
-              <div className="text-center py-8 sm:py-12">
-                <Mail className="h-12 w-12 sm:h-16 sm:w-16 text-gray-300 mx-auto mb-3 sm:mb-4" />
-                <h3 className="text-base sm:text-lg font-semibold text-gray-800 mb-1">Nenhuma conta de email criada</h3>
-                <p className="text-[10px] sm:text-sm text-gray-500">As contas criadas pelos clientes no painel aparecerão aqui para aprovação</p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
-                <table className="w-full min-w-[600px] sm:min-w-0">
-                  <thead>
-                    <tr className="border-b border-gray-200 bg-gray-50/50">
-                      <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">E-mail</th>
-                      <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500 hidden sm:table-cell">Cliente</th>
-                      <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Armazenamento</th>
-                      <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500 hidden sm:table-cell">Data</th>
-                      <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Estado</th>
-                      <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Ações</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {emails.map((emailAcc) => {
-                      const isPending = emailAcc.status === 'pending' || !emailAcc.status;
-                      return (
-                        <tr key={emailAcc.id} className="hover:bg-gray-50/80 transition">
-                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
-                            <span className="font-mono font-bold text-gray-900 text-[10px] sm:text-sm block">{emailAcc.email}</span>
-                            <span className="text-[9px] sm:text-xs text-primary-600 font-semibold block sm:hidden">{emailAcc.userEmail || 'Cliente'}</span>
-                          </td>
-                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-4 text-[10px] sm:text-sm hidden sm:table-cell">
-                            <span className="font-semibold text-gray-900 block">{emailAcc.userEmail || 'Cliente Plataforma'}</span>
+                              <option value="pending">⏰ Pendente</option>
+                              <option value="in_progress">⚙️ Em Progresso</option>
+                              <option value="completed">✓ Concluído</option>
+                              <option value="cancelled">✗ Cancelado</option>
+                            </select>
                           </td>
                           <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
-                            <span className="font-bold text-gray-700 text-[10px] sm:text-xs">Partilhado</span>
-                            <div className="text-[9px] text-gray-400">Pool Migadu</div>
-                          </td>
-                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-4 text-[10px] sm:text-xs text-gray-500 hidden sm:table-cell">
-                            {emailAcc.createdAt ? new Date(emailAcc.createdAt).toLocaleDateString('pt-BR') : 'Hoje'}
-                          </td>
-                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
-                            <span className={`inline-block px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-xs font-bold ${emailAcc.status === 'active'
-                              ? 'bg-emerald-100 text-emerald-700 border border-emerald-200'
-                              : emailAcc.status === 'suspended'
-                                ? 'bg-red-100 text-red-700 border border-red-200'
-                                : 'bg-amber-100 text-amber-700 border border-amber-200'
-                              }`}>
-                              {emailAcc.status === 'active' ? '✓ Ativo' : emailAcc.status === 'suspended' ? '🛑 Suspenso' : '⏰ Pendente'}
-                            </span>
-                          </td>
-                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
-                            <div className="flex items-center space-x-1 sm:space-x-2">
-                              {isPending && (
+                            <div className="flex items-center gap-1.5">
+                              {order.status !== 'completed' ? (
                                 <button
-                                  onClick={() => {
-                                    dataManager.updateEmailStatus(emailAcc.id, 'active');
-                                    setEmails(prev => prev.map(e => e.id === emailAcc.id ? { ...e, status: 'active' } : e));
-                                    setToastMsg({ title: 'E-mail Aprovado', message: `A conta ${emailAcc.email} foi ativada com sucesso.`, type: 'success' });
-                                  }}
-                                  className="px-1.5 sm:px-3 py-1 sm:py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-[9px] sm:text-xs font-bold rounded-lg shadow-2xs transition flex items-center space-x-1 sm:space-x-1.5 cursor-pointer"
-                                  title="Aprovar e Ativar Conta de Email"
+                                  onClick={() => handleUpdateOrderStatus(order.id, 'completed')}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] sm:text-xs font-bold transition shadow-sm cursor-pointer whitespace-nowrap"
+                                  title="Aprovar pedido e ativar plano imediatamente"
                                 >
-                                  <CheckCircle className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                                  <span className="hidden sm:inline">Aprovar</span>
+                                  <CheckCircle2 className="h-3.5 w-3.5" />
+                                  <span>Aprovar</span>
                                 </button>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 text-[10px] sm:text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                                  <CheckCircle className="h-3 w-3 text-emerald-600" />
+                                  <span>Ativo</span>
+                                </span>
                               )}
-
+                              {order.proofUrl && (
+                                <a
+                                  href={order.proofUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="p-1 sm:p-1.5 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-md transition cursor-pointer"
+                                  title="Abrir Comprovativo em nova aba"
+                                >
+                                  <ExternalLink className="h-3 w-3 sm:h-4 sm:w-4" />
+                                </a>
+                              )}
                               <button
-                                onClick={() => {
-                                  dataManager.deleteEmail(emailAcc.id, emailAcc.userEmail, emailAcc.email);
-                                  setEmails(prev => prev.filter(e => e.id !== emailAcc.id));
-                                  setToastMsg({ title: 'E-mail Removido', message: `A conta ${emailAcc.email} foi removida.`, type: 'info' });
-                                }}
-                                className="p-1 sm:p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"
-                                title="Eliminar Conta de E-mail"
+                                onClick={() => handleAdminDeleteOrder(order.id)}
+                                className="p-1 sm:p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-md transition cursor-pointer"
+                                title="Eliminar pedido"
                               >
                                 <Trash2 className="h-3 w-3 sm:h-4 sm:w-4" />
                               </button>
                             </div>
                           </td>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
 
-          {/* Gestão de Tickets de Suporte (Helpdesk) */}
-          <div id="sec-tickets" className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6 shadow-sm mb-6 sm:mb-8 scroll-mt-28">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 sm:mb-6">
-              <div>
-                <h2 className="text-lg sm:text-xl font-bold text-gray-900 flex items-center space-x-2">
-                  <LifeBuoy className="h-5 w-5 sm:h-6 sm:w-6 text-primary-600" />
-                  <span>Central de Tickets de Suporte</span>
-                </h2>
-                <p className="text-[10px] sm:text-sm text-gray-500 mt-1">Atendimento ao cliente e chamados técnicos</p>
+            {/* Gestão e Aprovação de Contas de E-mail Corporativo */}
+            <div id="sec-emails-aprovacao" className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6 shadow-sm mb-6 sm:mb-8 scroll-mt-28">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 sm:mb-6">
+                <div>
+                  <h2 className="text-lg sm:text-xl font-bold text-gray-900 flex items-center space-x-2">
+                    <Mail className="h-5 w-5 sm:h-6 sm:w-6 text-primary-600" />
+                    <span>Gestão de E-mails Corporativos</span>
+                  </h2>
+                  <p className="text-[10px] sm:text-sm text-gray-500 mt-1">Aprove ou suspenda solicitações de caixas de e-mail corporativo</p>
+                </div>
+                <div className="flex items-center space-x-1.5 sm:space-x-2">
+                  <span className="bg-amber-100 text-amber-800 text-[10px] sm:text-xs font-bold px-2 sm:px-3 py-1 sm:py-1.5 rounded-full border border-amber-300">
+                    {emails.filter(e => e.status === 'pending' || !e.status).length} Pendente(s)
+                  </span>
+                  <span className="bg-blue-100 text-blue-800 text-[10px] sm:text-xs font-bold px-2 sm:px-3 py-1 sm:py-1.5 rounded-full border border-blue-300">
+                    {emails.length} Totais
+                  </span>
+                </div>
               </div>
 
-              <div className="flex items-center space-x-1.5 sm:space-x-2">
+              {emails.length === 0 ? (
+                <div className="text-center py-8 sm:py-12">
+                  <Mail className="h-12 w-12 sm:h-16 sm:w-16 text-gray-300 mx-auto mb-3 sm:mb-4" />
+                  <h3 className="text-base sm:text-lg font-semibold text-gray-800 mb-1">Nenhuma conta de email criada</h3>
+                  <p className="text-[10px] sm:text-sm text-gray-500">As contas criadas pelos clientes no painel aparecerão aqui para aprovação</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
+                  <table className="w-full min-w-[600px] sm:min-w-0">
+                    <thead>
+                      <tr className="border-b border-gray-200 bg-gray-50/50">
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">E-mail</th>
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500 hidden sm:table-cell">Cliente</th>
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Armazenamento</th>
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500 hidden sm:table-cell">Data</th>
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Estado</th>
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Ações</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {emails.map((emailAcc) => {
+                        const isPending = emailAcc.status === 'pending' || !emailAcc.status;
+                        return (
+                          <tr key={emailAcc.id} className="hover:bg-gray-50/80 transition">
+                            <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
+                              <span className="font-mono font-bold text-gray-900 text-[10px] sm:text-sm block">{emailAcc.email}</span>
+                              <span className="text-[9px] sm:text-xs text-primary-600 font-semibold block sm:hidden">{emailAcc.userEmail || 'Cliente'}</span>
+                            </td>
+                            <td className="py-2.5 sm:py-3.5 px-2 sm:px-4 text-[10px] sm:text-sm hidden sm:table-cell">
+                              <span className="font-semibold text-gray-900 block">{emailAcc.userEmail || 'Cliente Plataforma'}</span>
+                            </td>
+                            <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
+                              <span className="font-bold text-gray-700 text-[10px] sm:text-xs">Partilhado</span>
+                              <div className="text-[9px] text-gray-400">Pool Migadu</div>
+                            </td>
+                            <td className="py-2.5 sm:py-3.5 px-2 sm:px-4 text-[10px] sm:text-xs text-gray-500 hidden sm:table-cell">
+                              {emailAcc.createdAt ? new Date(emailAcc.createdAt).toLocaleDateString('pt-BR') : 'Hoje'}
+                            </td>
+                            <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
+                              <span className={`inline-block px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-xs font-bold ${emailAcc.status === 'active'
+                                ? 'bg-emerald-100 text-emerald-700 border border-emerald-200'
+                                : emailAcc.status === 'suspended'
+                                  ? 'bg-red-100 text-red-700 border border-red-200'
+                                  : 'bg-amber-100 text-amber-700 border border-amber-200'
+                                }`}>
+                                {emailAcc.status === 'active' ? '✓ Ativo' : emailAcc.status === 'suspended' ? '🛑 Suspenso' : '⏰ Pendente'}
+                              </span>
+                            </td>
+                            <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
+                              <div className="flex items-center space-x-1 sm:space-x-2">
+                                {isPending && (
+                                  <button
+                                    onClick={() => {
+                                      dataManager.updateEmailStatus(emailAcc.id, 'active');
+                                      setEmails(prev => prev.map(e => e.id === emailAcc.id ? { ...e, status: 'active' } : e));
+                                      setToastMsg({ title: 'E-mail Aprovado', message: `A conta ${emailAcc.email} foi ativada com sucesso.`, type: 'success' });
+                                    }}
+                                    className="px-1.5 sm:px-3 py-1 sm:py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-[9px] sm:text-xs font-bold rounded-lg shadow-2xs transition flex items-center space-x-1 sm:space-x-1.5 cursor-pointer"
+                                    title="Aprovar e Ativar Conta de Email"
+                                  >
+                                    <CheckCircle className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                                    <span className="hidden sm:inline">Aprovar</span>
+                                  </button>
+                                )}
+
+                                <button
+                                  onClick={() => {
+                                    dataManager.deleteEmail(emailAcc.id, emailAcc.userEmail, emailAcc.email);
+                                    setEmails(prev => prev.filter(e => e.id !== emailAcc.id));
+                                    setToastMsg({ title: 'E-mail Removido', message: `A conta ${emailAcc.email} foi removida.`, type: 'info' });
+                                  }}
+                                  className="p-1 sm:p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"
+                                  title="Eliminar Conta de E-mail"
+                                >
+                                  <Trash2 className="h-3 w-3 sm:h-4 sm:w-4" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            {/* Gestão de Tickets de Suporte (Helpdesk) */}
+            <div id="sec-tickets" className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6 shadow-sm mb-6 sm:mb-8 scroll-mt-28">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 sm:mb-6">
+                <div>
+                  <h2 className="text-lg sm:text-xl font-bold text-gray-900 flex items-center space-x-2">
+                    <LifeBuoy className="h-5 w-5 sm:h-6 sm:w-6 text-primary-600" />
+                    <span>Central de Tickets de Suporte</span>
+                  </h2>
+                  <p className="text-[10px] sm:text-sm text-gray-500 mt-1">Atendimento ao cliente e chamados técnicos</p>
+                </div>
+
+                <div className="flex items-center space-x-1.5 sm:space-x-2">
+                  <span className="bg-amber-100 text-amber-800 text-[10px] sm:text-xs font-bold px-2 sm:px-3 py-1 sm:py-1.5 rounded-full border border-amber-300">
+                    {tickets.filter(t => t.status === 'open' || t.status === 'in_progress').length} Pendente(s)
+                  </span>
+                  <span className="bg-blue-100 text-blue-800 text-[10px] sm:text-xs font-bold px-2 sm:px-3 py-1 sm:py-1.5 rounded-full border border-blue-300">
+                    {tickets.length} Totais
+                  </span>
+                </div>
+              </div>
+
+              {/* Filtros e Busca de Tickets */}
+              <div className="flex flex-col sm:flex-row justify-between items-center gap-3 sm:gap-4 mb-4 sm:mb-6 pt-3 sm:pt-4 border-t border-gray-100">
+                <div className="relative w-full sm:w-80">
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-3.5 w-3.5 sm:h-4 sm:w-4 text-gray-400" />
+                  <input
+                    type="text"
+                    value={ticketSearchTerm}
+                    onChange={(e) => setTicketSearchTerm(e.target.value)}
+                    placeholder="Buscar ticket..."
+                    className="w-full pl-9 sm:pl-9 pr-3 sm:pr-4 py-1.5 sm:py-2 bg-gray-50 border border-gray-200 rounded-lg text-[10px] sm:text-sm outline-none focus:ring-2 focus:ring-primary-500"
+                  />
+                </div>
+
+                <div className="flex items-center space-x-1 sm:space-x-1.5 w-full sm:w-auto overflow-x-auto">
+                  <button
+                    onClick={() => setTicketFilterStatus('all')}
+                    className={`px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg text-[10px] sm:text-xs font-semibold transition cursor-pointer ${ticketFilterStatus === 'all' ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                      }`}
+                  >
+                    Todos ({tickets.length})
+                  </button>
+                  <button
+                    onClick={() => setTicketFilterStatus('open')}
+                    className={`px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg text-[10px] sm:text-xs font-semibold transition cursor-pointer ${ticketFilterStatus === 'open' ? 'bg-amber-500 text-white' : 'bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200'
+                      }`}
+                  >
+                    Abertos ({tickets.filter(t => t.status === 'open' || t.status === 'in_progress').length})
+                  </button>
+                  <button
+                    onClick={() => setTicketFilterStatus('answered')}
+                    className={`px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg text-[10px] sm:text-xs font-semibold transition cursor-pointer ${ticketFilterStatus === 'answered' ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200'
+                      }`}
+                  >
+                    Respondidos ({tickets.filter(t => t.status === 'answered').length})
+                  </button>
+                  <button
+                    onClick={() => setTicketFilterStatus('closed')}
+                    className={`px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg text-[10px] sm:text-xs font-semibold transition cursor-pointer ${ticketFilterStatus === 'closed' ? 'bg-gray-700 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                      }`}
+                  >
+                    Fechados ({tickets.filter(t => t.status === 'closed').length})
+                  </button>
+                </div>
+              </div>
+
+              {tickets.length === 0 ? (
+                <div className="text-center py-8 sm:py-12">
+                  <LifeBuoy className="h-12 w-12 sm:h-16 sm:w-16 text-gray-300 mx-auto mb-3 sm:mb-4" />
+                  <h3 className="text-base sm:text-lg font-semibold text-gray-800 mb-1">Nenhum ticket registrado</h3>
+                  <p className="text-[10px] sm:text-sm text-gray-500">Os chamados abertos pelos clientes aparecerão aqui</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
+                  <table className="w-full min-w-[600px] sm:min-w-0">
+                    <thead>
+                      <tr className="border-b border-gray-200 bg-gray-50/50">
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">ID / Data</th>
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500 hidden sm:table-cell">Cliente</th>
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Assunto</th>
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500 hidden sm:table-cell">Prioridade</th>
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Status</th>
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Ações</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {tickets
+                        .filter(t => {
+                          const matchesSearch =
+                            t.subject.toLowerCase().includes(ticketSearchTerm.toLowerCase()) ||
+                            t.userName.toLowerCase().includes(ticketSearchTerm.toLowerCase()) ||
+                            t.userEmail.toLowerCase().includes(ticketSearchTerm.toLowerCase()) ||
+                            t.id.toLowerCase().includes(ticketSearchTerm.toLowerCase());
+                          if (ticketFilterStatus === 'open') return matchesSearch && (t.status === 'open' || t.status === 'in_progress');
+                          if (ticketFilterStatus === 'answered') return matchesSearch && t.status === 'answered';
+                          if (ticketFilterStatus === 'closed') return matchesSearch && t.status === 'closed';
+                          return matchesSearch;
+                        })
+                        .map((ticket) => (
+                          <tr key={ticket.id} className="hover:bg-gray-50/80 transition">
+                            <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
+                              <span className="font-mono font-bold text-gray-900 text-[10px] sm:text-sm block">{ticket.id}</span>
+                              <span className="text-[9px] sm:text-xs text-gray-400 block">{ticket.createdAt ? new Date(ticket.createdAt).toLocaleDateString('pt-MZ') : 'N/A'}</span>
+                              <span className="text-[9px] sm:text-xs text-gray-500 font-mono block sm:hidden">{ticket.userName}</span>
+                            </td>
+                            <td className="py-2.5 sm:py-3.5 px-2 sm:px-4 text-[10px] sm:text-sm hidden sm:table-cell">
+                              <span className="font-semibold text-gray-900 block">{ticket.userName}</span>
+                              <span className="text-gray-500 text-xs block">{ticket.userEmail}</span>
+                            </td>
+                            <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
+                              <span className="font-bold text-gray-900 text-[10px] sm:text-sm block">{ticket.subject.length > 25 ? ticket.subject.substring(0, 25) + '...' : ticket.subject}</span>
+                              <span className="text-[9px] sm:text-[11px] font-semibold text-gray-500 uppercase">{ticket.category}</span>
+                            </td>
+                            <td className="py-2.5 sm:py-3.5 px-2 sm:px-4 hidden sm:table-cell">
+                              <span className={`inline-block px-1.5 sm:px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-xs font-bold ${ticket.priority === 'urgent' ? 'bg-red-100 text-red-700 border border-red-300' :
+                                ticket.priority === 'high' ? 'bg-orange-100 text-orange-700 border border-orange-300' :
+                                  ticket.priority === 'medium' ? 'bg-amber-100 text-amber-700 border border-amber-300' :
+                                    'bg-gray-100 text-gray-700 border border-gray-300'
+                                }`}>
+                                {ticket.priority === 'urgent' ? '🔥 Urgente' : ticket.priority === 'high' ? 'Alta' : ticket.priority === 'medium' ? 'Média' : 'Baixa'}
+                              </span>
+                            </td>
+                            <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
+                              <span className={`inline-block px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-xs font-bold ${ticket.status === 'answered' ? 'bg-emerald-100 text-emerald-700 border border-emerald-200' :
+                                ticket.status === 'in_progress' ? 'bg-purple-100 text-purple-700 border border-purple-200' :
+                                  ticket.status === 'open' ? 'bg-amber-100 text-amber-700 border border-amber-200' :
+                                    'bg-gray-100 text-gray-700 border border-gray-200'
+                                }`}>
+                                {ticket.status === 'answered' ? '✓ Respondido' : ticket.status === 'in_progress' ? '⚙️ Em Análise' : ticket.status === 'open' ? '⏰ Aberto' : '🛑 Fechado'}
+                              </span>
+                            </td>
+                            <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
+                              <button
+                                onClick={() => setSelectedTicket(ticket)}
+                                className="px-1.5 sm:px-3 py-1 sm:py-1.5 bg-primary-600 hover:bg-primary-700 text-white font-bold text-[9px] sm:text-xs rounded-lg shadow transition flex items-center space-x-1 sm:space-x-1.5 cursor-pointer"
+                              >
+                                <MessageSquare className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                                <span className="hidden sm:inline">Atender</span>
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            {/* Gestão de Domínios e Sites */}
+            <div id="sec-dominios" className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6 shadow-sm mb-6 sm:mb-8 scroll-mt-28">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 sm:mb-6">
+                <div>
+                  <h2 className="text-lg sm:text-xl font-bold text-gray-900">Gestão de Domínios e Sites</h2>
+                  <p className="text-[10px] sm:text-sm text-gray-500">Aprove registros e gerencie o status dos domínios</p>
+                </div>
                 <span className="bg-amber-100 text-amber-800 text-[10px] sm:text-xs font-bold px-2 sm:px-3 py-1 sm:py-1.5 rounded-full border border-amber-300">
-                  {tickets.filter(t => t.status === 'open' || t.status === 'in_progress').length} Pendente(s)
-                </span>
-                <span className="bg-blue-100 text-blue-800 text-[10px] sm:text-xs font-bold px-2 sm:px-3 py-1 sm:py-1.5 rounded-full border border-blue-300">
-                  {tickets.length} Totais
+                  {sites.filter(s => s.status === 'pending').length} Pendente(s)
                 </span>
               </div>
-            </div>
 
-            {/* Filtros e Busca de Tickets */}
-            <div className="flex flex-col sm:flex-row justify-between items-center gap-3 sm:gap-4 mb-4 sm:mb-6 pt-3 sm:pt-4 border-t border-gray-100">
-              <div className="relative w-full sm:w-80">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-3.5 w-3.5 sm:h-4 sm:w-4 text-gray-400" />
-                <input
-                  type="text"
-                  value={ticketSearchTerm}
-                  onChange={(e) => setTicketSearchTerm(e.target.value)}
-                  placeholder="Buscar ticket..."
-                  className="w-full pl-9 sm:pl-9 pr-3 sm:pr-4 py-1.5 sm:py-2 bg-gray-50 border border-gray-200 rounded-lg text-[10px] sm:text-sm outline-none focus:ring-2 focus:ring-primary-500"
-                />
+              {/* Banner de Name Servers para cópia pelo Admin */}
+              <div className="bg-blue-50/70 border border-blue-200 rounded-xl p-2.5 sm:p-3.5 mb-4 sm:mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3 text-[10px] sm:text-xs">
+                <div>
+                  <span className="font-bold text-blue-900 block">🌐 Name Servers WEHOSTHERE:</span>
+                  <span className="text-blue-700">Use ao registrar domínios:</span>
+                </div>
+                <div className="flex items-center space-x-1.5 sm:space-x-2 font-mono font-bold text-blue-900 bg-white px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg border border-blue-200 text-[9px] sm:text-xs">
+                  <span>ns1.wehosthere.com</span>
+                  <span className="text-gray-300">|</span>
+                  <span>ns2.wehosthere.com</span>
+                </div>
               </div>
 
-              <div className="flex items-center space-x-1 sm:space-x-1.5 w-full sm:w-auto overflow-x-auto">
-                <button
-                  onClick={() => setTicketFilterStatus('all')}
-                  className={`px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg text-[10px] sm:text-xs font-semibold transition cursor-pointer ${ticketFilterStatus === 'all' ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                    }`}
-                >
-                  Todos ({tickets.length})
-                </button>
-                <button
-                  onClick={() => setTicketFilterStatus('open')}
-                  className={`px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg text-[10px] sm:text-xs font-semibold transition cursor-pointer ${ticketFilterStatus === 'open' ? 'bg-amber-500 text-white' : 'bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200'
-                    }`}
-                >
-                  Abertos ({tickets.filter(t => t.status === 'open' || t.status === 'in_progress').length})
-                </button>
-                <button
-                  onClick={() => setTicketFilterStatus('answered')}
-                  className={`px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg text-[10px] sm:text-xs font-semibold transition cursor-pointer ${ticketFilterStatus === 'answered' ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200'
-                    }`}
-                >
-                  Respondidos ({tickets.filter(t => t.status === 'answered').length})
-                </button>
-                <button
-                  onClick={() => setTicketFilterStatus('closed')}
-                  className={`px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg text-[10px] sm:text-xs font-semibold transition cursor-pointer ${ticketFilterStatus === 'closed' ? 'bg-gray-700 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                    }`}
-                >
-                  Fechados ({tickets.filter(t => t.status === 'closed').length})
-                </button>
-              </div>
-            </div>
-
-            {tickets.length === 0 ? (
-              <div className="text-center py-8 sm:py-12">
-                <LifeBuoy className="h-12 w-12 sm:h-16 sm:w-16 text-gray-300 mx-auto mb-3 sm:mb-4" />
-                <h3 className="text-base sm:text-lg font-semibold text-gray-800 mb-1">Nenhum ticket registrado</h3>
-                <p className="text-[10px] sm:text-sm text-gray-500">Os chamados abertos pelos clientes aparecerão aqui</p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
-                <table className="w-full min-w-[600px] sm:min-w-0">
-                  <thead>
-                    <tr className="border-b border-gray-200 bg-gray-50/50">
-                      <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">ID / Data</th>
-                      <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500 hidden sm:table-cell">Cliente</th>
-                      <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Assunto</th>
-                      <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500 hidden sm:table-cell">Prioridade</th>
-                      <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Status</th>
-                      <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Ações</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {tickets
-                      .filter(t => {
-                        const matchesSearch =
-                          t.subject.toLowerCase().includes(ticketSearchTerm.toLowerCase()) ||
-                          t.userName.toLowerCase().includes(ticketSearchTerm.toLowerCase()) ||
-                          t.userEmail.toLowerCase().includes(ticketSearchTerm.toLowerCase()) ||
-                          t.id.toLowerCase().includes(ticketSearchTerm.toLowerCase());
-                        if (ticketFilterStatus === 'open') return matchesSearch && (t.status === 'open' || t.status === 'in_progress');
-                        if (ticketFilterStatus === 'answered') return matchesSearch && t.status === 'answered';
-                        if (ticketFilterStatus === 'closed') return matchesSearch && t.status === 'closed';
-                        return matchesSearch;
-                      })
-                      .map((ticket) => (
-                        <tr key={ticket.id} className="hover:bg-gray-50/80 transition">
+              {sites.length === 0 ? (
+                <div className="text-center py-6 sm:py-8 text-gray-500 text-[10px] sm:text-sm">
+                  Nenhum domínio ou site cadastrado.
+                </div>
+              ) : (
+                <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
+                  <table className="w-full min-w-[600px] sm:min-w-0">
+                    <thead>
+                      <tr className="border-b border-gray-200 bg-gray-50/50">
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Domínio</th>
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Status</th>
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500 hidden sm:table-cell">Data</th>
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Ações</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {sites.map((site) => (
+                        <tr key={site.id} className="hover:bg-gray-50/80 transition">
                           <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
-                            <span className="font-mono font-bold text-gray-900 text-[10px] sm:text-sm block">{ticket.id}</span>
-                            <span className="text-[9px] sm:text-xs text-gray-400 block">{ticket.createdAt ? new Date(ticket.createdAt).toLocaleDateString('pt-MZ') : 'N/A'}</span>
-                            <span className="text-[9px] sm:text-xs text-gray-500 font-mono block sm:hidden">{ticket.userName}</span>
-                          </td>
-                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-4 text-[10px] sm:text-sm hidden sm:table-cell">
-                            <span className="font-semibold text-gray-900 block">{ticket.userName}</span>
-                            <span className="text-gray-500 text-xs block">{ticket.userEmail}</span>
+                            <span className="font-bold text-gray-900 text-[10px] sm:text-sm block">{site.domain}</span>
+                            <span className="text-[9px] sm:text-xs text-gray-500 block">{site.name}</span>
                           </td>
                           <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
-                            <span className="font-bold text-gray-900 text-[10px] sm:text-sm block">{ticket.subject.length > 25 ? ticket.subject.substring(0, 25) + '...' : ticket.subject}</span>
-                            <span className="text-[9px] sm:text-[11px] font-semibold text-gray-500 uppercase">{ticket.category}</span>
-                          </td>
-                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-4 hidden sm:table-cell">
-                            <span className={`inline-block px-1.5 sm:px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-xs font-bold ${ticket.priority === 'urgent' ? 'bg-red-100 text-red-700 border border-red-300' :
-                              ticket.priority === 'high' ? 'bg-orange-100 text-orange-700 border border-orange-300' :
-                                ticket.priority === 'medium' ? 'bg-amber-100 text-amber-700 border border-amber-300' :
-                                  'bg-gray-100 text-gray-700 border border-gray-300'
+                            <span className={`inline-flex items-center space-x-1 sm:space-x-1.5 px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-xs font-bold border ${site.status === 'active' ? 'bg-emerald-50 text-emerald-800 border-emerald-300' :
+                              site.status === 'pending' ? 'bg-amber-50 text-amber-800 border-amber-300' :
+                                'bg-red-50 text-red-800 border-red-300'
                               }`}>
-                              {ticket.priority === 'urgent' ? '🔥 Urgente' : ticket.priority === 'high' ? 'Alta' : ticket.priority === 'medium' ? 'Média' : 'Baixa'}
+                              <span>{site.status === 'active' ? '🟢 Ativo' : site.status === 'pending' ? '🟡 Pendente' : '🔴 Suspenso'}</span>
                             </span>
                           </td>
-                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
-                            <span className={`inline-block px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-xs font-bold ${ticket.status === 'answered' ? 'bg-emerald-100 text-emerald-700 border border-emerald-200' :
-                              ticket.status === 'in_progress' ? 'bg-purple-100 text-purple-700 border border-purple-200' :
-                                ticket.status === 'open' ? 'bg-amber-100 text-amber-700 border border-amber-200' :
-                                  'bg-gray-100 text-gray-700 border border-gray-200'
-                              }`}>
-                              {ticket.status === 'answered' ? '✓ Respondido' : ticket.status === 'in_progress' ? '⚙️ Em Análise' : ticket.status === 'open' ? '⏰ Aberto' : '🛑 Fechado'}
-                            </span>
+                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-4 text-[10px] sm:text-xs text-gray-500 font-mono hidden sm:table-cell">
+                            {site.createdAt ? new Date(site.createdAt).toLocaleDateString('pt-MZ') : 'N/A'}
                           </td>
                           <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
-                            <button
-                              onClick={() => setSelectedTicket(ticket)}
-                              className="px-1.5 sm:px-3 py-1 sm:py-1.5 bg-primary-600 hover:bg-primary-700 text-white font-bold text-[9px] sm:text-xs rounded-lg shadow transition flex items-center space-x-1 sm:space-x-1.5 cursor-pointer"
-                            >
-                              <MessageSquare className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                              <span className="hidden sm:inline">Atender</span>
-                            </button>
+                            <div className="flex items-center space-x-1 sm:space-x-2">
+                              {site.status === 'pending' ? (
+                                <button
+                                  onClick={() => {
+                                    dataManager.updateSiteStatus(site.id, 'active');
+                                    setSites(prev => prev.map(s => s.id === site.id ? { ...s, status: 'active' } : s));
+                                    setToastMsg({ title: 'Domínio Ativado', message: `O domínio ${site.domain} foi ativado com sucesso.`, type: 'success' });
+                                  }}
+                                  className="px-1.5 sm:px-3 py-1 sm:py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[9px] sm:text-xs rounded-lg shadow transition flex items-center space-x-1 sm:space-x-1.5 cursor-pointer"
+                                >
+                                  <CheckCircle className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                                  <span className="hidden sm:inline">Ativar</span>
+                                </button>
+                              ) : (
+                                <span className={`inline-block px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-xs font-bold ${site.status === 'active' ? 'bg-emerald-100 text-emerald-700 border border-emerald-200' :
+                                  'bg-red-100 text-red-700 border border-red-200'
+                                  }`}>
+                                  {site.status === 'active' ? '🟢 Ativo' : '🔴 Suspenso'}
+                                </span>
+                              )}
+                              <button
+                                onClick={() => handleAdminDeleteSite(site.id, site.domain)}
+                                title="Eliminar Domínio"
+                                className="p-1 sm:p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"
+                              >
+                                <Trash2 className="h-3 w-3 sm:h-4 sm:w-4" />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          {/* Gestão de Domínios e Sites */}
-          <div id="sec-dominios" className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6 shadow-sm mb-6 sm:mb-8 scroll-mt-28">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 sm:mb-6">
-              <div>
-                <h2 className="text-lg sm:text-xl font-bold text-gray-900">Gestão de Domínios e Sites</h2>
-                <p className="text-[10px] sm:text-sm text-gray-500">Aprove registros e gerencie o status dos domínios</p>
-              </div>
-              <span className="bg-amber-100 text-amber-800 text-[10px] sm:text-xs font-bold px-2 sm:px-3 py-1 sm:py-1.5 rounded-full border border-amber-300">
-                {sites.filter(s => s.status === 'pending').length} Pendente(s)
-              </span>
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
 
-            {/* Banner de Name Servers para cópia pelo Admin */}
-            <div className="bg-blue-50/70 border border-blue-200 rounded-xl p-2.5 sm:p-3.5 mb-4 sm:mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3 text-[10px] sm:text-xs">
-              <div>
-                <span className="font-bold text-blue-900 block">🌐 Name Servers WEHOSTHERE:</span>
-                <span className="text-blue-700">Use ao registrar domínios:</span>
-              </div>
-              <div className="flex items-center space-x-1.5 sm:space-x-2 font-mono font-bold text-blue-900 bg-white px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg border border-blue-200 text-[9px] sm:text-xs">
-                <span>ns1.wehosthere.com</span>
-                <span className="text-gray-300">|</span>
-                <span>ns2.wehosthere.com</span>
-              </div>
+            {/* Secção do Agente IA de Auto-Resposta para E-mails */}
+            <div id="sec-agente-email" className="mb-6 sm:mb-8 scroll-mt-28">
+              <EmailAgentControl
+                variant="card"
+                targetEmail="info@wehosthere.com"
+                availableEmails={['info@wehosthere.com', 'admin@wehosthere.com', 'suporte@wehosthere.com']}
+              />
             </div>
 
-            {sites.length === 0 ? (
-              <div className="text-center py-6 sm:py-8 text-gray-500 text-[10px] sm:text-sm">
-                Nenhum domínio ou site cadastrado.
+            {/* Gestão Global de Contas de E-mail Corporativo */}
+            <div id="sec-emails-global" className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6 shadow-sm mb-6 sm:mb-8 scroll-mt-28">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 sm:mb-6">
+                <div>
+                  <h2 className="text-lg sm:text-xl font-bold text-gray-900 flex items-center space-x-2">
+                    <Mail className="h-5 w-5 sm:h-6 sm:w-6 text-primary-600" />
+                    <span>Gestão Global de E-mails</span>
+                  </h2>
+                  <p className="text-[10px] sm:text-sm text-gray-500">Visualize e gerencie contas de e-mail corporativo</p>
+                </div>
+                <span className="bg-blue-100 text-blue-800 text-[10px] sm:text-xs font-bold px-2 sm:px-3 py-1 sm:py-1.5 rounded-full border border-blue-300">
+                  {emails.length} Conta(s)
+                </span>
               </div>
-            ) : (
-              <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
-                <table className="w-full min-w-[600px] sm:min-w-0">
-                  <thead>
-                    <tr className="border-b border-gray-200 bg-gray-50/50">
-                      <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Domínio</th>
-                      <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Status</th>
-                      <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500 hidden sm:table-cell">Data</th>
-                      <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Ações</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {sites.map((site) => (
-                      <tr key={site.id} className="hover:bg-gray-50/80 transition">
-                        <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
-                          <span className="font-bold text-gray-900 text-[10px] sm:text-sm block">{site.domain}</span>
-                          <span className="text-[9px] sm:text-xs text-gray-500 block">{site.name}</span>
-                        </td>
-                        <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
-                          <span className={`inline-flex items-center space-x-1 sm:space-x-1.5 px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-xs font-bold border ${site.status === 'active' ? 'bg-emerald-50 text-emerald-800 border-emerald-300' :
-                            site.status === 'pending' ? 'bg-amber-50 text-amber-800 border-amber-300' :
-                              'bg-red-50 text-red-800 border-red-300'
-                            }`}>
-                            <span>{site.status === 'active' ? '🟢 Ativo' : site.status === 'pending' ? '🟡 Pendente' : '🔴 Suspenso'}</span>
-                          </span>
-                        </td>
-                        <td className="py-2.5 sm:py-3.5 px-2 sm:px-4 text-[10px] sm:text-xs text-gray-500 font-mono hidden sm:table-cell">
-                          {site.createdAt ? new Date(site.createdAt).toLocaleDateString('pt-MZ') : 'N/A'}
-                        </td>
-                        <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
-                          <div className="flex items-center space-x-1 sm:space-x-2">
-                            {site.status === 'pending' ? (
+
+              {emails.length === 0 ? (
+                <div className="text-center py-6 sm:py-8 text-gray-500 text-[10px] sm:text-sm">
+                  Nenhuma conta de e-mail cadastrada.
+                </div>
+              ) : (
+                <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
+                  <table className="w-full min-w-[600px] sm:min-w-0">
+                    <thead>
+                      <tr className="border-b border-gray-200 bg-gray-50/50">
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">E-mail</th>
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500 hidden sm:table-cell">Cliente</th>
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Status</th>
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Ações</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {emails.map((item) => (
+                        <tr key={item.id} className="hover:bg-gray-50/80 transition">
+                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-4 font-mono font-bold text-gray-900 text-[10px] sm:text-sm">
+                            {item.email}
+                          </td>
+                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-4 text-[10px] sm:text-xs text-gray-600 hidden sm:table-cell">
+                            {item.userEmail || 'Desconhecido'}
+                          </td>
+                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
+                            <span className={`inline-flex items-center space-x-1 px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-xs font-bold border ${item.status === 'active' ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-amber-50 text-amber-800 border-amber-300'
+                              }`}>
+                              <span>{item.status === 'active' ? '🟢 Ativo' : '🟡 Pendente'}</span>
+                            </span>
+                          </td>
+                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
+                            <div className="flex items-center space-x-1 sm:space-x-2">
                               <button
                                 onClick={() => {
-                                  dataManager.updateSiteStatus(site.id, 'active');
-                                  setSites(prev => prev.map(s => s.id === site.id ? { ...s, status: 'active' } : s));
-                                  setToastMsg({ title: 'Domínio Ativado', message: `O domínio ${site.domain} foi ativado com sucesso.`, type: 'success' });
+                                  const newStatus = item.status === 'active' ? 'pending' : 'active';
+                                  dataManager.updateEmailStatus(item.id, newStatus);
+                                  setEmails(prev => prev.map(e => e.id === item.id ? { ...e, status: newStatus } : e));
+                                  setToastMsg({ title: 'Status Atualizado', message: `A conta ${item.email} está agora ${newStatus === 'active' ? 'ativa' : 'pendente'}.`, type: 'info' });
                                 }}
-                                className="px-1.5 sm:px-3 py-1 sm:py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[9px] sm:text-xs rounded-lg shadow transition flex items-center space-x-1 sm:space-x-1.5 cursor-pointer"
+                                className="px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-md text-[9px] sm:text-xs font-semibold transition cursor-pointer bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-300"
                               >
-                                <CheckCircle className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                                <span className="hidden sm:inline">Ativar</span>
+                                {item.status === 'active' ? 'Suspender' : 'Ativar'}
                               </button>
-                            ) : (
-                              <span className={`inline-block px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-xs font-bold ${site.status === 'active' ? 'bg-emerald-100 text-emerald-700 border border-emerald-200' :
-                                'bg-red-100 text-red-700 border border-red-200'
-                                }`}>
-                                {site.status === 'active' ? '🟢 Ativo' : '🔴 Suspenso'}
-                              </span>
-                            )}
-                            <button
-                              onClick={() => handleAdminDeleteSite(site.id, site.domain)}
-                              title="Eliminar Domínio"
-                              className="p-1 sm:p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"
-                            >
-                              <Trash2 className="h-3 w-3 sm:h-4 sm:w-4" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          {/* Secção do Agente IA de Auto-Resposta para E-mails */}
-          <div id="sec-agente-email" className="mb-6 sm:mb-8 scroll-mt-28">
-            <EmailAgentControl
-              variant="card"
-              targetEmail="info@wehosthere.com"
-              availableEmails={['info@wehosthere.com', 'admin@wehosthere.com', 'suporte@wehosthere.com']}
-            />
-          </div>
-
-          {/* Gestão Global de Contas de E-mail Corporativo */}
-          <div id="sec-emails-global" className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6 shadow-sm mb-6 sm:mb-8 scroll-mt-28">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 sm:mb-6">
-              <div>
-                <h2 className="text-lg sm:text-xl font-bold text-gray-900 flex items-center space-x-2">
-                  <Mail className="h-5 w-5 sm:h-6 sm:w-6 text-primary-600" />
-                  <span>Gestão Global de E-mails</span>
-                </h2>
-                <p className="text-[10px] sm:text-sm text-gray-500">Visualize e gerencie contas de e-mail corporativo</p>
-              </div>
-              <span className="bg-blue-100 text-blue-800 text-[10px] sm:text-xs font-bold px-2 sm:px-3 py-1 sm:py-1.5 rounded-full border border-blue-300">
-                {emails.length} Conta(s)
-              </span>
-            </div>
-
-            {emails.length === 0 ? (
-              <div className="text-center py-6 sm:py-8 text-gray-500 text-[10px] sm:text-sm">
-                Nenhuma conta de e-mail cadastrada.
-              </div>
-            ) : (
-              <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
-                <table className="w-full min-w-[600px] sm:min-w-0">
-                  <thead>
-                    <tr className="border-b border-gray-200 bg-gray-50/50">
-                      <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">E-mail</th>
-                      <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500 hidden sm:table-cell">Cliente</th>
-                      <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Status</th>
-                      <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Ações</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {emails.map((item) => (
-                      <tr key={item.id} className="hover:bg-gray-50/80 transition">
-                        <td className="py-2.5 sm:py-3.5 px-2 sm:px-4 font-mono font-bold text-gray-900 text-[10px] sm:text-sm">
-                          {item.email}
-                        </td>
-                        <td className="py-2.5 sm:py-3.5 px-2 sm:px-4 text-[10px] sm:text-xs text-gray-600 hidden sm:table-cell">
-                          {item.userEmail || 'Desconhecido'}
-                        </td>
-                        <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
-                          <span className={`inline-flex items-center space-x-1 px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-xs font-bold border ${item.status === 'active' ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-amber-50 text-amber-800 border-amber-300'
-                            }`}>
-                            <span>{item.status === 'active' ? '🟢 Ativo' : '🟡 Pendente'}</span>
-                          </span>
-                        </td>
-                        <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
-                          <div className="flex items-center space-x-1 sm:space-x-2">
-                            <button
-                              onClick={() => {
-                                const newStatus = item.status === 'active' ? 'pending' : 'active';
-                                dataManager.updateEmailStatus(item.id, newStatus);
-                                setEmails(prev => prev.map(e => e.id === item.id ? { ...e, status: newStatus } : e));
-                                setToastMsg({ title: 'Status Atualizado', message: `A conta ${item.email} está agora ${newStatus === 'active' ? 'ativa' : 'pendente'}.`, type: 'info' });
-                              }}
-                              className="px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-md text-[9px] sm:text-xs font-semibold transition cursor-pointer bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-300"
-                            >
-                              {item.status === 'active' ? 'Suspender' : 'Ativar'}
-                            </button>
-                            <button
-                              onClick={() => handleAdminDeleteEmail(item.id, item.userEmail, item.email)}
-                              title="Eliminar Conta de E-mail"
-                              className="p-1 sm:p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"
-                            >
-                              <Trash2 className="h-3 w-3 sm:h-4 sm:w-4" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          {/* Recent Activity */}
-          <div id="sec-auditoria" className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6 shadow-sm mb-6 sm:mb-8 scroll-mt-28">
-            <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-4 sm:mb-6">Atividade Recente</h2>
-            <div className="space-y-3 sm:space-y-4">
-              {users.length > 0 && (
-                <div className="flex items-center space-x-3 sm:space-x-4 p-3 sm:p-4 bg-gray-50 border border-gray-100 rounded-lg">
-                  <CheckCircle className="h-4 w-4 sm:h-5 sm:w-5 text-emerald-500 flex-shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-gray-900 text-[10px] sm:text-sm">Novo usuário cadastrado</p>
-                    <p className="text-[9px] sm:text-sm text-gray-600 truncate">{users[users.length - 1].name} ({users[users.length - 1].email})</p>
-                  </div>
-                  <span className="text-[9px] sm:text-xs font-medium text-gray-400">Agora</span>
-                </div>
-              )}
-              {sites.length > 0 && (
-                <div className="flex items-center space-x-3 sm:space-x-4 p-3 sm:p-4 bg-gray-50 border border-gray-100 rounded-lg">
-                  <Server className="h-4 w-4 sm:h-5 sm:w-5 text-primary-600 flex-shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-gray-900 text-[10px] sm:text-sm">Novo site adicionado</p>
-                    <p className="text-[9px] sm:text-sm text-gray-600 truncate">{sites[sites.length - 1].name}</p>
-                  </div>
-                  <span className="text-[9px] sm:text-xs font-medium text-gray-400">Recentemente</span>
-                </div>
-              )}
-              {emails.length > 0 && (
-                <div className="flex items-center space-x-3 sm:space-x-4 p-3 sm:p-4 bg-gray-50 border border-gray-100 rounded-lg">
-                  <Mail className="h-4 w-4 sm:h-5 sm:w-5 text-primary-600 flex-shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-gray-900 text-[10px] sm:text-sm">Nova conta de email criada</p>
-                    <p className="text-[9px] sm:text-sm text-gray-600 truncate">{emails[emails.length - 1].email}</p>
-                  </div>
-                  <span className="text-[9px] sm:text-xs font-medium text-gray-400">Recentemente</span>
-                </div>
-              )}
-              {users.length === 0 && sites.length === 0 && emails.length === 0 && (
-                <div className="text-center py-6 sm:py-8">
-                  <TrendingUp className="h-10 w-10 sm:h-12 sm:w-12 text-gray-300 mx-auto mb-2 sm:mb-3" />
-                  <p className="text-gray-500 font-medium text-[10px] sm:text-sm">Nenhuma atividade recente</p>
+                              <button
+                                onClick={() => handleAdminDeleteEmail(item.id, item.userEmail, item.email)}
+                                title="Eliminar Conta de E-mail"
+                                className="p-1 sm:p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"
+                              >
+                                <Trash2 className="h-3 w-3 sm:h-4 sm:w-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               )}
             </div>
-          </div>
 
-          {/* Plan Distribution */}
-          <div id="sec-distribuicao" className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 mb-6 sm:mb-8 scroll-mt-28">
-            <div className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6 shadow-sm">
-              <h3 className="font-bold text-gray-900 text-sm sm:text-base mb-3 sm:mb-4">Distribuição de Planos</h3>
+            {/* Recent Activity */}
+            <div id="sec-auditoria" className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6 shadow-sm mb-6 sm:mb-8 scroll-mt-28">
+              <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-4 sm:mb-6">Atividade Recente</h2>
               <div className="space-y-3 sm:space-y-4">
-                <div>
-                  <div className="flex justify-between mb-1">
-                    <span className="text-[10px] sm:text-sm font-medium text-gray-600">Básico (Ativo)</span>
-                    <span className="text-[10px] sm:text-sm font-bold text-gray-900">
-                      {clientUsers.filter(u => u.plan === 'basic' && u.status === 'active').length}
-                    </span>
+                {users.length > 0 && (
+                  <div className="flex items-center space-x-3 sm:space-x-4 p-3 sm:p-4 bg-gray-50 border border-gray-100 rounded-lg">
+                    <CheckCircle className="h-4 w-4 sm:h-5 sm:w-5 text-emerald-500 flex-shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-gray-900 text-[10px] sm:text-sm">Novo usuário cadastrado</p>
+                      <p className="text-[9px] sm:text-sm text-gray-600 truncate">{users[users.length - 1].name} ({users[users.length - 1].email})</p>
+                    </div>
+                    <span className="text-[9px] sm:text-xs font-medium text-gray-400">Agora</span>
                   </div>
-                  <div className="w-full bg-gray-100 rounded-full h-1.5 sm:h-2">
-                    <div
-                      className="bg-gray-400 h-1.5 sm:h-2 rounded-full"
-                      style={{
-                        width: clientUsers.length > 0
-                          ? `${(clientUsers.filter(u => u.plan === 'basic' && u.status === 'active').length / clientUsers.length) * 100}%`
-                          : '0%'
-                      }}
-                    ></div>
+                )}
+                {sites.length > 0 && (
+                  <div className="flex items-center space-x-3 sm:space-x-4 p-3 sm:p-4 bg-gray-50 border border-gray-100 rounded-lg">
+                    <Server className="h-4 w-4 sm:h-5 sm:w-5 text-primary-600 flex-shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-gray-900 text-[10px] sm:text-sm">Novo site adicionado</p>
+                      <p className="text-[9px] sm:text-sm text-gray-600 truncate">{sites[sites.length - 1].name}</p>
+                    </div>
+                    <span className="text-[9px] sm:text-xs font-medium text-gray-400">Recentemente</span>
                   </div>
-                </div>
-                <div>
-                  <div className="flex justify-between mb-1">
-                    <span className="text-[10px] sm:text-sm font-medium text-gray-600">Profissional (Ativo)</span>
-                    <span className="text-[10px] sm:text-sm font-bold text-gray-900">
-                      {clientUsers.filter(u => u.plan === 'pro' && u.status === 'active').length}
-                    </span>
+                )}
+                {emails.length > 0 && (
+                  <div className="flex items-center space-x-3 sm:space-x-4 p-3 sm:p-4 bg-gray-50 border border-gray-100 rounded-lg">
+                    <Mail className="h-4 w-4 sm:h-5 sm:w-5 text-primary-600 flex-shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-gray-900 text-[10px] sm:text-sm">Nova conta de email criada</p>
+                      <p className="text-[9px] sm:text-sm text-gray-600 truncate">{emails[emails.length - 1].email}</p>
+                    </div>
+                    <span className="text-[9px] sm:text-xs font-medium text-gray-400">Recentemente</span>
                   </div>
-                  <div className="w-full bg-gray-100 rounded-full h-1.5 sm:h-2">
-                    <div
-                      className="bg-blue-600 h-1.5 sm:h-2 rounded-full"
-                      style={{
-                        width: clientUsers.length > 0
-                          ? `${(clientUsers.filter(u => u.plan === 'pro' && u.status === 'active').length / clientUsers.length) * 100}%`
-                          : '0%'
-                      }}
-                    ></div>
+                )}
+                {users.length === 0 && sites.length === 0 && emails.length === 0 && (
+                  <div className="text-center py-6 sm:py-8">
+                    <TrendingUp className="h-10 w-10 sm:h-12 sm:w-12 text-gray-300 mx-auto mb-2 sm:mb-3" />
+                    <p className="text-gray-500 font-medium text-[10px] sm:text-sm">Nenhuma atividade recente</p>
                   </div>
-                </div>
-                <div>
-                  <div className="flex justify-between mb-1">
-                    <span className="text-[10px] sm:text-sm font-medium text-gray-600">Enterprise (Ativo)</span>
-                    <span className="text-[10px] sm:text-sm font-bold text-gray-900">
-                      {clientUsers.filter(u => u.plan === 'enterprise' && u.status === 'active').length}
-                    </span>
-                  </div>
-                  <div className="w-full bg-gray-100 rounded-full h-1.5 sm:h-2">
-                    <div
-                      className="bg-emerald-600 h-1.5 sm:h-2 rounded-full"
-                      style={{
-                        width: clientUsers.length > 0
-                          ? `${(clientUsers.filter(u => u.plan === 'enterprise' && u.status === 'active').length / clientUsers.length) * 100}%`
-                          : '0%'
-                      }}
-                    ></div>
-                  </div>
-                </div>
+                )}
               </div>
             </div>
 
-            <div className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6 shadow-sm">
-              <h3 className="font-bold text-gray-900 text-sm sm:text-base mb-3 sm:mb-4">Status de Usuários</h3>
-              <div className="space-y-3 sm:space-y-4">
-                <div>
-                  <div className="flex justify-between mb-1">
-                    <span className="text-[10px] sm:text-sm font-medium text-gray-600">Ativos</span>
-                    <span className="text-[10px] sm:text-sm font-bold text-emerald-600">
-                      {clientUsers.filter(u => u.status === 'active').length}
-                    </span>
+            {/* Plan Distribution */}
+            <div id="sec-distribuicao" className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 mb-6 sm:mb-8 scroll-mt-28">
+              <div className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6 shadow-sm">
+                <h3 className="font-bold text-gray-900 text-sm sm:text-base mb-3 sm:mb-4">Distribuição de Planos</h3>
+                <div className="space-y-3 sm:space-y-4">
+                  <div>
+                    <div className="flex justify-between mb-1">
+                      <span className="text-[10px] sm:text-sm font-medium text-gray-600">Básico (Ativo)</span>
+                      <span className="text-[10px] sm:text-sm font-bold text-gray-900">
+                        {clientUsers.filter(u => u.plan === 'basic' && u.status === 'active').length}
+                      </span>
+                    </div>
+                    <div className="w-full bg-gray-100 rounded-full h-1.5 sm:h-2">
+                      <div
+                        className="bg-gray-400 h-1.5 sm:h-2 rounded-full"
+                        style={{
+                          width: clientUsers.length > 0
+                            ? `${(clientUsers.filter(u => u.plan === 'basic' && u.status === 'active').length / clientUsers.length) * 100}%`
+                            : '0%'
+                        }}
+                      ></div>
+                    </div>
                   </div>
-                  <div className="w-full bg-gray-100 rounded-full h-1.5 sm:h-2">
-                    <div
-                      className="bg-emerald-500 h-1.5 sm:h-2 rounded-full"
-                      style={{
-                        width: clientUsers.length > 0
-                          ? `${(clientUsers.filter(u => u.status === 'active').length / clientUsers.length) * 100}%`
-                          : '0%'
-                      }}
-                    ></div>
+                  <div>
+                    <div className="flex justify-between mb-1">
+                      <span className="text-[10px] sm:text-sm font-medium text-gray-600">Profissional (Ativo)</span>
+                      <span className="text-[10px] sm:text-sm font-bold text-gray-900">
+                        {clientUsers.filter(u => u.plan === 'pro' && u.status === 'active').length}
+                      </span>
+                    </div>
+                    <div className="w-full bg-gray-100 rounded-full h-1.5 sm:h-2">
+                      <div
+                        className="bg-blue-600 h-1.5 sm:h-2 rounded-full"
+                        style={{
+                          width: clientUsers.length > 0
+                            ? `${(clientUsers.filter(u => u.plan === 'pro' && u.status === 'active').length / clientUsers.length) * 100}%`
+                            : '0%'
+                        }}
+                      ></div>
+                    </div>
                   </div>
-                </div>
-                <div>
-                  <div className="flex justify-between mb-1">
-                    <span className="text-[10px] sm:text-sm font-medium text-gray-600">Pendentes</span>
-                    <span className="text-[10px] sm:text-sm font-bold text-amber-600">
-                      {clientUsers.filter(u => u.status === 'pending').length}
-                    </span>
-                  </div>
-                  <div className="w-full bg-gray-100 rounded-full h-1.5 sm:h-2">
-                    <div
-                      className="bg-amber-500 h-1.5 sm:h-2 rounded-full"
-                      style={{
-                        width: clientUsers.length > 0
-                          ? `${(clientUsers.filter(u => u.status === 'pending').length / clientUsers.length) * 100}%`
-                          : '0%'
-                      }}
-                    ></div>
-                  </div>
-                </div>
-                <div>
-                  <div className="flex justify-between mb-1">
-                    <span className="text-[10px] sm:text-sm font-medium text-gray-600">Suspensos</span>
-                    <span className="text-[10px] sm:text-sm font-bold text-red-600">
-                      {clientUsers.filter(u => u.status === 'suspended').length}
-                    </span>
-                  </div>
-                  <div className="w-full bg-gray-100 rounded-full h-1.5 sm:h-2">
-                    <div
-                      className="bg-red-500 h-1.5 sm:h-2 rounded-full"
-                      style={{
-                        width: clientUsers.length > 0
-                          ? `${(clientUsers.filter(u => u.status === 'suspended').length / clientUsers.length) * 100}%`
-                          : '0%'
-                      }}
-                    ></div>
+                  <div>
+                    <div className="flex justify-between mb-1">
+                      <span className="text-[10px] sm:text-sm font-medium text-gray-600">Enterprise (Ativo)</span>
+                      <span className="text-[10px] sm:text-sm font-bold text-gray-900">
+                        {clientUsers.filter(u => u.plan === 'enterprise' && u.status === 'active').length}
+                      </span>
+                    </div>
+                    <div className="w-full bg-gray-100 rounded-full h-1.5 sm:h-2">
+                      <div
+                        className="bg-emerald-600 h-1.5 sm:h-2 rounded-full"
+                        style={{
+                          width: clientUsers.length > 0
+                            ? `${(clientUsers.filter(u => u.plan === 'enterprise' && u.status === 'active').length / clientUsers.length) * 100}%`
+                            : '0%'
+                        }}
+                      ></div>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
 
-            <div className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6 shadow-sm">
-              <h3 className="font-bold text-gray-900 text-sm sm:text-base mb-3 sm:mb-4">Recursos da Plataforma</h3>
-              <div className="space-y-3 sm:space-y-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] sm:text-sm font-medium text-gray-600">Total de Usuários</span>
-                  <span className="text-[10px] sm:text-sm font-bold text-gray-900">{users.length}</span>
+              <div className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6 shadow-sm">
+                <h3 className="font-bold text-gray-900 text-sm sm:text-base mb-3 sm:mb-4">Status de Usuários</h3>
+                <div className="space-y-3 sm:space-y-4">
+                  <div>
+                    <div className="flex justify-between mb-1">
+                      <span className="text-[10px] sm:text-sm font-medium text-gray-600">Ativos</span>
+                      <span className="text-[10px] sm:text-sm font-bold text-emerald-600">
+                        {clientUsers.filter(u => u.status === 'active').length}
+                      </span>
+                    </div>
+                    <div className="w-full bg-gray-100 rounded-full h-1.5 sm:h-2">
+                      <div
+                        className="bg-emerald-500 h-1.5 sm:h-2 rounded-full"
+                        style={{
+                          width: clientUsers.length > 0
+                            ? `${(clientUsers.filter(u => u.status === 'active').length / clientUsers.length) * 100}%`
+                            : '0%'
+                        }}
+                      ></div>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="flex justify-between mb-1">
+                      <span className="text-[10px] sm:text-sm font-medium text-gray-600">Pendentes</span>
+                      <span className="text-[10px] sm:text-sm font-bold text-amber-600">
+                        {clientUsers.filter(u => u.status === 'pending').length}
+                      </span>
+                    </div>
+                    <div className="w-full bg-gray-100 rounded-full h-1.5 sm:h-2">
+                      <div
+                        className="bg-amber-500 h-1.5 sm:h-2 rounded-full"
+                        style={{
+                          width: clientUsers.length > 0
+                            ? `${(clientUsers.filter(u => u.status === 'pending').length / clientUsers.length) * 100}%`
+                            : '0%'
+                        }}
+                      ></div>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="flex justify-between mb-1">
+                      <span className="text-[10px] sm:text-sm font-medium text-gray-600">Suspensos</span>
+                      <span className="text-[10px] sm:text-sm font-bold text-red-600">
+                        {clientUsers.filter(u => u.status === 'suspended').length}
+                      </span>
+                    </div>
+                    <div className="w-full bg-gray-100 rounded-full h-1.5 sm:h-2">
+                      <div
+                        className="bg-red-500 h-1.5 sm:h-2 rounded-full"
+                        style={{
+                          width: clientUsers.length > 0
+                            ? `${(clientUsers.filter(u => u.status === 'suspended').length / clientUsers.length) * 100}%`
+                            : '0%'
+                        }}
+                      ></div>
+                    </div>
+                  </div>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] sm:text-sm font-medium text-gray-600">Sites Ativos</span>
-                  <span className="text-[10px] sm:text-sm font-bold text-gray-900">{sites.filter(s => s.status === 'active').length}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] sm:text-sm font-medium text-gray-600">Contas de E-mail</span>
-                  <span className="text-[10px] sm:text-sm font-bold text-gray-900">{emails.length}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] sm:text-sm font-medium text-gray-600">Pedidos de Serviço</span>
-                  <span className="text-[10px] sm:text-sm font-bold text-gray-900">{orders.length}</span>
+              </div>
+
+              <div className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6 shadow-sm">
+                <h3 className="font-bold text-gray-900 text-sm sm:text-base mb-3 sm:mb-4">Recursos da Plataforma</h3>
+                <div className="space-y-3 sm:space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] sm:text-sm font-medium text-gray-600">Total de Usuários</span>
+                    <span className="text-[10px] sm:text-sm font-bold text-gray-900">{users.length}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] sm:text-sm font-medium text-gray-600">Sites Ativos</span>
+                    <span className="text-[10px] sm:text-sm font-bold text-gray-900">{sites.filter(s => s.status === 'active').length}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] sm:text-sm font-medium text-gray-600">Contas de E-mail</span>
+                    <span className="text-[10px] sm:text-sm font-bold text-gray-900">{emails.length}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] sm:text-sm font-medium text-gray-600">Pedidos de Serviço</span>
+                    <span className="text-[10px] sm:text-sm font-bold text-gray-900">{orders.length}</span>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
 
-    {/* Modal Novo Cliente */}
-    {showAddModal && (
-      <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl animate-in zoom-in-95 duration-200">
-          <h2 className="text-xl font-bold text-gray-900 mb-6 flex items-center space-x-2">
-            <UserPlus className="h-6 w-6 text-primary-600" />
-            <span>Adicionar Novo Cliente</span>
-          </h2>
+      {/* Modal Novo Cliente */}
+      {showAddModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl animate-in zoom-in-95 duration-200">
+            <h2 className="text-xl font-bold text-gray-900 mb-6 flex items-center space-x-2">
+              <UserPlus className="h-6 w-6 text-primary-600" />
+              <span>Adicionar Novo Cliente</span>
+            </h2>
 
-          {createError && (
-            <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-              {createError}
-            </div>
-          )}
-
-          <form onSubmit={handleCreateClient} className="space-y-4">
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">Nome Completo</label>
-              <input
-                type="text"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                placeholder="Ex: João Manuel"
-                required
-                className="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">E-mail</label>
-              <input
-                type="email"
-                value={newEmail}
-                onChange={(e) => setNewEmail(e.target.value)}
-                placeholder="Ex: info@msservices.co.mz"
-                required
-                className="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">Senha Inicial</label>
-              <input
-                type="text"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                required
-                className="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary-500 font-mono"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">Plano</label>
-                <select
-                  value={newPlan}
-                  onChange={(e) => setNewPlan(e.target.value as any)}
-                  className="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary-500"
-                >
-                  <option value="basic">Básico (550 MT/mês)</option>
-                  <option value="pro">Profissional (2.500 MT/mês)</option>
-                  <option value="enterprise">Empresarial (6.200 MT/mês)</option>
-                </select>
+            {createError && (
+              <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+                {createError}
               </div>
+            )}
+
+            <form onSubmit={handleCreateClient} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">Dia de Vencimento</label>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">Nome Completo</label>
                 <input
-                  type="number"
-                  min="1"
-                  max="31"
-                  value={newDueDate}
-                  onChange={(e) => setNewDueDate(Number(e.target.value))}
+                  type="text"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="Ex: João Manuel"
+                  required
                   className="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary-500"
                 />
               </div>
-            </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">Status Inicial</label>
-              <select
-                value={newStatus}
-                onChange={(e) => setNewStatus(e.target.value as any)}
-                className="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary-500"
-              >
-                <option value="active">Ativo (✓)</option>
-                <option value="pending">Pendente (⏰)</option>
-                <option value="suspended">Suspenso (✗)</option>
-              </select>
-            </div>
-
-            <div className="flex space-x-3 pt-4 border-t border-gray-200">
-              <button
-                type="button"
-                onClick={() => setShowAddModal(false)}
-                className="flex-1 py-2.5 border border-gray-300 rounded-lg text-sm font-semibold text-gray-700 hover:bg-gray-50 transition"
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                className="flex-1 py-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-sm font-semibold shadow transition"
-              >
-                Salvar Cliente
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    )}
-
-    {/* Modal / Thread de Atendimento do Ticket no Admin */}
-    {selectedTicket && (
-      <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-        <div className="bg-white rounded-3xl max-w-3xl w-full flex flex-col max-h-[90vh] shadow-2xl animate-in zoom-in-95 duration-200">
-          {/* Header da Conversa */}
-          <div className="p-6 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gray-50/50 rounded-t-3xl">
-            <div>
-              <div className="flex flex-wrap items-center gap-2 mb-1">
-                <span className="text-xs font-mono font-bold text-gray-500">{selectedTicket.id}</span>
-                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">
-                  Cliente: {selectedTicket.userName} ({selectedTicket.userEmail})
-                </span>
-              </div>
-              <h2 className="text-xl font-black text-gray-900">{selectedTicket.subject}</h2>
-            </div>
-
-            <div className="flex items-center space-x-3">
               <div>
-                <label className="block text-[10px] font-bold text-gray-400 uppercase">Alterar Status</label>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">E-mail</label>
+                <input
+                  type="email"
+                  value={newEmail}
+                  onChange={(e) => setNewEmail(e.target.value)}
+                  placeholder="Ex: info@msservices.co.mz"
+                  required
+                  className="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">Senha Inicial</label>
+                <input
+                  type="text"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  required
+                  className="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary-500 font-mono"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">Plano</label>
+                  <select
+                    value={newPlan}
+                    onChange={(e) => setNewPlan(e.target.value as any)}
+                    className="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary-500"
+                  >
+                    <option value="basic">Básico (550 MT/mês)</option>
+                    <option value="pro">Profissional (2.500 MT/mês)</option>
+                    <option value="enterprise">Empresarial (6.200 MT/mês)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">Dia de Vencimento</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="31"
+                    value={newDueDate}
+                    onChange={(e) => setNewDueDate(Number(e.target.value))}
+                    className="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">Status Inicial</label>
                 <select
-                  value={selectedTicket.status}
-                  onChange={(e) => handleAdminUpdateTicketStatus(selectedTicket.id, e.target.value as any)}
-                  className="px-2.5 py-1 text-xs font-bold rounded-lg border border-gray-300 bg-white outline-none cursor-pointer"
+                  value={newStatus}
+                  onChange={(e) => setNewStatus(e.target.value as any)}
+                  className="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary-500"
                 >
-                  <option value="open">Aberto (⏰)</option>
-                  <option value="in_progress">Em Análise (⚙️)</option>
-                  <option value="answered">Respondido (✓)</option>
-                  <option value="closed">Fechado (🛑)</option>
+                  <option value="active">Ativo (✓)</option>
+                  <option value="pending">Pendente (⏰)</option>
+                  <option value="suspended">Suspenso (✗)</option>
                 </select>
               </div>
 
-              <button
-                onClick={() => setSelectedTicket(null)}
-                className="p-1.5 rounded-xl text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition"
-              >
-                <XCircle className="w-6 h-6" />
-              </button>
-            </div>
-          </div>
-
-          {/* Corpo das Mensagens */}
-          <div className="p-6 overflow-y-auto flex-1 space-y-4 bg-gray-50/30">
-            {selectedTicket.messages.map((msg) => {
-              const isClient = msg.sender === 'client';
-              return (
-                <div
-                  key={msg.id}
-                  className={`flex flex-col ${isClient ? 'items-start' : 'items-end'}`}
+              <div className="flex space-x-3 pt-4 border-t border-gray-200">
+                <button
+                  type="button"
+                  onClick={() => setShowAddModal(false)}
+                  className="flex-1 py-2.5 border border-gray-300 rounded-lg text-sm font-semibold text-gray-700 hover:bg-gray-50 transition"
                 >
-                  <div className="flex items-center space-x-2 mb-1">
-                    <span className="text-xs font-bold text-gray-700">
-                      {isClient ? msg.senderName : (
-                        <span className="flex items-center space-x-1 text-primary-700 font-bold">
-                          <ShieldCheck className="w-3.5 h-3.5 text-primary-600" />
-                          <span>{msg.senderName} (Suporte)</span>
-                        </span>
-                      )}
-                    </span>
-                    <span className="text-[10px] text-gray-400">
-                      {new Date(msg.timestamp).toLocaleDateString('pt-PT')} às {new Date(msg.timestamp).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}
-                    </span>
-                  </div>
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-sm font-semibold shadow transition"
+                >
+                  Salvar Cliente
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
-                  <div
-                    className={`max-w-xl p-4 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap ${!isClient
-                      ? 'bg-primary-600 text-white rounded-br-none shadow-sm'
-                      : 'bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-900 dark:text-slate-100 rounded-bl-none shadow-sm'
-                      }`}
+      {/* Modal / Thread de Atendimento do Ticket no Admin */}
+      {selectedTicket && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-3xl w-full flex flex-col max-h-[90vh] shadow-2xl animate-in zoom-in-95 duration-200">
+            {/* Header da Conversa */}
+            <div className="p-6 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gray-50/50 rounded-t-3xl">
+              <div>
+                <div className="flex flex-wrap items-center gap-2 mb-1">
+                  <span className="text-xs font-mono font-bold text-gray-500">{selectedTicket.id}</span>
+                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">
+                    Cliente: {selectedTicket.userName} ({selectedTicket.userEmail})
+                  </span>
+                </div>
+                <h2 className="text-xl font-black text-gray-900">{selectedTicket.subject}</h2>
+              </div>
+
+              <div className="flex items-center space-x-3">
+                <div>
+                  <label className="block text-[10px] font-bold text-gray-400 uppercase">Alterar Status</label>
+                  <select
+                    value={selectedTicket.status}
+                    onChange={(e) => handleAdminUpdateTicketStatus(selectedTicket.id, e.target.value as any)}
+                    className="px-2.5 py-1 text-xs font-bold rounded-lg border border-gray-300 bg-white outline-none cursor-pointer"
                   >
-                    {msg.message || (msg as any).content || (!msg.attachments?.length ? <span className="italic opacity-60">(Mensagem sem conteúdo textual)</span> : null)}
+                    <option value="open">Aberto (⏰)</option>
+                    <option value="in_progress">Em Análise (⚙️)</option>
+                    <option value="answered">Respondido (✓)</option>
+                    <option value="closed">Fechado (🛑)</option>
+                  </select>
+                </div>
 
-                    {msg.attachments && msg.attachments.length > 0 && (
-                      <div className="mt-3 space-y-2 border-t border-gray-100/30 pt-2">
-                        {msg.attachments.map((att, idx) => (
-                          <div key={idx} className="flex items-center space-x-2">
-                            {att.type === 'image' ? (
-                              <div className="group relative rounded-xl overflow-hidden border border-gray-200 bg-black/5 mt-1">
-                                <img src={att.url} alt={att.name} className="max-h-48 max-w-full rounded-xl object-cover" />
+                <button
+                  onClick={() => setSelectedTicket(null)}
+                  className="p-1.5 rounded-xl text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition"
+                >
+                  <XCircle className="w-6 h-6" />
+                </button>
+              </div>
+            </div>
+
+            {/* Corpo das Mensagens */}
+            <div className="p-6 overflow-y-auto flex-1 space-y-4 bg-gray-50/30">
+              {selectedTicket.messages.map((msg) => {
+                const isClient = msg.sender === 'client';
+                return (
+                  <div
+                    key={msg.id}
+                    className={`flex flex-col ${isClient ? 'items-start' : 'items-end'}`}
+                  >
+                    <div className="flex items-center space-x-2 mb-1">
+                      <span className="text-xs font-bold text-gray-700">
+                        {isClient ? msg.senderName : (
+                          <span className="flex items-center space-x-1 text-primary-700 font-bold">
+                            <ShieldCheck className="w-3.5 h-3.5 text-primary-600" />
+                            <span>{msg.senderName} (Suporte)</span>
+                          </span>
+                        )}
+                      </span>
+                      <span className="text-[10px] text-gray-400">
+                        {new Date(msg.timestamp).toLocaleDateString('pt-PT')} às {new Date(msg.timestamp).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </div>
+
+                    <div
+                      className={`max-w-xl p-4 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap ${!isClient
+                        ? 'bg-primary-600 text-white rounded-br-none shadow-sm'
+                        : 'bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-900 dark:text-slate-100 rounded-bl-none shadow-sm'
+                        }`}
+                    >
+                      {msg.message || (msg as any).content || (!msg.attachments?.length ? <span className="italic opacity-60">(Mensagem sem conteúdo textual)</span> : null)}
+
+                      {msg.attachments && msg.attachments.length > 0 && (
+                        <div className="mt-3 space-y-2 border-t border-gray-100/30 pt-2">
+                          {msg.attachments.map((att, idx) => (
+                            <div key={idx} className="flex items-center space-x-2">
+                              {att.type === 'image' ? (
+                                <div className="group relative rounded-xl overflow-hidden border border-gray-200 bg-black/5 mt-1">
+                                  <img src={att.url} alt={att.name} className="max-h-48 max-w-full rounded-xl object-cover" />
+                                  <a
+                                    href={att.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="absolute bottom-2 right-2 bg-black/70 hover:bg-black text-white p-1.5 rounded-lg text-xs font-bold flex items-center space-x-1 backdrop-blur-sm transition"
+                                  >
+                                    <ExternalLink className="w-3.5 h-3.5" />
+                                    <span>Ver Imagem</span>
+                                  </a>
+                                </div>
+                              ) : (
                                 <a
                                   href={att.url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="absolute bottom-2 right-2 bg-black/70 hover:bg-black text-white p-1.5 rounded-lg text-xs font-bold flex items-center space-x-1 backdrop-blur-sm transition"
+                                  download={att.name}
+                                  className={`inline-flex items-center space-x-2.5 p-3 rounded-xl border text-xs font-bold transition ${!isClient
+                                    ? 'bg-white/10 hover:bg-white/20 text-white border-white/20'
+                                    : 'bg-gray-50 hover:bg-gray-100 text-gray-800 border-gray-200'
+                                    }`}
                                 >
-                                  <ExternalLink className="w-3.5 h-3.5" />
-                                  <span>Ver Imagem</span>
+                                  <FileText className="w-4 h-4 text-red-500 flex-shrink-0" />
+                                  <span className="truncate max-w-[200px]">{att.name}</span>
+                                  <Download className="w-3.5 h-3.5 opacity-70" />
                                 </a>
-                              </div>
-                            ) : (
-                              <a
-                                href={att.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                download={att.name}
-                                className={`inline-flex items-center space-x-2.5 p-3 rounded-xl border text-xs font-bold transition ${!isClient
-                                  ? 'bg-white/10 hover:bg-white/20 text-white border-white/20'
-                                  : 'bg-gray-50 hover:bg-gray-100 text-gray-800 border-gray-200'
-                                  }`}
-                              >
-                                <FileText className="w-4 h-4 text-red-500 flex-shrink-0" />
-                                <span className="truncate max-w-[200px]">{att.name}</span>
-                                <Download className="w-3.5 h-3.5 opacity-70" />
-                              </a>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Formulário de Resposta pelo Admin */}
+            <div className="p-4 sm:p-6 border-t border-gray-200 bg-white rounded-b-3xl">
+              <form onSubmit={handleAdminSendReply} className="flex flex-col gap-3">
+                {/* Respostas Rápidas / Canned Responses */}
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1.5 flex items-center space-x-1">
+                    <Tag className="w-3.5 h-3.5 text-primary-600" />
+                    <span>Respostas Rápidas do Atendimento</span>
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {ADMIN_CANNED_RESPONSES.map((item, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => {
+                          setAdminReplyMessage(item.text);
+                          if (selectedTicket) {
+                            handleAdminUpdateTicketStatus(selectedTicket.id, item.suggestedStatus);
+                          }
+                        }}
+                        className="px-2.5 py-1 bg-gray-100 hover:bg-primary-50 hover:text-primary-800 text-gray-700 border border-gray-200 rounded-lg text-xs font-semibold transition cursor-pointer"
+                      >
+                        {item.label}
+                      </button>
+                    ))}
                   </div>
                 </div>
-              );
-            })}
-          </div>
 
-          {/* Formulário de Resposta pelo Admin */}
-          <div className="p-4 sm:p-6 border-t border-gray-200 bg-white rounded-b-3xl">
-            <form onSubmit={handleAdminSendReply} className="flex flex-col gap-3">
-              {/* Respostas Rápidas / Canned Responses */}
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1.5 flex items-center space-x-1">
-                  <Tag className="w-3.5 h-3.5 text-primary-600" />
-                  <span>Respostas Rápidas do Atendimento</span>
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {ADMIN_CANNED_RESPONSES.map((item, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => {
-                        setAdminReplyMessage(item.text);
-                        if (selectedTicket) {
-                          handleAdminUpdateTicketStatus(selectedTicket.id, item.suggestedStatus);
-                        }
-                      }}
-                      className="px-2.5 py-1 bg-gray-100 hover:bg-primary-50 hover:text-primary-800 text-gray-700 border border-gray-200 rounded-lg text-xs font-semibold transition cursor-pointer"
-                    >
-                      {item.label}
-                    </button>
-                  ))}
+                {adminReplyAttachments.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {adminReplyAttachments.map((att, idx) => (
+                      <div key={idx} className="flex items-center space-x-1.5 bg-primary-50 text-primary-900 border border-primary-200 px-3 py-1.5 rounded-xl text-xs font-semibold">
+                        {att.type === 'image' ? <ImageIcon className="w-3.5 h-3.5 text-primary-600" /> : <FileText className="w-3.5 h-3.5 text-red-500" />}
+                        <span className="truncate max-w-[150px]">{att.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => setAdminReplyAttachments(prev => prev.filter((_, i) => i !== idx))}
+                          className="p-0.5 text-gray-400 hover:text-red-600"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <textarea
+                  rows={3}
+                  placeholder="Escreva a resposta oficial do suporte para o cliente..."
+                  value={adminReplyMessage}
+                  onChange={(e) => setAdminReplyMessage(e.target.value)}
+                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 text-gray-900"
+                ></textarea>
+
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-3">
+                    <label className="cursor-pointer inline-flex items-center space-x-2 px-3.5 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold rounded-xl transition border border-gray-200">
+                      {adminUploading ? <Loader2 className="w-4 h-4 animate-spin text-primary-600" /> : <Paperclip className="w-4 h-4" />}
+                      <span>Anexar Imagem/PDF</span>
+                      <input
+                        type="file"
+                        accept="image/*,application/pdf"
+                        className="hidden"
+                        onChange={handleAdminFileUpload}
+                        disabled={adminUploading}
+                      />
+                    </label>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={!adminReplyMessage.trim() && adminReplyAttachments.length === 0}
+                    className="px-6 py-2.5 bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-xl shadow transition flex items-center space-x-2 disabled:opacity-50"
+                  >
+                    <Send className="w-4 h-4" />
+                    <span>Enviar Resposta ao Cliente</span>
+                  </button>
                 </div>
-              </div>
-
-              {adminReplyAttachments.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {adminReplyAttachments.map((att, idx) => (
-                    <div key={idx} className="flex items-center space-x-1.5 bg-primary-50 text-primary-900 border border-primary-200 px-3 py-1.5 rounded-xl text-xs font-semibold">
-                      {att.type === 'image' ? <ImageIcon className="w-3.5 h-3.5 text-primary-600" /> : <FileText className="w-3.5 h-3.5 text-red-500" />}
-                      <span className="truncate max-w-[150px]">{att.name}</span>
-                      <button
-                        type="button"
-                        onClick={() => setAdminReplyAttachments(prev => prev.filter((_, i) => i !== idx))}
-                        className="p-0.5 text-gray-400 hover:text-red-600"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <textarea
-                rows={3}
-                placeholder="Escreva a resposta oficial do suporte para o cliente..."
-                value={adminReplyMessage}
-                onChange={(e) => setAdminReplyMessage(e.target.value)}
-                className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 text-gray-900"
-              ></textarea>
-
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-3">
-                  <label className="cursor-pointer inline-flex items-center space-x-2 px-3.5 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold rounded-xl transition border border-gray-200">
-                    {adminUploading ? <Loader2 className="w-4 h-4 animate-spin text-primary-600" /> : <Paperclip className="w-4 h-4" />}
-                    <span>Anexar Imagem/PDF</span>
-                    <input
-                      type="file"
-                      accept="image/*,application/pdf"
-                      className="hidden"
-                      onChange={handleAdminFileUpload}
-                      disabled={adminUploading}
-                    />
-                  </label>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={!adminReplyMessage.trim() && adminReplyAttachments.length === 0}
-                  className="px-6 py-2.5 bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-xl shadow transition flex items-center space-x-2 disabled:opacity-50"
-                >
-                  <Send className="w-4 h-4" />
-                  <span>Enviar Resposta ao Cliente</span>
-                </button>
-              </div>
-              <p className="text-[11px] text-gray-500">
-                Entrega automática: fica disponível na hora em <strong>Painel do Cliente → Tickets</strong> e envia cópia por e-mail para <strong>{selectedTicket.userEmail}</strong>.
-              </p>
-            </form>
+                <p className="text-[11px] text-gray-500">
+                  Entrega automática: fica disponível na hora em <strong>Painel do Cliente → Tickets</strong> e envia cópia por e-mail para <strong>{selectedTicket.userEmail}</strong>.
+                </p>
+              </form>
+            </div>
           </div>
         </div>
-      </div>
-    )}
-    {/* Custom Confirm Modal */}
-    {confirmModalData && (
-      <ConfirmModal
-        isOpen={confirmModalData.isOpen}
-        title={confirmModalData.title}
-        message={confirmModalData.message}
-        confirmText="Sim, Confirmar"
-        cancelText="Cancelar"
-        variant={confirmModalData.variant || 'danger'}
-        onConfirm={confirmModalData.onConfirm}
-        onCancel={() => setConfirmModalData(null)}
-      />
-    )}
+      )}
+      {/* Custom Confirm Modal */}
+      {confirmModalData && (
+        <ConfirmModal
+          isOpen={confirmModalData.isOpen}
+          title={confirmModalData.title}
+          message={confirmModalData.message}
+          confirmText="Sim, Confirmar"
+          cancelText="Cancelar"
+          variant={confirmModalData.variant || 'danger'}
+          onConfirm={confirmModalData.onConfirm}
+          onCancel={() => setConfirmModalData(null)}
+        />
+      )}
 
-    {/* Modal Definir Senha de Utilizador */}
-    {passwordModalUser && (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn">
-        <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100 relative">
-          <div className="flex items-center justify-between mb-4 border-b border-gray-100 pb-3">
-            <div className="flex items-center space-x-2">
-              <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold">
-                <Key className="w-5 h-5" />
+      {/* Modal Definir Senha de Utilizador */}
+      {passwordModalUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100 relative">
+            <div className="flex items-center justify-between mb-4 border-b border-gray-100 pb-3">
+              <div className="flex items-center space-x-2">
+                <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold">
+                  <Key className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900">Definir Senha de Acesso</h3>
+                  <p className="text-xs text-gray-500 font-medium">{passwordModalUser.name} ({passwordModalUser.email})</p>
+                </div>
               </div>
-              <div>
-                <h3 className="text-base font-bold text-gray-900">Definir Senha de Acesso</h3>
-                <p className="text-xs text-gray-500 font-medium">{passwordModalUser.name} ({passwordModalUser.email})</p>
-              </div>
+              <button
+                onClick={() => setPasswordModalUser(null)}
+                className="text-gray-400 hover:text-gray-600 p-1.5 rounded-lg hover:bg-gray-100 transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
-            <button
-              onClick={() => setPasswordModalUser(null)}
-              className="text-gray-400 hover:text-gray-600 p-1.5 rounded-lg hover:bg-gray-100 transition cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
 
-          <div className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
-                Nova Senha para o Utilizador
-              </label>
-              <div className="relative">
-                <input
-                  type="text"
-                  value={newPasswordValue}
-                  onChange={(e) => setNewPasswordValue(e.target.value)}
-                  placeholder="Introduza a nova senha (mínimo 6 caracteres)"
-                  className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-mono text-gray-900 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition"
-                />
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+                  Nova Senha para o Utilizador
+                </label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={newPasswordValue}
+                    onChange={(e) => setNewPasswordValue(e.target.value)}
+                    placeholder="Introduza a nova senha (mínimo 6 caracteres)"
+                    className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-mono text-gray-900 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition"
+                  />
+                </div>
+                <div className="flex justify-between items-center mt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%&*';
+                      let generated = '';
+                      for (let i = 0; i < 12; i++) {
+                        generated += chars.charAt(Math.floor(Math.random() * chars.length));
+                      }
+                      setNewPasswordValue(generated);
+                    }}
+                    className="text-xs font-bold text-indigo-600 hover:text-indigo-800 transition cursor-pointer flex items-center space-x-1"
+                  >
+                    <span>⚡ Gerar senha aleatória segura</span>
+                  </button>
+                </div>
               </div>
-              <div className="flex justify-between items-center mt-2">
+
+              <div className="p-3 bg-amber-50/70 border border-amber-200/70 rounded-xl text-xs text-amber-900 leading-relaxed">
+                💡 Esta ação altera a senha diretamente no banco de dados e permite que <strong>{passwordModalUser.name}</strong> faça login imediatamente com este email e a nova senha definida.
+              </div>
+
+              <div className="flex items-center justify-end space-x-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%&*';
-                    let generated = '';
-                    for (let i = 0; i < 12; i++) {
-                      generated += chars.charAt(Math.floor(Math.random() * chars.length));
-                    }
-                    setNewPasswordValue(generated);
-                  }}
-                  className="text-xs font-bold text-indigo-600 hover:text-indigo-800 transition cursor-pointer flex items-center space-x-1"
+                  onClick={() => setPasswordModalUser(null)}
+                  className="px-4 py-2 text-xs sm:text-sm font-semibold text-gray-600 hover:text-gray-800 bg-gray-100 hover:bg-gray-200 rounded-xl transition cursor-pointer"
                 >
-                  <span>⚡ Gerar senha aleatória segura</span>
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={newPasswordValue.length < 6 || savingPassword}
+                  onClick={async () => {
+                    setSavingPassword(true);
+                    const success = await auth.adminSetUserPassword(passwordModalUser.id, passwordModalUser.email, newPasswordValue);
+                    setSavingPassword(false);
+                    if (success) {
+                      setToastMsg({
+                        type: 'success',
+                        title: 'Senha Atualizada',
+                        message: `Nova senha configurada com sucesso para ${passwordModalUser.email}.`
+                      });
+                      setPasswordModalUser(null);
+                    } else {
+                      setToastMsg({
+                        type: 'error',
+                        title: 'Erro ao Definir Senha',
+                        message: 'Não foi possível atualizar a senha no servidor. Tente novamente.'
+                      });
+                    }
+                  }}
+                  className="px-5 py-2 text-xs sm:text-sm font-bold text-white bg-amber-600 hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition shadow-md cursor-pointer flex items-center space-x-1.5"
+                >
+                  {savingPassword ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>A guardar...</span>
+                    </>
+                  ) : (
+                    <span>Guardar Nova Senha</span>
+                  )}
                 </button>
               </div>
             </div>
-
-            <div className="p-3 bg-amber-50/70 border border-amber-200/70 rounded-xl text-xs text-amber-900 leading-relaxed">
-              💡 Esta ação altera a senha diretamente no banco de dados e permite que <strong>{passwordModalUser.name}</strong> faça login imediatamente com este email e a nova senha definida.
-            </div>
-
-            <div className="flex items-center justify-end space-x-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setPasswordModalUser(null)}
-                className="px-4 py-2 text-xs sm:text-sm font-semibold text-gray-600 hover:text-gray-800 bg-gray-100 hover:bg-gray-200 rounded-xl transition cursor-pointer"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                disabled={newPasswordValue.length < 6 || savingPassword}
-                onClick={async () => {
-                  setSavingPassword(true);
-                  const success = await auth.adminSetUserPassword(passwordModalUser.id, passwordModalUser.email, newPasswordValue);
-                  setSavingPassword(false);
-                  if (success) {
-                    setToastMsg({
-                      type: 'success',
-                      title: 'Senha Atualizada',
-                      message: `Nova senha configurada com sucesso para ${passwordModalUser.email}.`
-                    });
-                    setPasswordModalUser(null);
-                  } else {
-                    setToastMsg({
-                      type: 'error',
-                      title: 'Erro ao Definir Senha',
-                      message: 'Não foi possível atualizar a senha no servidor. Tente novamente.'
-                    });
-                  }
-                }}
-                className="px-5 py-2 text-xs sm:text-sm font-bold text-white bg-amber-600 hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition shadow-md cursor-pointer flex items-center space-x-1.5"
-              >
-                {savingPassword ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>A guardar...</span>
-                  </>
-                ) : (
-                  <span>Guardar Nova Senha</span>
-                )}
-              </button>
-            </div>
           </div>
         </div>
-      </div>
-    )}
+      )}
 
-    {/* Toast Notification */}
-    {toastMsg && (
-      <Toast
-        type={toastMsg.type}
-        title={toastMsg.title}
-        message={toastMsg.message}
-        onClose={() => setToastMsg(null)}
-      />
-    )}
-  </div>
-);
+      {/* Toast Notification */}
+      {toastMsg && (
+        <Toast
+          type={toastMsg.type}
+          title={toastMsg.title}
+          message={toastMsg.message}
+          onClose={() => setToastMsg(null)}
+        />
+      )}
+    </div>
+    );
 }

@@ -51,6 +51,7 @@ const INCREMENTAL_SEEDS = [
   { key: 'v9-aadois', id: 'aadois' },
   { key: 'v10-sigdren', id: 'sigdren' },
   { key: 'v11-wagaservices', id: 'waga-services' },
+  { key: 'v12-docamozambique', id: 'doca-mozambique' },
 ] as const;
 
 async function ensureSeededAndFetch(includeInactive: boolean): Promise<PortfolioProject[]> {

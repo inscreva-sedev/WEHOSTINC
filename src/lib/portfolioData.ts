@@ -210,4 +210,16 @@ export const portfolioProjects: PortfolioProject[] = [
     image: '/portfolio/wagaservices.jpg',
     quoteHref: '/site-quote',
   },
+  {
+    id: 'doca-mozambique',
+    name: 'DOCA Mozambique',
+    domain: 'docacm.com',
+    url: 'https://www.docacm.com/',
+    categoryPt: 'Construção Civil & Engenharia',
+    categoryEn: 'Civil Construction & Engineering',
+    descriptionPt: 'Empresa líder em construção civil e engenharia urbana, com soluções inovadoras e gestão de projetos de média e grande escala.',
+    descriptionEn: 'Leading civil construction and urban engineering company delivering innovative solutions and medium-to-large scale project management.',
+    image: '/portfolio/docacm.jpg',
+    quoteHref: '/site-quote',
+  },
 ];
