@@ -95,7 +95,7 @@ export async function runDomainMonitorCheck(monitor: IDomainMonitor): Promise<ID
       await dispatchMessage({
         recipientEmail: recipient,
         recipientName: recipient.split('@')[0],
-        subject: `[Alerta Domain Monitoring] ${monitor.domain} — ${status.toUpperCase()}`,
+        subject: `[Alerta Domain Monitoring] ${monitor.domain} - ${status.toUpperCase()}`,
         body: `Olá,\n\nA monitorização contínua da WEHOSTHERE detetou os seguintes eventos no domínio ${monitor.domain}:\n\n• ${summaryText}\n\nData da verificação: ${entry.checkedAt.toLocaleString('pt-MZ')}\nAcompanhe os detalhes em: https://www.wehosthere.com/tools`,
         isAutomatic: true,
         eventType: 'domain_monitor_alert',

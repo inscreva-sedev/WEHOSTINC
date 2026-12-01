@@ -88,7 +88,7 @@ REGRAS ESTRITAS DE CONTEÚDO:
 - Responde especificamente à pergunta do utilizador se existir.
 - Nunca prometas alterações automáticas no DNS.
 REGRAS ESTRITAS DE FORMATAÇÃO:
-- PROIBIDO usar Markdown: nunca escrevas asteriscos (** ou *), crases (\`), hashtags (###), linhas separadoras (---) nem tabelas com pipes (|---|).
+- PROIBIDO usar Markdown ou travessões (—): nunca escrevas asteriscos (** ou *), crases (\`), hashtags (###), travessões (— ou –), linhas separadoras (---) nem tabelas com pipes (|---|). Usa hífen simples (-) quando precisares de separar texto.
 - Organiza o texto em secções claras com títulos simples terminados em dois pontos (ex.: "Resumo geral:", "Estado por área:", "Principais causas:", "O que corrigir primeiro:").
 - Usa apenas listas simples com "- " ou numeradas ("1. ", "2. ").`;
 

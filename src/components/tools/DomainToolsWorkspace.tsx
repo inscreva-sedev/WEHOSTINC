@@ -1112,7 +1112,7 @@ export default function DomainToolsWorkspace({
                   )}
                   <div>
                     <p className="font-bold text-sm sm:text-base">
-                      <span className="font-mono">{availResult.domain}</span> —{' '}
+                      <span className="font-mono">{availResult.domain}</span> -{' '}
                       {availResult.isAvailable ? 'Disponível para registo!' : 'Já se encontra ocupado'}
                     </p>
                     <p className="text-xs text-primary-100 mt-0.5">
@@ -1213,7 +1213,7 @@ export default function DomainToolsWorkspace({
 
       <footer className="border-t border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-950 py-6 text-center text-xs text-gray-500 dark:text-slate-400">
         <div className="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <p>© {new Date().getFullYear()} WEHOSTHERE — Domain Tools &amp; Infraestrutura Web.</p>
+          <p>© {new Date().getFullYear()} WEHOSTHERE - Domain Tools &amp; Infraestrutura Web.</p>
           <div className="flex flex-wrap items-center gap-4">
             <Link href="/tools/domain-health" className="hover:text-primary-600">Domain Health</Link>
             <Link href="/tools/whois-lookup" className="hover:text-primary-600">WHOIS Lookup</Link>

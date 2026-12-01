@@ -252,7 +252,7 @@ export function DnssecView({ data }: { data: DnssecResult }) {
           )}
           <div>
             <h3 className="font-bold text-sm text-gray-900 dark:text-white">
-              DNSSEC — <span className="font-mono">{data.domain}</span>
+              DNSSEC - <span className="font-mono">{data.domain}</span>
             </h3>
             <p className="text-xs text-gray-600 dark:text-slate-300 mt-0.5">{data.statusMessage}</p>
           </div>
@@ -329,7 +329,7 @@ export function EmailDiagnosticsView({ data }: { data: EmailDiagnosticsResult })
           <Mail className="w-8 h-8 text-sky-600 dark:text-sky-400 shrink-0" />
           <div>
             <h3 className="font-bold text-base text-gray-900 dark:text-white">
-              Diagnóstico de E-mail — <span className="font-mono">{data.domain}</span>
+              Diagnóstico de E-mail - <span className="font-mono">{data.domain}</span>
             </h3>
             <p className="text-xs text-gray-600 dark:text-slate-300">
               MX, SPF, DKIM, DMARC, Entregabilidade &amp; Handshake SMTP
@@ -464,7 +464,7 @@ export function BlacklistView({ data }: { data: BlacklistCheckResult }) {
       <div className="p-4 rounded-2xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="font-bold text-base text-gray-900 dark:text-white">
-            Verificação Blacklist DNSBL — <span className="font-mono">{data.target}</span>
+            Verificação Blacklist DNSBL - <span className="font-mono">{data.target}</span>
           </h3>
           <p className="text-xs text-gray-500 dark:text-slate-400 font-mono">IP avaliado: {data.resolvedIp || 'N/D'}</p>
         </div>
@@ -727,7 +727,7 @@ export function AiDomainAssistantView({ data }: { data: AiDomainAnalysisResult }
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-indigo-200/70 dark:border-indigo-800/50">
           <div className="flex items-center gap-2 text-indigo-700 dark:text-indigo-300 font-bold">
             <Bot className="w-5 h-5" />
-            <span>AI Domain Assistant — {data.domain}</span>
+            <span>AI Domain Assistant - {data.domain}</span>
           </div>
           <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white dark:bg-slate-800 border border-indigo-200 dark:border-slate-700 text-gray-700 dark:text-slate-300">
             {data.provider}
@@ -778,7 +778,7 @@ export function AiDomainAssistantView({ data }: { data: AiDomainAnalysisResult }
                   <p className="text-xs sm:text-sm text-gray-800 dark:text-slate-200 leading-relaxed">
                     {block.label ? (
                       <>
-                        <span className="font-bold text-gray-900 dark:text-white">{block.label} — </span>
+                        <span className="font-bold text-gray-900 dark:text-white">{block.label} - </span>
                         {block.text}
                       </>
                     ) : (

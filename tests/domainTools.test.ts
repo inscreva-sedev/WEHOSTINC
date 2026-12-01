@@ -360,7 +360,7 @@ test('14. formatPlainAiText e parseAiResponseBlocks removem **, *, ###, tabelas 
 
 ### Principais causas
 
-1. **DNS incompleto** – sem registo A ativo.
+1. **DNS incompleto** – sem registo A ativo — verificar IP.
 * Falta DKIM no domínio.`;
 
   const clean = formatPlainAiText(messyMarkdown);
@@ -368,6 +368,8 @@ test('14. formatPlainAiText e parseAiResponseBlocks removem **, *, ###, tabelas 
   assert.equal(clean.includes('#'), false);
   assert.equal(clean.includes('`'), false);
   assert.equal(clean.includes('|---'), false);
+  assert.equal(clean.includes('—'), false);
+  assert.equal(clean.includes('–'), false);
   assert.ok(clean.includes('DNS (A/AAAA & NS):'));
   assert.ok(clean.includes('Principais causas:'));
   assert.ok(clean.includes('1. DNS incompleto'));

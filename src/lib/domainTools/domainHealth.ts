@@ -97,7 +97,7 @@ export function calculateDomainHealthScore(inputs: DomainHealthRawInputs): Domai
       } else {
         sslPoints = 22;
         sslStatus = 'pass';
-        sslSummary = `Válido (${inputs.ssl.issuerOrg || inputs.ssl.issuer || 'CA'}) — ${inputs.ssl.daysRemaining ?? '?'} dias restantes.`;
+        sslSummary = `Válido (${inputs.ssl.issuerOrg || inputs.ssl.issuer || 'CA'}) - ${inputs.ssl.daysRemaining ?? '?'} dias restantes.`;
       }
     } else {
       sslPoints = 4;

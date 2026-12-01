@@ -20,8 +20,8 @@ function stripInlineMarkdown(input: string): string {
       .replace(/\*([^*\n]+?)\*/g, '$1');
   }
 
-  // Remover quaisquer asteriscos ou crases soltos que tenham sobrado
-  out = out.replace(/\*+/g, '').replace(/`+/g, '');
+  // Remover quaisquer asteriscos ou crases soltos e normalizar travessões para hífen simples
+  out = out.replace(/\*+/g, '').replace(/`+/g, '').replace(/[—–]/g, '-');
 
   return out.replace(/[ \t]{2,}/g, ' ').trim();
 }
@@ -158,8 +158,8 @@ export function formatPlainAiText(raw: string): string {
 }
 
 function splitLeadLabel(content: string): { label?: string; text: string } {
-  // Ex.: "DNS incompleto – sem registo..." ou "Resumo: algo"
-  const match = content.match(/^([^:–—\n]{2,55})(?::|\s+[–—-])\s+(.+)$/);
+  // Ex.: "DNS incompleto - sem registo..." ou "Resumo: algo" (parar no primeiro delimitador)
+  const match = content.match(/^([^:–—\n]{2,55}?)(?::|\s+[–—-])\s+(.+)$/);
   if (match) {
     return { label: match[1].trim(), text: match[2].trim() };
   }
