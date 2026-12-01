@@ -65,13 +65,23 @@ interface ToolSettingsState {
 }
 
 const ALL_TOOLS: Array<{ id: DomainToolName; label: string }> = [
+  { id: 'health', label: 'Domain Health' },
   { id: 'whois', label: 'WHOIS' },
   { id: 'rdap', label: 'RDAP' },
   { id: 'dns', label: 'DNS Lookup' },
+  { id: 'propagation', label: 'DNS Propagation' },
+  { id: 'reverse-dns', label: 'Reverse DNS (PTR)' },
+  { id: 'dnssec', label: 'DNSSEC' },
   { id: 'ip', label: 'IP Lookup' },
   { id: 'nameservers', label: 'Nameservers' },
   { id: 'website', label: 'Website Checker' },
   { id: 'ssl', label: 'SSL Checker' },
+  { id: 'ssl-ct', label: 'CT Logs (crt.sh)' },
+  { id: 'email', label: 'Email Diagnostics' },
+  { id: 'blacklist', label: 'Blacklist DNSBL' },
+  { id: 'seo', label: 'SEO & Security Headers' },
+  { id: 'network', label: 'Network / Ports / Ping' },
+  { id: 'ai', label: 'AI Domain Assistant' },
   { id: 'availability', label: 'Registrar Availability' },
 ];
 

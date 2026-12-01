@@ -646,6 +646,71 @@ export function SslCheckView({ data }: { data: SslCheckResult }) {
           </div>
         )}
       </div>
+
+      {data.supportedTlsVersions && data.supportedTlsVersions.length > 0 && (
+        <div className="p-4 rounded-2xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-slate-400 mb-3">
+            Compatibilidade de Versões TLS
+          </h4>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            {data.supportedTlsVersions.map((ver) => (
+              <div
+                key={ver.version}
+                className={`p-3 rounded-xl border text-xs flex items-center justify-between ${
+                  ver.supported
+                    ? ver.deprecated
+                      ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300'
+                      : 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300'
+                    : 'bg-gray-50 dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400'
+                }`}
+              >
+                <span className="font-mono font-bold">{ver.version}</span>
+                <span className="font-semibold">
+                  {ver.supported ? (ver.deprecated ? 'Obsoleta' : 'Ativa') : 'Desativada'}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {data.chain && data.chain.length > 0 && (
+        <div className="p-4 rounded-2xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-3">
+          <div className="flex items-center justify-between">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-slate-400">
+              Validador da Cadeia SSL ({data.chain.length} certificados)
+            </h4>
+            <span
+              className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                data.chainValid
+                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                  : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+              }`}
+            >
+              {data.chainValid ? 'Cadeia Confiável' : 'Cadeia Incompleta / Não Confiável'}
+            </span>
+          </div>
+          <div className="space-y-2">
+            {data.chain.map((cert, idx) => (
+              <div
+                key={`${cert.serialNumber || idx}-${idx}`}
+                className="p-3 rounded-xl bg-gray-50 dark:bg-slate-800/80 border border-gray-200 dark:border-slate-700 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+              >
+                <div>
+                  <span className="font-bold text-primary-600 dark:text-primary-400 mr-2">#{idx + 1}</span>
+                  <span className="font-semibold text-gray-900 dark:text-white">{cert.subject || 'Certificado'}</span>
+                  <p className="text-[11px] text-gray-500 dark:text-slate-400 mt-0.5">
+                    Emissor: {cert.issuer || 'N/D'} {cert.selfSigned ? '(Autoassinado / Root)' : ''}
+                  </p>
+                </div>
+                <span className="font-mono text-[11px] text-gray-500 dark:text-slate-400">
+                  Expira: {formatIsoDate(cert.validTo)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

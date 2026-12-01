@@ -1,6 +1,6 @@
 import dns from 'dns/promises';
 import tls from 'tls';
-import type { SslCheckResult } from './types';
+import type { SslChainCert, SslCheckResult, TlsVersionSupport } from './types';
 import { validatePublicSslHost, isBlockedIp } from './validators';
 
 export function computeCertificateValidity(params: {
@@ -84,13 +84,84 @@ function parseSanList(subjectAltName?: string): string[] {
     .filter(Boolean);
 }
 
+function extractCertificateChain(peerCert: any): SslChainCert[] {
+  const chain: SslChainCert[] = [];
+  const seen = new Set<string>();
+  let curr = peerCert;
+
+  for (let depth = 0; depth < 8 && curr && typeof curr === 'object'; depth++) {
+    const fingerprint = String(curr.fingerprint256 || curr.serialNumber || `${depth}`);
+    if (seen.has(fingerprint)) break;
+    seen.add(fingerprint);
+
+    const subject = formatX509Entity(curr.subject);
+    const issuer = formatX509Entity(curr.issuer);
+    const selfSigned = Boolean(subject && issuer && subject === issuer);
+
+    chain.push({
+      subject,
+      issuer,
+      validFrom: curr.valid_from ? new Date(curr.valid_from).toISOString() : null,
+      validTo: curr.valid_to ? new Date(curr.valid_to).toISOString() : null,
+      serialNumber: curr.serialNumber || null,
+      selfSigned,
+    });
+
+    if (!curr.issuerCertificate || curr.issuerCertificate === curr) break;
+    curr = curr.issuerCertificate;
+  }
+
+  return chain;
+}
+
+async function probeTlsVersion(
+  resolvedIp: string,
+  hostname: string,
+  port: number,
+  version: TlsVersionSupport['version'],
+  timeoutMs: number
+): Promise<TlsVersionSupport> {
+  const deprecated = version === 'TLSv1' || version === 'TLSv1.1';
+  return new Promise<TlsVersionSupport>((resolve) => {
+    let done = false;
+    let socket: tls.TLSSocket | null = null;
+
+    const finish = (supported: boolean) => {
+      if (done) return;
+      done = true;
+      try {
+        socket?.destroy();
+      } catch {}
+      resolve({ version, supported, deprecated });
+    };
+
+    try {
+      socket = tls.connect({
+        host: resolvedIp,
+        port,
+        servername: hostname,
+        minVersion: version,
+        maxVersion: version,
+        rejectUnauthorized: false,
+        timeout: timeoutMs,
+      });
+      socket.on('secureConnect', () => finish(true));
+      socket.on('timeout', () => finish(false));
+      socket.on('error', () => finish(false));
+    } catch {
+      finish(false);
+    }
+  });
+}
+
 export async function inspectSslCertificate(
   rawHost: string,
-  options: { timeoutMs?: number; port?: number } = {}
+  options: { timeoutMs?: number; port?: number; includeTlsMatrix?: boolean } = {}
 ): Promise<SslCheckResult> {
   const hostname = await validatePublicSslHost(rawHost);
   const port = options.port ?? 443;
   const timeoutMs = options.timeoutMs ?? 8000;
+  const includeTlsMatrix = options.includeTlsMatrix ?? true;
 
   const lookupRes = await dns.lookup(hostname, { all: true });
   const safeIpRecord = lookupRes.find((rec) => rec?.address && !isBlockedIp(rec.address));
@@ -99,7 +170,7 @@ export async function inspectSslCertificate(
   }
   const resolvedIp = safeIpRecord.address;
 
-  return new Promise<SslCheckResult>((resolve, reject) => {
+  const primaryResult = await new Promise<SslCheckResult>((resolve, reject) => {
     let settled = false;
     const socket = tls.connect({
       host: resolvedIp,
@@ -167,6 +238,9 @@ export async function inspectSslCertificate(
           ])
         );
 
+        const chain = extractCertificateChain(cert);
+        const chainValid = socket.authorized && chain.length > 0;
+
         const result: SslCheckResult = {
           hostname,
           port,
@@ -184,6 +258,8 @@ export async function inspectSslCertificate(
           serialNumber: cert.serialNumber || null,
           fingerprint256: cert.fingerprint256 || null,
           protocol,
+          chainValid,
+          chain,
           checkedAt: new Date().toISOString(),
         };
 
@@ -195,4 +271,13 @@ export async function inspectSslCertificate(
       }
     });
   });
+
+  if (includeTlsMatrix) {
+    const versions: Array<TlsVersionSupport['version']> = ['TLSv1.3', 'TLSv1.2', 'TLSv1.1', 'TLSv1'];
+    primaryResult.supportedTlsVersions = await Promise.all(
+      versions.map((ver) => probeTlsVersion(resolvedIp, hostname, port, ver, Math.min(timeoutMs, 2600)))
+    );
+  }
+
+  return primaryResult;
 }

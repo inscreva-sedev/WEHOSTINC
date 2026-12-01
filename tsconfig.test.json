@@ -21,7 +21,16 @@
     "src/lib/domainTools/types.ts",
     "src/lib/domainTools/validators.ts",
     "src/lib/domainTools/rdapWhois.ts",
+    "src/lib/domainTools/dnsLookup.ts",
+    "src/lib/domainTools/dnsExtended.ts",
     "src/lib/domainTools/sslChecker.ts",
+    "src/lib/domainTools/emailDiagnostics.ts",
+    "src/lib/domainTools/websiteSeoTools.ts",
+    "src/lib/domainTools/ipLookup.ts",
+    "src/lib/domainTools/networkTools.ts",
+    "src/lib/domainTools/domainHealth.ts",
+    "src/lib/domainTools/devTools.ts",
+    "src/lib/domainTools/pdfReport.ts",
     "tests/**/*.ts"
   ]
 }

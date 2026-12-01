@@ -1,20 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/serverAuth';
 import { connectDB } from '@/lib/mongodb';
-import { DomainToolLog, type DomainToolName } from '@/models/DomainToolLog';
+import { DOMAIN_TOOL_NAMES, DomainToolLog, type DomainToolName } from '@/models/DomainToolLog';
 import { DomainToolSettings, DEFAULT_TOOL_SETTINGS } from '@/models/DomainToolSettings';
 import { clearDomainToolsCache } from '@/lib/domainTools/cache';
 
-const VALID_TOOLS = new Set<DomainToolName>([
-  'whois',
-  'rdap',
-  'dns',
-  'ip',
-  'nameservers',
-  'website',
-  'ssl',
-  'availability',
-]);
+const VALID_TOOLS = new Set<DomainToolName>(DOMAIN_TOOL_NAMES);
 
 export async function GET(req: NextRequest) {
   const auth = await requireAdmin(req);

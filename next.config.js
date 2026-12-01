@@ -46,7 +46,7 @@ const nextConfig = {
         // Excluir rotas que fazem conexão SMTP de saída (send / external-accounts), assistente IA do Webmail
         // e Domain Tools (RDAP/WHOIS porta 43/DNS/HTTP/SSL), para correrem diretamente na Vercel
         // sempre sincronizadas com o deploy do frontend e sem hibernação/restrição de rede do Render.
-        source: '/api/:path((?!webmail/send/?$|webmail/external-accounts/?$|ai/email-assistant/?$|tools(?:/.*)?$|admin/tools/?$).*)',
+        source: '/api/:path((?!webmail/send/?$|webmail/external-accounts/?$|ai/email-assistant/?$|tools(?:/.*)?$|admin/tools/?$|cron/domain-monitors/?$).*)',
         destination: `${backendUrl}/api/:path`,
       },
       {

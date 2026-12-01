@@ -1,4 +1,21 @@
-export type DomainToolTab = 'whois' | 'dns' | 'ip' | 'nameservers' | 'website' | 'ssl';
+export type DomainToolTab =
+  | 'health'
+  | 'whois'
+  | 'dns'
+  | 'propagation'
+  | 'dnssec'
+  | 'ip'
+  | 'reverse-dns'
+  | 'nameservers'
+  | 'website'
+  | 'ssl'
+  | 'email'
+  | 'blacklist'
+  | 'seo'
+  | 'network'
+  | 'ai'
+  | 'monitoring'
+  | 'developer';
 
 export type DnsRecordType = 'A' | 'AAAA' | 'MX' | 'CNAME' | 'TXT' | 'NS' | 'SOA' | 'CAA' | 'SRV' | 'ALL';
 
@@ -123,6 +140,21 @@ export interface WebsiteCheckResult {
   error?: string | null;
 }
 
+export interface SslChainCert {
+  subject: string | null;
+  issuer: string | null;
+  validFrom: string | null;
+  validTo: string | null;
+  serialNumber: string | null;
+  selfSigned: boolean;
+}
+
+export interface TlsVersionSupport {
+  version: 'TLSv1.3' | 'TLSv1.2' | 'TLSv1.1' | 'TLSv1';
+  supported: boolean;
+  deprecated: boolean;
+}
+
 export interface SslCheckResult {
   hostname: string;
   port: number;
@@ -140,7 +172,288 @@ export interface SslCheckResult {
   serialNumber: string | null;
   fingerprint256: string | null;
   protocol: string | null;
+  chainValid?: boolean;
+  chain?: SslChainCert[];
+  supportedTlsVersions?: TlsVersionSupport[];
   checkedAt: string;
+}
+
+export interface DnsPropagationResolverResult {
+  resolverName: string;
+  resolverIp: string;
+  region: string;
+  values: string[];
+  ttl: number | null;
+  latencyMs: number;
+  status: 'resolved' | 'empty' | 'error';
+  error?: string;
+}
+
+export interface DnsPropagationResult {
+  domain: string;
+  recordType: Exclude<DnsRecordType, 'ALL'>;
+  consistent: boolean;
+  propagationPercentage: number;
+  majorityValues: string[];
+  resolvers: DnsPropagationResolverResult[];
+  checkedAt: string;
+}
+
+export interface ReverseDnsResult {
+  ip: string;
+  version: 4 | 6;
+  arpaName: string;
+  hostnames: string[];
+  provider: string;
+  checkedAt: string;
+}
+
+export interface DnssecResult {
+  domain: string;
+  enabled: boolean;
+  validated: boolean;
+  adFlagCloudflare: boolean;
+  adFlagGoogle: boolean;
+  dsRecords: string[];
+  dnskeyCount: number;
+  statusMessage: string;
+  checkedAt: string;
+}
+
+export interface CertificateTransparencyEntry {
+  id: number | null;
+  issuerName: string | null;
+  commonName: string | null;
+  nameValues: string[];
+  notBefore: string | null;
+  notAfter: string | null;
+  serialNumber: string | null;
+}
+
+export interface CertificateTransparencyResult {
+  domain: string;
+  totalFound: number;
+  entries: CertificateTransparencyEntry[];
+  source: string;
+  checkedAt: string;
+}
+
+export interface EmailDiagnosticsResult {
+  domain: string;
+  dkimSelectorTested: string[];
+  deliverabilityScore: number;
+  mx: {
+    configured: boolean;
+    records: Array<{ exchange: string; priority: number; ips: string[]; ptrs: string[] }>;
+  };
+  spf: {
+    present: boolean;
+    valid: boolean;
+    raw: string | null;
+    mechanisms: string[];
+    allQualifier: string | null;
+    lookupCountEstimate: number;
+    warnings: string[];
+  };
+  dkim: {
+    found: boolean;
+    records: Array<{ selector: string; host: string; raw: string; validKey: boolean }>;
+    warnings: string[];
+  };
+  dmarc: {
+    present: boolean;
+    valid: boolean;
+    raw: string | null;
+    policy: string | null;
+    subdomainPolicy: string | null;
+    pct: number | null;
+    rua: string[];
+    ruf: string[];
+    warnings: string[];
+  };
+  smtp: {
+    testedHost: string | null;
+    testedPort: number | null;
+    reachable: boolean;
+    banner: string | null;
+    supportsStartTls: boolean | null;
+    note: string;
+  };
+  checkedAt: string;
+}
+
+export interface BlacklistProviderHit {
+  provider: string;
+  zone: string;
+  listed: boolean;
+  returnCode: string | null;
+  status: 'clean' | 'listed' | 'error';
+}
+
+export interface BlacklistCheckResult {
+  target: string;
+  resolvedIp: string | null;
+  listedCount: number;
+  cleanCount: number;
+  providers: BlacklistProviderHit[];
+  checkedAt: string;
+}
+
+export interface SecurityHeaderAssessment {
+  header: string;
+  present: boolean;
+  value: string | null;
+  severity: 'good' | 'warning' | 'missing';
+  recommendation: string;
+}
+
+export interface SeoAndWebsiteAuditResult {
+  domain: string;
+  finalUrl: string;
+  httpStatusCode: number | null;
+  responseTimeMs: number | null;
+  httpsSupported: boolean;
+  httpRedirectsToHttps: boolean | null;
+  securityHeadersScore: number;
+  hsts: {
+    enabled: boolean;
+    maxAge: number | null;
+    includeSubDomains: boolean;
+    preload: boolean;
+    raw: string | null;
+  };
+  securityHeaders: SecurityHeaderAssessment[];
+  robotsTxt: {
+    found: boolean;
+    url: string;
+    statusCode: number | null;
+    sitemaps: string[];
+    disallowCount: number;
+    preview: string | null;
+  };
+  sitemapXml: {
+    found: boolean;
+    url: string | null;
+    statusCode: number | null;
+    urlCount: number;
+    sitemapIndexCount: number;
+  };
+  seo: {
+    score: number;
+    title: string | null;
+    titleLength: number;
+    metaDescription: string | null;
+    metaDescriptionLength: number;
+    canonicalUrl: string | null;
+    faviconUrl: string | null;
+    h1Count: number;
+    h1Preview: string | null;
+    metaRobots: string | null;
+    openGraphTags: Record<string, string>;
+    twitterTags: Record<string, string>;
+    technologies: string[];
+    linksSampled: number;
+    brokenLinks: Array<{ url: string; statusCode: number | null; reason: string }>;
+    issues: Array<{ severity: 'high' | 'medium' | 'low'; message: string }>;
+  };
+  checkedAt: string;
+}
+
+export interface NetworkDiagnosticsResult {
+  target: string;
+  resolvedIp: string;
+  ipVersion: 4 | 6;
+  ping: {
+    port: number;
+    samplesMs: number[];
+    minMs: number | null;
+    avgMs: number | null;
+    maxMs: number | null;
+    jitterMs: number | null;
+    packetLossPercent: number;
+  };
+  ports: Array<{
+    port: number;
+    service: string;
+    open: boolean;
+    latencyMs: number | null;
+  }>;
+  trace: {
+    method: 'bgp-looking-glass' | 'asn-hop-summary';
+    asn: string | null;
+    isp: string | null;
+    country: string | null;
+    hops: Array<{ hop: number; node: string; rttMs: number | null; location?: string | null }>;
+    note: string;
+  };
+  reputation: {
+    isPublic: boolean;
+    riskLevel: 'low' | 'medium' | 'high';
+    listedOnBlacklists: number;
+    reverseDns: string[];
+    notes: string[];
+  };
+  checkedAt: string;
+}
+
+export interface DomainHealthCheckItem {
+  id: string;
+  category: 'DNS' | 'SSL/TLS' | 'Email' | 'Website & HTTP' | 'Security' | 'DNSSEC';
+  label: string;
+  status: 'pass' | 'warning' | 'fail';
+  weight: number;
+  earnedPoints: number;
+  summary: string;
+}
+
+export interface DomainHealthIssue {
+  severity: 'critical' | 'high' | 'medium' | 'low';
+  category: string;
+  title: string;
+  description: string;
+  recommendation: string;
+}
+
+export interface DomainHealthDashboardResult {
+  domain: string;
+  score: number;
+  grade: 'A+' | 'A' | 'B' | 'C' | 'D' | 'F';
+  checks: DomainHealthCheckItem[];
+  issues: DomainHealthIssue[];
+  recommendations: string[];
+  snapshot: {
+    dnsRecordCount: number;
+    nameservers: string[];
+    sslValid: boolean | null;
+    sslDaysRemaining: number | null;
+    emailScore: number;
+    httpStatus: number | null;
+    httpResponseMs: number | null;
+    securityHeadersScore: number;
+    dnssecEnabled: boolean;
+    domainExpiresAt: string | null;
+  };
+  checkedAt: string;
+}
+
+export interface AiDomainAnalysisResult {
+  domain: string;
+  provider: string;
+  summaryPlainLanguage: string;
+  probableCauses: string[];
+  prioritizedFixes: Array<{
+    severity: 'critical' | 'high' | 'medium' | 'low';
+    title: string;
+    action: string;
+  }>;
+  suggestedDnsRecords: Array<{
+    host: string;
+    type: string;
+    value: string;
+    purpose: string;
+  }>;
+  disclaimer: string;
+  generatedAt: string;
 }
 
 export interface DomainAvailabilityCheckResult {

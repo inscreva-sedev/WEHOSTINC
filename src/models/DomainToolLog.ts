@@ -1,6 +1,27 @@
 import mongoose, { Schema, Document } from 'mongoose';
 
-export type DomainToolName = 'whois' | 'rdap' | 'dns' | 'ip' | 'nameservers' | 'website' | 'ssl' | 'availability';
+export const DOMAIN_TOOL_NAMES = [
+  'whois',
+  'rdap',
+  'dns',
+  'ip',
+  'nameservers',
+  'website',
+  'ssl',
+  'availability',
+  'propagation',
+  'reverse-dns',
+  'dnssec',
+  'ssl-ct',
+  'email',
+  'blacklist',
+  'seo',
+  'network',
+  'health',
+  'ai',
+] as const;
+
+export type DomainToolName = (typeof DOMAIN_TOOL_NAMES)[number];
 
 export interface IDomainToolLog extends Document {
   tool: DomainToolName;
@@ -22,7 +43,7 @@ const DomainToolLogSchema = new Schema<IDomainToolLog>(
   {
     tool: {
       type: String,
-      enum: ['whois', 'rdap', 'dns', 'ip', 'nameservers', 'website', 'ssl', 'availability'],
+      enum: DOMAIN_TOOL_NAMES,
       required: true,
       index: true,
     },
