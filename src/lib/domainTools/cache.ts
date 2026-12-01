@@ -58,7 +58,8 @@ export function setCachedToolValue<T>(key: string, value: T, ttlSeconds: number)
 export async function runWithCacheAndDedupe<T>(
   cacheKey: string,
   ttlSeconds: number,
-  fetcher: () => Promise<T>
+  fetcher: () => Promise<T>,
+  shouldCache?: (value: T) => boolean
 ): Promise<{ data: T; cached: boolean }> {
   const hit = getCachedToolValue<T>(cacheKey);
   if (hit !== null) {
@@ -73,7 +74,9 @@ export async function runWithCacheAndDedupe<T>(
 
   const promise = fetcher()
     .then((result) => {
-      setCachedToolValue(cacheKey, result, ttlSeconds);
+      if (!shouldCache || shouldCache(result)) {
+        setCachedToolValue(cacheKey, result, ttlSeconds);
+      }
       return result;
     })
     .finally(() => {

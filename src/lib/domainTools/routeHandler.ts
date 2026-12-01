@@ -143,7 +143,15 @@ export async function handleDomainToolRequest<T>(
           settings,
           query: rawQuery,
           extraParam: params.type,
-        })
+        }),
+      (res) => {
+        const payload = res?.data as any;
+        // Skip caching transient network probe failures where no HTTP response code was received
+        if (payload && payload.statusCode === null && payload.error) {
+          return false;
+        }
+        return true;
+      }
     );
 
     const durationMs = Date.now() - startedAt;

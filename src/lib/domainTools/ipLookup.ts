@@ -98,28 +98,37 @@ export async function lookupIpAddress(
     };
   }
 
-  // Parallel public telemetry: RIR RDAP (via rdap.org authoritative redirect) + geolocation/ASN enrichment
   const rdapUrl = `https://rdap.org/ip/${encodeURIComponent(ip)}`;
-  const ipApiPromise = fetchJsonSafe(`https://ipapi.co/${encodeURIComponent(ip)}/json/`, Math.min(timeoutMs, 5000));
-  const rdapPromise = fetchJsonSafe(rdapUrl, timeoutMs);
+  const primaryProvider = options.primaryProvider || 'iana-rdap';
 
-  const [rdapData, ipApiData] = await Promise.all([rdapPromise, ipApiPromise]);
-  let geoData = ipApiData && !ipApiData.error ? ipApiData : null;
+  const fetchIpApi = async () => {
+    const d = await fetchJsonSafe(`https://ipapi.co/${encodeURIComponent(ip)}/json/`, Math.min(timeoutMs, 5000));
+    return d && !d.error ? d : null;
+  };
 
+  const fetchIpWhois = async () => {
+    const w = await fetchJsonSafe(`https://ipwho.is/${encodeURIComponent(ip)}`, Math.min(timeoutMs, 5000));
+    if (!w || w.success === false) return null;
+    return {
+      country_name: w.country,
+      country_code: w.country_code,
+      region: w.region,
+      city: w.city,
+      org: w.connection?.org || w.connection?.isp,
+      isp: w.connection?.isp,
+      asn: w.connection?.asn ? `AS${w.connection.asn}` : null,
+      network: w.connection?.domain || null,
+    };
+  };
+
+  const [rdapData, primaryGeo] = await Promise.all([
+    fetchJsonSafe(rdapUrl, timeoutMs),
+    primaryProvider === 'ipwhois' ? fetchIpWhois() : fetchIpApi(),
+  ]);
+
+  let geoData = primaryGeo;
   if (!geoData) {
-    const ipWhois = await fetchJsonSafe(`https://ipwho.is/${encodeURIComponent(ip)}`, Math.min(timeoutMs, 5000));
-    if (ipWhois && ipWhois.success !== false) {
-      geoData = {
-        country_name: ipWhois.country,
-        country_code: ipWhois.country_code,
-        region: ipWhois.region,
-        city: ipWhois.city,
-        org: ipWhois.connection?.org || ipWhois.connection?.isp,
-        isp: ipWhois.connection?.isp,
-        asn: ipWhois.connection?.asn ? `AS${ipWhois.connection.asn}` : null,
-        network: ipWhois.connection?.domain || null,
-      };
-    }
+    geoData = primaryProvider === 'ipwhois' ? await fetchIpApi() : await fetchIpWhois();
   }
 
   if (!rdapData && !geoData) {

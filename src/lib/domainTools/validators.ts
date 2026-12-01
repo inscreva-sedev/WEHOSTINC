@@ -32,8 +32,12 @@ export function extractHostname(rawInput: string): string {
 
   let candidate = trimmed;
   if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(candidate)) {
-    const parsed = new URL(candidate);
-    candidate = parsed.hostname;
+    try {
+      const parsed = new URL(candidate);
+      candidate = parsed.hostname;
+    } catch {
+      throw new Error('URL inválido. Exemplo válido: https://www.wehosthere.com.');
+    }
   } else {
     candidate = candidate.split('/')[0].split('?')[0].split('#')[0];
     // Strip port on host:port when not a bracketed/bare IPv6 literal

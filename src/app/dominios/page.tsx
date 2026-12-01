@@ -224,6 +224,10 @@ export default function DominiosPage() {
               <h3 className="font-semibold text-gray-900 mb-1">Email Profissional</h3>
               <p className="text-sm text-gray-600">Email com domínio próprio</p>
             </Link>
+            <Link href="/tools" className="block p-4 bg-white rounded-xl border border-gray-200 hover:border-primary-300 hover:shadow-md transition">
+              <h3 className="font-semibold text-gray-900 mb-1">Domain Tools</h3>
+              <p className="text-sm text-gray-600">WHOIS, DNS, IP, SSL e verificador HTTP</p>
+            </Link>
           </div>
         </section>
 

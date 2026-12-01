@@ -21,6 +21,7 @@ test('1. normalizeAndValidateDomain limpa URL/porta e rejeita IPs e domínios in
   assert.throws(() => normalizeAndValidateDomain('127.0.0.1'));
   assert.throws(() => normalizeAndValidateDomain('localhost'));
   assert.throws(() => normalizeAndValidateDomain('internal.local'));
+  assert.throws(() => normalizeAndValidateDomain('http://'));
   assert.throws(() => normalizeAndValidateDomain('invalido'));
 });
 

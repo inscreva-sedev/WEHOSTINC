@@ -126,6 +126,90 @@ const TOOL_TABS: Array<{
 
 const DNS_TYPES: DnsRecordType[] = ['ALL', 'A', 'AAAA', 'MX', 'CNAME', 'TXT', 'NS', 'SOA', 'CAA', 'SRV'];
 
+const TOOL_DEEP_GUIDES: Record<
+  DomainToolTab,
+  { heading: string; details: string; faqs: Array<{ q: string; a: string }> }
+> = {
+  whois: {
+    heading: 'Guia Técnico: WHOIS & RDAP Lookup',
+    details:
+      'O protocolo RDAP (Registration Data Access Protocol) é o sucessor moderno e estruturado do WHOIS tradicional, utilizando os servidores oficiais listados pela IANA. Quando uma extensão nacional (ccTLD) como .co.mz ainda não disponibiliza RDAP público, a plataforma alterna automaticamente para consulta WHOIS direta via porta 43.',
+    faqs: [
+      {
+        q: 'Qual a diferença entre WHOIS/RDAP e disponibilidade comercial?',
+        a: 'O WHOIS/RDAP mostra dados de registo atuais, mas alguns domínios podem estar reservados ou em quarentena no registry. Utilize sempre o botão Confirmar Disponibilidade antes da compra.',
+      },
+      {
+        q: 'Porque alguns contactos aparecem como Redactados?',
+        a: 'Por conformidade com o GDPR e serviços de Privacidade WHOIS, registrars ocultam e-mails e telefones pessoais na saída pública.',
+      },
+    ],
+  },
+  dns: {
+    heading: 'Guia Técnico: DNS Lookup',
+    details:
+      'A ferramenta DNS Lookup consulta diretamente resolvedores públicos (1.1.1.1 / 8.8.8.8) com redundância via DNS-over-HTTPS (DoH) para verificar se o apontamento de servidores (A/AAAA), e-mail corporativo (MX), validações SPF/DKIM/DMARC (TXT) e CNAME já propagaram.',
+    faqs: [
+      {
+        q: 'Quanto tempo demora a propagação DNS?',
+        a: 'Depende do TTL definido no registo anterior (geralmente entre 5 minutos e 24 horas após atualização de zona).',
+      },
+      {
+        q: 'Que registos devo conferir para e-mail funcionar?',
+        a: 'Confirme os registos MX (destino e prioridade), SPF em TXT e DKIM/DMARC para máxima entregabilidade.',
+      },
+    ],
+  },
+  ip: {
+    heading: 'Guia Técnico: IPv4 & IPv6 Lookup',
+    details:
+      'Cruzamos os registos públicos dos RIRs (AFRINIC, ARIN, RIPE NCC, APNIC, LACNIC) via RDAP com dados de encaminhamento ASN e geolocalização para identificar proprietário da rede, ISP, prefixo CIDR e contacto Abuse.',
+    faqs: [
+      {
+        q: 'Funciona para endereços IPv6?',
+        a: 'Sim. Basta colar qualquer endereço IPv4 ou IPv6 público (ou entre parênteses retos) no campo de pesquisa.',
+      },
+      {
+        q: 'Porque IPs como 192.168.x.x mostram Rede Privada?',
+        a: 'São endereços locais definidos pelo RFC 1918 que não são roteados na Internet pública.',
+      },
+    ],
+  },
+  nameservers: {
+    heading: 'Guia Técnico: Nameserver Lookup',
+    details:
+      'Além de listar os nameservers (NS) configurados no domínio, a ferramenta resolve o IPv4/IPv6 de cada servidor de nomes e envia uma sonda DNS direta para confirmar se responde autoritativamente com SOA/NS.',
+    faqs: [
+      {
+        q: 'Porque alterar os Nameservers é importante?',
+        a: 'Os Nameservers definem qual servidor ou serviço Cloud passa a controlar toda a zona DNS do domínio.',
+      },
+    ],
+  },
+  website: {
+    heading: 'Guia Técnico: Website & HTTP Checker',
+    details:
+      'Realiza uma ligação HTTP/HTTPS real a partir do servidor WEHOSTHERE com proteção anti-SSRF em cada salto, medindo tempo total de resposta, cadeia completa de redirecionamentos (301/302/307), código de estado final e cabeçalho do servidor.',
+    faqs: [
+      {
+        q: 'Porque endereços localhost ou 127.0.0.1 são bloqueados?',
+        a: 'Por segurança (prevenção de SSRF), todas as verificações HTTP e SSL bloqueiam IPs internos, loopback, link-local e redes privadas.',
+      },
+    ],
+  },
+  ssl: {
+    heading: 'Guia Técnico: SSL / TLS Certificate Checker',
+    details:
+      'Inspeciona o handshake TLS diretamente na porta 443 do IP público do servidor para validar cadeia de confiança, emissor (Certificate Authority), protocolo negociado, lista de domínios SAN cobertos e contagem exata de dias até à expiração.',
+    faqs: [
+      {
+        q: 'A ferramenta deteta certificados expirados ou autoassinados?',
+        a: 'Sim. Mesmo quando o certificado está expirado ou o hostname não consta nos SANs, exibimos os dados reais e sinalizamos o motivo exato da falha.',
+      },
+    ],
+  },
+};
+
 function extractCandidateDomain(input: string, activeTool: DomainToolTab): string | null {
   if (activeTool === 'ip') return null;
   const trimmed = input.trim();
@@ -212,13 +296,19 @@ export default function DomainToolsWorkspace({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
         });
-        const json = await res.json();
+        const rawText = await res.text();
+        let json: any = null;
+        try {
+          json = rawText ? JSON.parse(rawText) : null;
+        } catch {
+          json = null;
+        }
 
         if (!res.ok || !json?.success) {
           setResult(null);
           setResultTool(null);
           setMeta(null);
-          setError(json?.error || 'Não foi possível concluir a consulta.');
+          setError(json?.error || `O servidor respondeu com estado HTTP ${res.status}. Tente novamente.`);
           return;
         }
 
@@ -725,6 +815,27 @@ export default function DomainToolsWorkspace({
               </h3>
               <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">Webmail profissional @suaempresa</p>
             </Link>
+          </div>
+        </section>
+
+        {/* Tool-specific Deep Guide & FAQ */}
+        <section className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 space-y-4">
+          <h2 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white">
+            {TOOL_DEEP_GUIDES[activeTool].heading}
+          </h2>
+          <p className="text-xs sm:text-sm text-gray-600 dark:text-slate-300 leading-relaxed">
+            {TOOL_DEEP_GUIDES[activeTool].details}
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+            {TOOL_DEEP_GUIDES[activeTool].faqs.map((faq) => (
+              <div
+                key={faq.q}
+                className="p-4 rounded-2xl bg-gray-50 dark:bg-slate-800/70 border border-gray-200/80 dark:border-slate-700/80"
+              >
+                <h3 className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white">{faq.q}</h3>
+                <p className="text-xs text-gray-600 dark:text-slate-300 mt-1.5 leading-relaxed">{faq.a}</p>
+              </div>
+            ))}
           </div>
         </section>
 
