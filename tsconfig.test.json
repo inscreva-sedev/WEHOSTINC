@@ -17,6 +17,11 @@
     "src/lib/catalog.ts",
     "src/lib/domains.ts",
     "src/lib/billingDueDate.ts",
+    "src/lib/ssrfGuard.ts",
+    "src/lib/domainTools/types.ts",
+    "src/lib/domainTools/validators.ts",
+    "src/lib/domainTools/rdapWhois.ts",
+    "src/lib/domainTools/sslChecker.ts",
     "tests/**/*.ts"
   ]
 }
