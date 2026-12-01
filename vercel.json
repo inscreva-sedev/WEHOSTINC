@@ -86,7 +86,7 @@
     },
     {
       "path": "/api/cron/domain-monitors",
-      "schedule": "0 * * * *"
+      "schedule": "0 5 * * *"
     }
   ]
 }
