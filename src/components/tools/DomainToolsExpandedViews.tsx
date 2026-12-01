@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
+import { parseAiResponseBlocks } from '@/lib/domainTools/aiTextFormatter';
 import {
   CheckCircle2,
   XCircle,
@@ -718,10 +719,12 @@ export function NetworkDiagnosticsView({
 }
 
 export function AiDomainAssistantView({ data }: { data: AiDomainAnalysisResult }) {
+  const blocks = parseAiResponseBlocks(data.summaryPlainLanguage);
+
   return (
     <div className="space-y-5">
-      <div className="p-5 rounded-2xl bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-indigo-950/40 dark:to-slate-900 border border-indigo-200 dark:border-indigo-900/60 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="p-5 rounded-2xl bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-indigo-950/40 dark:to-slate-900 border border-indigo-200 dark:border-indigo-900/60 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-indigo-200/70 dark:border-indigo-800/50">
           <div className="flex items-center gap-2 text-indigo-700 dark:text-indigo-300 font-bold">
             <Bot className="w-5 h-5" />
             <span>AI Domain Assistant — {data.domain}</span>
@@ -730,11 +733,71 @@ export function AiDomainAssistantView({ data }: { data: AiDomainAnalysisResult }
             {data.provider}
           </span>
         </div>
-        <p className="text-sm text-gray-800 dark:text-slate-200 whitespace-pre-line leading-relaxed">
-          {data.summaryPlainLanguage}
-        </p>
-        <p className="text-[11px] text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
-          <Lock className="w-3.5 h-3.5" />
+
+        <div className="space-y-2.5 text-sm text-gray-800 dark:text-slate-200 leading-relaxed">
+          {blocks.map((block, idx) => {
+            if (block.type === 'heading') {
+              return (
+                <h5
+                  key={idx}
+                  className="text-sm font-bold text-indigo-950 dark:text-indigo-200 pt-2 first:pt-0"
+                >
+                  {block.text}
+                </h5>
+              );
+            }
+            if (block.type === 'bullet') {
+              return (
+                <div
+                  key={idx}
+                  className="flex items-start gap-2.5 pl-1 py-1.5 px-3 rounded-xl bg-white/75 dark:bg-slate-900/60 border border-indigo-100/80 dark:border-slate-800"
+                >
+                  <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />
+                  <p className="text-xs sm:text-sm text-gray-800 dark:text-slate-200 leading-relaxed">
+                    {block.label ? (
+                      <>
+                        <span className="font-bold text-gray-900 dark:text-white">{block.label}: </span>
+                        {block.text}
+                      </>
+                    ) : (
+                      block.text
+                    )}
+                  </p>
+                </div>
+              );
+            }
+            if (block.type === 'numbered') {
+              return (
+                <div
+                  key={idx}
+                  className="flex items-start gap-2.5 pl-1 py-1.5 px-3 rounded-xl bg-white/75 dark:bg-slate-900/60 border border-indigo-100/80 dark:border-slate-800"
+                >
+                  <span className="mt-0.5 w-5 h-5 rounded-full bg-indigo-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                    {block.numberPrefix}
+                  </span>
+                  <p className="text-xs sm:text-sm text-gray-800 dark:text-slate-200 leading-relaxed">
+                    {block.label ? (
+                      <>
+                        <span className="font-bold text-gray-900 dark:text-white">{block.label} — </span>
+                        {block.text}
+                      </>
+                    ) : (
+                      block.text
+                    )}
+                  </p>
+                </div>
+              );
+            }
+            return (
+              <p key={idx} className="text-xs sm:text-sm text-gray-800 dark:text-slate-200 leading-relaxed">
+                {block.text}
+              </p>
+            );
+          })}
+        </div>
+
+        <p className="text-[11px] text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5 pt-2 border-t border-indigo-200/60 dark:border-indigo-800/50">
+          <Lock className="w-3.5 h-3.5 shrink-0" />
           <span>{data.disclaimer}</span>
         </p>
       </div>

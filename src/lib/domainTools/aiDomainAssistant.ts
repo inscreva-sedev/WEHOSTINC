@@ -2,6 +2,7 @@ import { callOpenSourceLLM } from '@/lib/emailAssistantCore';
 import type { AiDomainAnalysisResult, DomainHealthDashboardResult } from './types';
 import { runDomainHealthDashboard } from './domainHealth';
 import { normalizeAndValidateDomain } from './validators';
+import { formatPlainAiText } from './aiTextFormatter';
 
 function buildDeterministicSuggestedRecords(health: DomainHealthDashboardResult): AiDomainAnalysisResult['suggestedDnsRecords'] {
   const suggestions: AiDomainAnalysisResult['suggestedDnsRecords'] = [];
@@ -80,12 +81,16 @@ export async function analyzeDomainDiagnosticsWithAi(params: {
   const baseline = buildBaselineAnalysis(health);
 
   const systemPrompt = `És o Assistente Técnico de Infraestrutura da WEHOSTHERE.
-Analisa APENAS os dados reais fornecidos no JSON do diagnóstico e explica em português claro e objetivo.
-REGRAS ESTRITAS:
+Analisa APENAS os dados reais fornecidos no JSON do diagnóstico e explica em português claro, elegante e objetivo.
+REGRAS ESTRITAS DE CONTEÚDO:
 - Nunca inventes registos DNS, IPs, datas ou erros que não estejam presentes nos dados reais.
 - Explica problemas técnicos em linguagem acessível, possíveis causas e soluções práticas.
 - Responde especificamente à pergunta do utilizador se existir.
-- Devolve texto direto e organizado (sem prometer alterações automáticas no DNS).`;
+- Nunca prometas alterações automáticas no DNS.
+REGRAS ESTRITAS DE FORMATAÇÃO:
+- PROIBIDO usar Markdown: nunca escrevas asteriscos (** ou *), crases (\`), hashtags (###), linhas separadoras (---) nem tabelas com pipes (|---|).
+- Organiza o texto em secções claras com títulos simples terminados em dois pontos (ex.: "Resumo geral:", "Estado por área:", "Principais causas:", "O que corrigir primeiro:").
+- Usa apenas listas simples com "- " ou numeradas ("1. ", "2. ").`;
 
   const userPrompt = `Domínio: ${domain}
 Pontuação real: ${health.score}/100 (${health.grade})
@@ -101,7 +106,7 @@ ${params.question ? `Pergunta do utilizador: ${params.question}` : 'Resume o est
       return {
         ...baseline,
         provider: `AI (${openRes.provider || 'open-llm'}${openRes.model ? `: ${openRes.model}` : ''})`,
-        summaryPlainLanguage: openRes.text,
+        summaryPlainLanguage: formatPlainAiText(openRes.text),
       };
     }
   } catch {
@@ -130,7 +135,7 @@ ${params.question ? `Pergunta do utilizador: ${params.question}` : 'Resume o est
           return {
             ...baseline,
             provider: 'AI (Gemini 1.5 Flash)',
-            summaryPlainLanguage: String(text).trim(),
+            summaryPlainLanguage: formatPlainAiText(String(text)),
           };
         }
       }
@@ -166,7 +171,7 @@ ${params.question ? `Pergunta do utilizador: ${params.question}` : 'Resume o est
           return {
             ...baseline,
             provider: 'AI (OpenAI gpt-4o-mini)',
-            summaryPlainLanguage: String(text).trim(),
+            summaryPlainLanguage: formatPlainAiText(String(text)),
           };
         }
       }

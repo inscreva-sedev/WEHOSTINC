@@ -29,6 +29,7 @@
     "src/lib/domainTools/ipLookup.ts",
     "src/lib/domainTools/networkTools.ts",
     "src/lib/domainTools/domainHealth.ts",
+    "src/lib/domainTools/aiTextFormatter.ts",
     "src/lib/domainTools/devTools.ts",
     "src/lib/domainTools/pdfReport.ts",
     "tests/**/*.ts"

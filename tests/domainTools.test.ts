@@ -19,6 +19,7 @@ import { parseSpfRecord, parseDmarcRecord } from '../src/lib/domainTools/emailDi
 import { buildReverseArpaName } from '../src/lib/domainTools/dnsExtended';
 import { analyzeSecurityHeaders, detectTechnologies } from '../src/lib/domainTools/websiteSeoTools';
 import { calculateDomainHealthScore } from '../src/lib/domainTools/domainHealth';
+import { formatPlainAiText, parseAiResponseBlocks } from '../src/lib/domainTools/aiTextFormatter';
 import {
   base64DecodeUtf8,
   base64EncodeUtf8,
@@ -345,4 +346,35 @@ test('13. Developer Tools (MD5 RFC1321, SHA-256, Base64 UTF-8, JSON, JWT e Regex
   const rx = testRegexPattern('[a-z]+\\.(com|co\\.mz)', 'gi', 'Visite wehosthere.com ou empresa.co.mz');
   assert.equal(rx.valid, true);
   assert.equal(rx.matches.length, 2);
+});
+
+test('14. formatPlainAiText e parseAiResponseBlocks removem **, *, ###, tabelas e crases preservando estrutura', () => {
+  const messyMarkdown = `**Resumo do diagnóstico – msservices.co.mz**
+
+| Área | Pontuação | Status | Problema principal |
+|------|-----------|--------|--------------------|
+| DNS (A/AAAA & NS) | 10/18 | *warning* | **Registo A ausente** |
+| SSL/TLS | 0/22 | *fail* | Erro \`getaddrinfo EBUSY\` |
+
+---
+
+### Principais causas
+
+1. **DNS incompleto** – sem registo A ativo.
+* Falta DKIM no domínio.`;
+
+  const clean = formatPlainAiText(messyMarkdown);
+  assert.equal(clean.includes('*'), false);
+  assert.equal(clean.includes('#'), false);
+  assert.equal(clean.includes('`'), false);
+  assert.equal(clean.includes('|---'), false);
+  assert.ok(clean.includes('DNS (A/AAAA & NS):'));
+  assert.ok(clean.includes('Principais causas:'));
+  assert.ok(clean.includes('1. DNS incompleto'));
+  assert.ok(clean.includes('- Falta DKIM no domínio.'));
+
+  const blocks = parseAiResponseBlocks(messyMarkdown);
+  assert.ok(blocks.some((b) => b.type === 'heading' && b.text === 'Principais causas'));
+  assert.ok(blocks.some((b) => b.type === 'bullet' && b.label === 'DNS (A/AAAA & NS)'));
+  assert.ok(blocks.some((b) => b.type === 'numbered' && b.numberPrefix === '1' && b.label === 'DNS incompleto'));
 });
