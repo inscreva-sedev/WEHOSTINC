@@ -25,7 +25,7 @@ export default function DomainToolsHomePage() {
     <DomainToolsWorkspace
       initialTool="whois"
       pageTitle="WeHostHere Domain Tools"
-      pageSubtitle="Central de diagnóstico técnico de domínios, DNS, endereços IP, Nameservers, disponibilidade HTTP e certificados SSL/TLS - tudo em infraestrutura própria."
+      pageSubtitle="Consulte domínios, DNS, SSL/TLS, e-mail e segurança em tempo real."
     />
   );
 }

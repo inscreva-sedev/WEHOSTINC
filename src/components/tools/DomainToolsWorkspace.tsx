@@ -86,24 +86,26 @@ export interface DomainToolsWorkspaceProps {
 }
 
 type ToolCategoryId =
-  | 'all'
+  | 'popular'
   | 'domain-dns'
   | 'ssl-security'
   | 'email'
   | 'ip-network'
   | 'website-seo'
+  | 'ai-monitoring'
   | 'developer'
-  | 'ai-monitoring';
+  | 'all';
 
 const TOOL_CATEGORIES: Array<{ id: ToolCategoryId; label: string }> = [
-  { id: 'all', label: 'Todas' },
-  { id: 'domain-dns', label: 'Domain & DNS' },
-  { id: 'ssl-security', label: 'SSL & Segurança' },
+  { id: 'popular', label: 'Principais' },
+  { id: 'domain-dns', label: 'Domínio & DNS' },
+  { id: 'ssl-security', label: 'SSL' },
   { id: 'email', label: 'Email' },
   { id: 'ip-network', label: 'IP & Rede' },
-  { id: 'website-seo', label: 'Website & SEO' },
-  { id: 'ai-monitoring', label: 'Health, IA & Monitor' },
-  { id: 'developer', label: 'Developer Tools' },
+  { id: 'website-seo', label: 'Web & SEO' },
+  { id: 'ai-monitoring', label: 'IA & Monitor' },
+  { id: 'developer', label: 'Dev Tools' },
+  { id: 'all', label: 'Todas (17)' },
 ];
 
 const TOOL_TABS: Array<{
@@ -260,8 +262,7 @@ const TOOL_TABS: Array<{
     href: '/tools',
     placeholder: 'Ex.: wehosthere.com',
     icon: FileSearch,
-    summary: 'Security Headers, HSTS, Robots.txt, Sitemap.xml, Meta Tags, Links e Tecnologias.',
-    popular: true,
+    summary: 'Security Headers, HSTS, Robots.txt, Sitemap.xml, Meta Tags e Tecnologias.',
   },
   {
     id: 'ai',
@@ -272,6 +273,7 @@ const TOOL_TABS: Array<{
     placeholder: 'Ex.: wehosthere.com',
     icon: Bot,
     summary: 'Explica falhas reais do diagnóstico e gera registos SPF/DMARC/CAA para copiar.',
+    popular: true,
   },
   {
     id: 'monitoring',
@@ -352,11 +354,12 @@ export default function DomainToolsWorkspace({
   initialTool = 'health',
   initialQuery = '',
   pageTitle = 'WeHostHere Domain Tools',
-  pageSubtitle = 'Central profissional de diagnóstico DNS, WHOIS/RDAP, SSL/TLS, Email, Rede, Security Headers, SEO, Health Score e Assistente IA.',
+  pageSubtitle = 'Consulte domínios, DNS, SSL/TLS, e-mail e segurança em tempo real.',
   lockRouteCanonical = false,
 }: DomainToolsWorkspaceProps) {
   const router = useRouter();
-  const [activeCategory, setActiveCategory] = useState<ToolCategoryId>('all');
+  const [activeCategory, setActiveCategory] = useState<ToolCategoryId>('popular');
+  const [showAllCatalog, setShowAllCatalog] = useState(false);
   const [toolFilter, setToolFilter] = useState('');
   const [activeTool, setActiveTool] = useState<DomainToolTab>(initialTool);
   const [query, setQuery] = useState<string>(initialQuery);
@@ -622,14 +625,17 @@ export default function DomainToolsWorkspace({
   };
 
   const filteredTools = TOOL_TABS.filter((tab) => {
-    const matchCat = activeCategory === 'all' || tab.category === activeCategory;
     const term = toolFilter.trim().toLowerCase();
-    const matchSearch =
-      !term ||
-      tab.label.toLowerCase().includes(term) ||
-      tab.shortLabel.toLowerCase().includes(term) ||
-      tab.summary.toLowerCase().includes(term);
-    return matchCat && matchSearch;
+    if (term) {
+      return (
+        tab.label.toLowerCase().includes(term) ||
+        tab.shortLabel.toLowerCase().includes(term) ||
+        tab.summary.toLowerCase().includes(term)
+      );
+    }
+    if (activeCategory === 'all') return true;
+    if (activeCategory === 'popular') return Boolean(tab.popular) || tab.id === activeTool;
+    return tab.category === activeCategory || tab.id === activeTool;
   });
 
   const candidateDomain = extractCandidateDomain(
@@ -642,15 +648,15 @@ export default function DomainToolsWorkspace({
       <Navbar />
 
       {/* Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-slate-950 via-primary-950 to-slate-900 text-white py-10 sm:py-14 border-b border-white/10">
+      <section className="relative overflow-hidden bg-gradient-to-br from-slate-950 via-primary-950 to-slate-900 text-white py-8 sm:py-11 border-b border-white/10">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(59,130,246,0.22),transparent_55%)] pointer-events-none" />
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-semibold text-blue-200 mb-3">
             <Zap className="w-3.5 h-3.5 text-amber-400" />
-            <span>Central Completa • DNS, SSL/TLS, Email, SEO, Rede, Health Score &amp; IA</span>
+            <span>Diagnóstico Técnico WeHostHere</span>
           </div>
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight">{pageTitle}</h1>
-          <p className="mt-2.5 text-sm sm:text-base text-slate-300 max-w-3xl leading-relaxed">{pageSubtitle}</p>
+          <p className="mt-2 text-sm sm:text-base text-slate-300 max-w-2xl leading-relaxed">{pageSubtitle}</p>
 
           {/* Unified Diagnostic Search Box */}
           <form
@@ -811,8 +817,8 @@ export default function DomainToolsWorkspace({
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-7 space-y-7">
         {/* Categories + Search Tools Filter */}
         <section className="space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {TOOL_CATEGORIES.map((cat) => (
                 <button
                   key={cat.id}
@@ -829,13 +835,13 @@ export default function DomainToolsWorkspace({
               ))}
             </div>
 
-            <div className="relative w-full sm:w-56 shrink-0">
+            <div className="relative w-full lg:w-52 shrink-0">
               <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={toolFilter}
                 onChange={(e) => setToolFilter(e.target.value)}
-                placeholder="Filtrar ferramenta..."
+                placeholder="Buscar ferramenta..."
                 className="w-full pl-8 pr-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 text-xs outline-none focus:ring-2 focus:ring-primary-500"
               />
             </div>
@@ -897,7 +903,7 @@ export default function DomainToolsWorkspace({
             <span className="inline-flex items-center gap-1 font-semibold">
               <History className="w-3.5 h-3.5" /> Recentes:
             </span>
-            {history.slice(0, 5).map((h, i) => (
+            {history.slice(0, 3).map((h, i) => (
               <button
                 key={`${h.tool}-${h.query}-${i}`}
                 type="button"
@@ -1172,42 +1178,50 @@ export default function DomainToolsWorkspace({
           </Link>
         </section>
 
-        {/* Directory of All Tools & SEO Guides */}
-        <section className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 space-y-4">
-          <h2 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white">
-            Catálogo Completo de Ferramentas WeHostHere
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {TOOL_TABS.map((tool) => {
-              const Icon = tool.icon;
-              return (
-                <button
-                  key={tool.id}
-                  type="button"
-                  onClick={() => {
-                    handleTabSwitch(tool.id);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className="text-left p-4 rounded-2xl bg-gray-50 dark:bg-slate-800/60 border border-gray-200/80 dark:border-slate-700/80 hover:border-primary-400 transition flex flex-col justify-between gap-2 cursor-pointer"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="flex items-center gap-2 text-primary-600 dark:text-primary-400 font-bold text-xs sm:text-sm">
-                        <Icon className="w-4 h-4" />
-                        <span>{tool.label}</span>
-                      </span>
-                      {tool.popular && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-                          Popular
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-gray-600 dark:text-slate-300 mt-1.5 leading-relaxed">{tool.summary}</p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+        {/* Directory of All Tools (Collapsed by default to keep UI clean) */}
+        <section className="rounded-3xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setShowAllCatalog((prev) => !prev)}
+            className="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-gray-50 dark:hover:bg-slate-800/60 transition cursor-pointer"
+          >
+            <div>
+              <h2 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">
+                Catálogo das 17 Ferramentas WeHostHere
+              </h2>
+              <p className="text-xs text-gray-500 dark:text-slate-400">
+                Clique para ver todas as ferramentas e descrições rápidas.
+              </p>
+            </div>
+            <ArrowRight
+              className={`w-4 h-4 text-gray-500 transition-transform ${showAllCatalog ? 'rotate-90' : ''}`}
+            />
+          </button>
+
+          {showAllCatalog && (
+            <div className="px-5 pb-5 pt-2 border-t border-gray-100 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {TOOL_TABS.map((tool) => {
+                const Icon = tool.icon;
+                return (
+                  <button
+                    key={tool.id}
+                    type="button"
+                    onClick={() => {
+                      handleTabSwitch(tool.id);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="text-left p-3.5 rounded-2xl bg-gray-50 dark:bg-slate-800/60 border border-gray-200/80 dark:border-slate-700/80 hover:border-primary-400 transition flex flex-col justify-between gap-1.5 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2 text-primary-600 dark:text-primary-400 font-bold text-xs sm:text-sm">
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span>{tool.label}</span>
+                    </span>
+                    <p className="text-xs text-gray-600 dark:text-slate-300 leading-snug">{tool.summary}</p>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </section>
       </main>
 
