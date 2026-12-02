@@ -4,7 +4,7 @@ import { buildDomainToolMetadata } from '@/lib/domainTools/seoMeta';
 
 export const metadata: Metadata = buildDomainToolMetadata({
   path: '/tools/ip-lookup',
-  title: 'IP Lookup — Consultar Endereço IPv4/IPv6, ASN, ISP & Geolocalização | WEHOSTHERE',
+  title: 'IP Lookup - Consultar Endereço IPv4/IPv6, ASN, ISP & Geolocalização | WEHOSTHERE',
   description:
     'Consulte detalhes completos de qualquer endereço IPv4 ou IPv6: país, região, organização, ISP, ASN, prefixo CIDR e dados públicos RDAP.',
   keywords: [

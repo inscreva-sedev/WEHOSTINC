@@ -4,7 +4,7 @@ import { buildDomainToolMetadata } from '@/lib/domainTools/seoMeta';
 
 export const metadata: Metadata = buildDomainToolMetadata({
   path: '/tools/nameserver-lookup',
-  title: 'Nameserver Lookup — Consultar Servidores DNS de Domínios | WEHOSTHERE',
+  title: 'Nameserver Lookup - Consultar Servidores DNS de Domínios | WEHOSTHERE',
   description:
     'Identifique os Nameservers (NS) de qualquer domínio, os endereços IP associados, o estado de resolução e registos A/AAAA/MX/SOA relacionados.',
   keywords: [

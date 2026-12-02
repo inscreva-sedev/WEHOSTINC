@@ -4,7 +4,7 @@ import { buildDomainToolMetadata } from '@/lib/domainTools/seoMeta';
 
 export const metadata: Metadata = buildDomainToolMetadata({
   path: '/tools/ssl-checker',
-  title: 'SSL Checker — Verificar Certificado SSL/TLS e Expiração | WEHOSTHERE',
+  title: 'SSL Checker - Verificar Certificado SSL/TLS e Expiração | WEHOSTHERE',
   description:
     'Analise certificados SSL/TLS em tempo real: entidade emissora, data de emissão e expiração, domínios protegidos (SANs), validade e dias restantes.',
   keywords: [

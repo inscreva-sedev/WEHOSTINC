@@ -4,7 +4,7 @@ import { buildDomainToolMetadata } from '@/lib/domainTools/seoMeta';
 
 export const metadata: Metadata = buildDomainToolMetadata({
   path: '/tools',
-  title: 'Domain Tools — WHOIS, RDAP, DNS, IP, SSL & Website Checker | WEHOSTHERE',
+  title: 'Domain Tools - WHOIS, RDAP, DNS, IP, SSL & Website Checker | WEHOSTHERE',
   description:
     'Ferramentas gratuitas da WEHOSTHERE para consultar WHOIS/RDAP, registos DNS (A, AAAA, MX, CNAME, TXT, NS, SOA, CAA, SRV), IP, Nameservers, HTTP e certificados SSL/TLS.',
   keywords: [
@@ -25,7 +25,7 @@ export default function DomainToolsHomePage() {
     <DomainToolsWorkspace
       initialTool="whois"
       pageTitle="WeHostHere Domain Tools"
-      pageSubtitle="Central de diagnóstico técnico de domínios, DNS, endereços IP, Nameservers, disponibilidade HTTP e certificados SSL/TLS — tudo em infraestrutura própria."
+      pageSubtitle="Central de diagnóstico técnico de domínios, DNS, endereços IP, Nameservers, disponibilidade HTTP e certificados SSL/TLS - tudo em infraestrutura própria."
     />
   );
 }

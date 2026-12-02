@@ -296,10 +296,10 @@ export function DnsLookupView({ data }: { data: DnsLookupResult }) {
                     {rec.value}
                   </td>
                   <td className="py-3 px-4 font-mono text-xs text-gray-600 dark:text-slate-400 whitespace-nowrap">
-                    {rec.ttl !== null ? `${rec.ttl}s` : '—'}
+                    {rec.ttl !== null ? `${rec.ttl}s` : '-'}
                   </td>
                   <td className="py-3 px-4 font-mono text-xs text-gray-600 dark:text-slate-400 whitespace-nowrap">
-                    {rec.priority !== undefined && rec.priority !== null ? rec.priority : '—'}
+                    {rec.priority !== undefined && rec.priority !== null ? rec.priority : '-'}
                   </td>
                   <td className="py-3 px-4 text-right">
                     <CopyButton value={rec.value} />
@@ -456,7 +456,7 @@ export function NameserverLookupView({ data }: { data: NameserverLookupResult })
                     )}
                   </td>
                   <td className="py-3 px-4 font-mono text-xs text-gray-600 dark:text-slate-400">
-                    {entry.responseTimeMs !== null ? `${entry.responseTimeMs} ms` : '—'}
+                    {entry.responseTimeMs !== null ? `${entry.responseTimeMs} ms` : '-'}
                   </td>
                   <td className="py-3 px-4 text-right">
                     <CopyButton value={entry.nameserver} />

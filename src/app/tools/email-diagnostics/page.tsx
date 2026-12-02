@@ -4,7 +4,7 @@ import { buildDomainToolMetadata } from '@/lib/domainTools/seoMeta';
 
 export const metadata: Metadata = buildDomainToolMetadata({
   path: '/tools/email-diagnostics',
-  title: 'Email Diagnostics — Verificar MX, SPF, DKIM, DMARC & SMTP | WEHOSTHERE',
+  title: 'Email Diagnostics - Verificar MX, SPF, DKIM, DMARC & SMTP | WEHOSTHERE',
   description:
     'Analise entregabilidade de e-mail corporativo: registos MX, validação SPF, seletores DKIM, política DMARC e teste SMTP/STARTTLS.',
   keywords: ['spf checker', 'dkim checker', 'dmarc checker', 'mx lookup', 'teste smtp', 'wehosthere'],

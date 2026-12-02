@@ -247,7 +247,7 @@ export default function AdminDomainToolsPage() {
             <div>
               <h1 className="text-lg sm:text-xl font-bold text-gray-900 flex items-center gap-2">
                 <Wrench className="w-5 h-5 text-cyan-600" />
-                <span>Admin — Domain Tools &amp; Diagnóstico Web</span>
+                <span>Admin - Domain Tools &amp; Diagnóstico Web</span>
               </h1>
               <p className="text-xs text-gray-500">
                 Estatísticas de uso, monitorização de erros das APIs, limites e provedores externos
@@ -691,7 +691,7 @@ export default function AdminDomainToolsPage() {
                     <tr key={log._id} className="hover:bg-gray-50">
                       <td className="py-2.5 pr-3 font-bold uppercase text-primary-700">{log.tool}</td>
                       <td className="py-2.5 px-3 font-mono text-gray-900">{log.normalizedTarget}</td>
-                      <td className="py-2.5 px-3 text-gray-600">{log.provider || '—'}</td>
+                      <td className="py-2.5 px-3 text-gray-600">{log.provider || '-'}</td>
                       <td className="py-2.5 px-3">
                         {log.success ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold">
@@ -711,7 +711,7 @@ export default function AdminDomainToolsPage() {
                           {log.durationMs} ms {log.cached ? '• HIT' : ''}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3 font-mono text-gray-500">{log.ip || '—'}</td>
+                      <td className="py-2.5 px-3 font-mono text-gray-500">{log.ip || '-'}</td>
                       <td className="py-2.5 pl-3 text-right font-mono text-gray-500">
                         {new Date(log.createdAt).toLocaleString('pt-MZ')}
                       </td>

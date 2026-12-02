@@ -4,7 +4,7 @@ import { buildDomainToolMetadata } from '@/lib/domainTools/seoMeta';
 
 export const metadata: Metadata = buildDomainToolMetadata({
   path: '/tools/dns-lookup',
-  title: 'DNS Lookup — Consultar Registos A, AAAA, MX, TXT, CNAME, NS | WEHOSTHERE',
+  title: 'DNS Lookup - Consultar Registos A, AAAA, MX, TXT, CNAME, NS | WEHOSTHERE',
   description:
     'Verifique em tempo real os registos DNS de qualquer domínio: A, AAAA, MX, CNAME, TXT, NS, SOA, CAA e SRV com TTL e prioridade.',
   keywords: [

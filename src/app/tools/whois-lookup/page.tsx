@@ -4,7 +4,7 @@ import { buildDomainToolMetadata } from '@/lib/domainTools/seoMeta';
 
 export const metadata: Metadata = buildDomainToolMetadata({
   path: '/tools/whois-lookup',
-  title: 'WHOIS / RDAP Lookup — Consultar Registo de Domínios | WEHOSTHERE',
+  title: 'WHOIS / RDAP Lookup - Consultar Registo de Domínios | WEHOSTHERE',
   description:
     'Consulte registrar, datas de criação e expiração, estados EPP, nameservers e dados RDAP/WHOIS de qualquer domínio (.com, .co.mz, .org, .net e mais).',
   keywords: [

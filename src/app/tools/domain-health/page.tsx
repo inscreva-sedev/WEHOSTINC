@@ -4,7 +4,7 @@ import { buildDomainToolMetadata } from '@/lib/domainTools/seoMeta';
 
 export const metadata: Metadata = buildDomainToolMetadata({
   path: '/tools/domain-health',
-  title: 'Domain Health Dashboard — Auditoria DNS, SSL, Email & Segurança | WEHOSTHERE',
+  title: 'Domain Health Dashboard - Auditoria DNS, SSL, Email & Segurança | WEHOSTHERE',
   description:
     'Avalie a saúde completa de qualquer domínio com pontuação 0–100, análise DNS, SSL/TLS, SPF/DKIM/DMARC, headers HTTP, DNSSEC, Assistente IA e relatório PDF.',
   keywords: ['domain health', 'auditoria domínio', 'health score', 'diagnostico dns ssl', 'wehosthere'],

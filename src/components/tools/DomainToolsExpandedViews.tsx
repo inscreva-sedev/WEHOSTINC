@@ -212,9 +212,9 @@ export function DnsPropagationView({ data }: { data: DnsPropagationResult }) {
                 </td>
                 <td className="py-3 px-4 font-mono text-gray-700 dark:text-slate-300">{r.resolverIp}</td>
                 <td className="py-3 px-4 font-mono text-gray-900 dark:text-white break-all max-w-xs">
-                  {r.values.length > 0 ? r.values.join(', ') : r.error || '—'}
+                  {r.values.length > 0 ? r.values.join(', ') : r.error || '-'}
                 </td>
-                <td className="py-3 px-4 font-mono">{r.ttl !== null ? `${r.ttl}s` : '—'}</td>
+                <td className="py-3 px-4 font-mono">{r.ttl !== null ? `${r.ttl}s` : '-'}</td>
                 <td className="py-3 px-4 font-mono">{r.latencyMs} ms</td>
                 <td className="py-3 px-4">
                   {r.status === 'resolved' ? (
@@ -446,7 +446,7 @@ export function EmailDiagnosticsView({ data }: { data: EmailDiagnosticsResult })
                 <tr key={m.exchange}>
                   <td className="py-3 px-4 font-mono font-bold">{m.priority}</td>
                   <td className="py-3 px-4 font-mono font-semibold text-gray-900 dark:text-white">{m.exchange}</td>
-                  <td className="py-3 px-4 font-mono">{m.ips.join(', ') || '—'}</td>
+                  <td className="py-3 px-4 font-mono">{m.ips.join(', ') || '-'}</td>
                   <td className="py-3 px-4 font-mono">{m.ptrs.join(', ') || 'Sem PTR'}</td>
                 </tr>
               ))
@@ -646,12 +646,12 @@ export function NetworkDiagnosticsView({
         <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700">
           <p className="text-gray-500">Min / Max</p>
           <p className="text-lg font-extrabold font-mono mt-1">
-            {data.ping.minMs ?? '—'} / {data.ping.maxMs ?? '—'} ms
+            {data.ping.minMs ?? '-'} / {data.ping.maxMs ?? '-'} ms
           </p>
         </div>
         <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700">
           <p className="text-gray-500">Jitter</p>
-          <p className="text-lg font-extrabold font-mono mt-1">{data.ping.jitterMs !== null ? `${data.ping.jitterMs} ms` : '—'}</p>
+          <p className="text-lg font-extrabold font-mono mt-1">{data.ping.jitterMs !== null ? `${data.ping.jitterMs} ms` : '-'}</p>
         </div>
         <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700">
           <p className="text-gray-500">Perda</p>
@@ -691,7 +691,7 @@ export function NetworkDiagnosticsView({
               <div key={hop.hop} className="p-2.5 rounded-xl bg-gray-50 dark:bg-slate-800 flex items-center justify-between gap-2">
                 <span className="font-mono font-bold text-primary-600">#{hop.hop}</span>
                 <span className="flex-1 truncate font-mono">{hop.node}</span>
-                <span className="font-mono text-gray-500">{hop.rttMs !== null ? `${hop.rttMs} ms` : '—'}</span>
+                <span className="font-mono text-gray-500">{hop.rttMs !== null ? `${hop.rttMs} ms` : '-'}</span>
               </div>
             ))}
           </div>
