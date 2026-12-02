@@ -121,7 +121,8 @@ function evaluateShouldSkipEmail(msg: IncomingAgentMessage, agentEmail: string):
     return 'Remetente interno/sistema WEHOSTHERE ignorado';
   }
 
-  const automatedSenderPattern = /^(no-?reply|do-?not-?reply|noreply|mailer-daemon|postmaster|bounces?|notifications?|alerts?|updates?|newsletters?|marketing|robot|automated|system|daemon)@/i;
+  const automatedSenderPattern =
+    /^(no-?reply|do-?not-?reply|donotreply|noreply|mailer-daemon|postmaster|bounces?|notifications?|alerts?|updates?|newsletters?|marketing|robot|automated|system|daemon|dmarc)(?:[-_.+0-9][^@]*)?@/i;
   if (automatedSenderPattern.test(rawSender) || automatedSenderPattern.test(targetEmail)) {
     return 'Endereço automático / no-reply ignorado';
   }

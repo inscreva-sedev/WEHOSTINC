@@ -579,15 +579,20 @@ function WebmailContent() {
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
 
   const isNotificationEmail = (msg: WebmailMessage): boolean => {
-    const from = (msg.fromEmail || '').trim().toLowerCase();
+    const rawFrom = (msg.fromEmail || '').trim().toLowerCase();
+    const angleMatch = rawFrom.match(/<([^>]+)>/);
+    const from = (angleMatch ? angleMatch[1] : rawFrom).trim();
+    const localPart = from.split('@')[0] || '';
+    const fromName = (msg.fromName || '').trim().toLowerCase();
+    const subject = (msg.subject || '').trim().toLowerCase();
+
+    const automatedLocalPattern =
+      /^(no-?reply|do-?not-?reply|donotreply|noreply|notifications?|mailer-daemon|postmaster|bounces?|dmarc)(?:$|[-_.+0-9])/;
+
     return (
-      from.startsWith('noreply@') ||
-      from.startsWith('no-reply@') ||
-      from.startsWith('do-not-reply@') ||
-      from.startsWith('donotreply@') ||
-      from.startsWith('notifications@') ||
-      from.startsWith('notification@') ||
-      from.startsWith('mailer-daemon@')
+      automatedLocalPattern.test(localPart) ||
+      /^(no-?reply|do-?not-?reply|donotreply|noreply|mailer-daemon)\b/i.test(fromName) ||
+      /^report domain:\s*\S+.*\bsubmitter:/i.test(subject)
     );
   };
 
@@ -2103,11 +2108,20 @@ function WebmailContent() {
       
       // 1. EXIBIÇÃO INSTANTÂNEA: Se temos mensagens em cache, exibe imediatamente (0ms)
       const cached = getCachedMessages(selectedAccountEmail, currentFolder);
-      if (cached && cached.length > 0) {
-        setMessages(cached);
+      const cachedFiltered = cached
+        ? currentFolder === 'notifications'
+          ? cached.filter(m => isNotificationEmail(m))
+          : currentFolder === 'inbox'
+          ? cached.filter(m => !isNotificationEmail(m))
+          : currentFolder === 'starred'
+          ? cached.filter(m => m.starred)
+          : cached
+        : null;
+      if (cachedFiltered && cachedFiltered.length > 0) {
+        setMessages(cachedFiltered);
         setSelectedMessage(prev => {
-          if (prev && cached.some(m => m.id === prev.id)) return prev;
-          return cached[0] || null;
+          if (prev && cachedFiltered.some(m => m.id === prev.id)) return prev;
+          return cachedFiltered[0] || null;
         });
         // Não ativa o skeleton pesado porque já temos mensagens na tela
         setIsLoadingMessages(false);
@@ -2332,11 +2346,9 @@ function WebmailContent() {
   const isMessageOverdue = (msg: WebmailMessage): boolean => {
     if (!msg || msg.folder !== 'inbox') return false;
     const fromLower = (msg.fromEmail || '').toLowerCase();
-    // Ignorar notificações automáticas do sistema
+    // Ignorar notificações automáticas e endereços noreply do sistema
     if (
-      fromLower.startsWith('noreply@') ||
-      fromLower.startsWith('no-reply@') ||
-      fromLower.startsWith('mailer-daemon@') ||
+      isNotificationEmail(msg) ||
       fromLower === (selectedAccountEmail || '').toLowerCase()
     ) {
       return false;
@@ -4201,7 +4213,7 @@ function WebmailContent() {
   
   // Dynamic badge counters
   const unreadInboxCount = currentFolder === 'inbox' 
-    ? messages.filter(m => !m.isRead).length 
+    ? messages.filter(m => !m.isRead && !isNotificationEmail(m)).length 
     : folderStats.inboxUnread;
 
   const notificationsUnreadCount = currentFolder === 'notifications'
