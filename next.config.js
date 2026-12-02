@@ -43,10 +43,11 @@ const nextConfig = {
     const shouldProxyApi = !isRender && (isVercel || process.env.NODE_ENV === 'production' || process.env.PROXY_TO_RENDER === 'true');
     const apiRewrites = shouldProxyApi ? [
       {
-        // Excluir rotas que fazem conexão SMTP de saída (send / external-accounts), assistente IA do Webmail
+        // Excluir rotas que fazem conexão SMTP de saída (send / external-accounts), assistente IA do Webmail,
+        // Portfólio (mantém seeds e painel admin instantâneos sem cold start)
         // e Domain Tools (RDAP/WHOIS porta 43/DNS/HTTP/SSL), para correrem diretamente na Vercel
         // sempre sincronizadas com o deploy do frontend e sem hibernação/restrição de rede do Render.
-        source: '/api/:path((?!webmail/send/?$|webmail/external-accounts/?$|ai/email-assistant/?$|tools(?:/.*)?$|admin/tools/?$|cron/domain-monitors/?$).*)',
+        source: '/api/:path((?!webmail/send/?$|webmail/external-accounts/?$|ai/email-assistant/?$|portfolio/?$|tools(?:/.*)?$|admin/tools/?$|cron/domain-monitors/?$).*)',
         destination: `${backendUrl}/api/:path`,
       },
       {
