@@ -3,6 +3,21 @@ import { connectDB } from '@/lib/mongodb';
 import Affiliate from '@/lib/models/Affiliate';
 import User from '@/lib/models/User';
 import { dispatchMessage } from '@/lib/notifications';
+import { invalidateCacheOnChange } from '@/lib/affiliateCache';
+
+function invalidateAffiliateAliases(...ids: Array<string | undefined | null>) {
+  const seen = new Set<string>();
+  for (const raw of ids) {
+    const clean = String(raw || '').trim();
+    if (!clean) continue;
+    for (const candidate of [clean, clean.toLowerCase()]) {
+      if (!seen.has(candidate)) {
+        seen.add(candidate);
+        invalidateCacheOnChange('affiliate', candidate);
+      }
+    }
+  }
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -45,25 +60,34 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Usuário não encontrado' }, { status: 404 });
     }
 
-    // Check if affiliate already exists
-    const existingAffiliate = await Affiliate.findOne({ userId: user.id });
+    // Check if affiliate already exists (by user.id or email)
+    const existingAffiliate = await Affiliate.findOne({
+      $or: [
+        { userId: user.id },
+        ...(user.email ? [{ userId: user.email.toLowerCase() }] : []),
+      ],
+    });
     if (existingAffiliate) {
-      // Se já existe e está fazendo verificação de pagamento, atualizar o telefone
-      if (verificationPayment && phone) {
-        existingAffiliate.payoutDetails = {
-          ...existingAffiliate.payoutDetails,
-          mpesaPhone: phone
-        };
+      // Se já existe e está fazendo verificação de pagamento, ativar e atualizar o telefone
+      if (verificationPayment) {
+        if (phone) {
+          existingAffiliate.payoutDetails = {
+            ...existingAffiliate.payoutDetails,
+            mpesaPhone: phone,
+          };
+        }
         existingAffiliate.payoutMethod = 'mpesa';
         existingAffiliate.status = 'active';
+        existingAffiliate.updatedAt = new Date().toISOString();
         await existingAffiliate.save();
+        invalidateAffiliateAliases(existingAffiliate.userId, user.id, user.email, userId);
 
         // 🔔 Push imediato para os administradores no telemóvel
         try {
           const { sendPushToAdmins } = await import('@/lib/pushService');
           await sendPushToAdmins({
             title: '🤝 Afiliado Verificado',
-            message: `${user.name || user.email} concluiu a verificação de afiliado (M-Pesa: ${phone}).`,
+            message: `${user.name || user.email} concluiu a verificação de afiliado${phone ? ` (M-Pesa: ${phone})` : ''}.`,
             url: '/admin/affiliates',
             tag: `affiliate-verified-${user.id}`
           });
@@ -75,10 +99,11 @@ export async function POST(request: NextRequest) {
           success: true, 
           affiliate: existingAffiliate,
           alreadyAffiliate: true,
-          phoneUpdated: true
+          phoneUpdated: Boolean(phone)
         }, { status: 200 });
       }
       
+      invalidateAffiliateAliases(existingAffiliate.userId, user.id, user.email, userId);
       return NextResponse.json({ 
         success: true, 
         affiliate: existingAffiliate,
@@ -112,6 +137,7 @@ export async function POST(request: NextRequest) {
     }
 
     const affiliate = await Affiliate.create(affiliateData);
+    invalidateAffiliateAliases(affiliate.userId, user.id, user.email, userId);
 
     // 🔔 Notificação interna no painel admin
     try {

@@ -118,6 +118,7 @@ export async function GET(req: NextRequest) {
       amount: order.amount,
       currency: order.currency || 'MZN',
       serviceName: order.serviceName,
+      serviceType: order.metadata?.serviceType || null,
       clientName: order.clientName,
       clientEmail: order.clientEmail,
       paidAt: order.paidAt || null,

@@ -7,6 +7,8 @@ import UserModel from '@/lib/models/User';
 import EnrollmentModel from '@/lib/models/Enrollment';
 import CouponModel from '@/lib/models/Coupon';
 import SiteModel from '@/lib/models/Site';
+import Affiliate from '@/lib/models/Affiliate';
+import { invalidateCacheOnChange } from '@/lib/affiliateCache';
 import { generateHostingCredentials } from '@/lib/provisioning';
 import { addBillingCycle, inferBillingCycleFromOrder } from '@/lib/billingDueDate';
 import type { VpayConfirmedEventPayload } from '@/lib/vpay';
@@ -273,6 +275,75 @@ export async function triggerVpayOrderFulfillment(
       }
     } catch (enrErr) {
       console.warn('[VPAY FULFILLMENT] Erro ao criar matrícula:', enrErr);
+    }
+  }
+
+  // 5b. Ativação imediata de Afiliado se for verificação de telefone (2 MZN)
+  if (order.metadata?.serviceType === 'affiliate_verification' && (order.clientEmail || order.metadata?.affiliateUserId)) {
+    try {
+      const targetUserId = String(order.metadata?.affiliateUserId || '').trim();
+      const emailLower = String(order.clientEmail || '').trim().toLowerCase();
+      const phoneFinal = String(order.clientPhone || '').trim();
+
+      let userDoc: any = null;
+      if (targetUserId) {
+        userDoc = await UserModel.findOne({ id: targetUserId }).lean();
+      }
+      if (!userDoc && emailLower) {
+        userDoc = await UserModel.findOne({
+          email: { $regex: new RegExp(`^${emailLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') },
+        }).lean();
+      }
+
+      const idCandidates = Array.from(
+        new Set([userDoc?.id, targetUserId, emailLower].filter((v): v is string => Boolean(v)))
+      );
+
+      let affiliate = idCandidates.length > 0
+        ? await Affiliate.findOne({ userId: { $in: idCandidates } })
+        : null;
+
+      if (affiliate) {
+        affiliate.status = 'active';
+        affiliate.payoutMethod = 'mpesa';
+        if (phoneFinal) {
+          affiliate.payoutDetails = {
+            ...affiliate.payoutDetails,
+            mpesaPhone: phoneFinal,
+          };
+        }
+        affiliate.updatedAt = new Date().toISOString();
+        await affiliate.save();
+      } else if (userDoc?.id) {
+        const cleanName = String(userDoc.name || emailLower.split('@')[0] || 'parceiro')
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, '')
+          .slice(0, 8) || 'parceiro';
+        const affiliateCode = `${cleanName}${Math.floor(100 + Math.random() * 900)}`;
+        const affiliateLink = `${process.env.NEXT_PUBLIC_APP_URL || 'https://wehosthere.com'}/ref/${affiliateCode}`;
+        affiliate = await Affiliate.create({
+          userId: String(userDoc.id),
+          affiliateCode,
+          affiliateLink,
+          status: 'active',
+          payoutMethod: 'mpesa',
+          payoutDetails: phoneFinal ? { mpesaPhone: phoneFinal } : undefined,
+          totalEarnings: 0,
+          availableBalance: 0,
+          totalClicks: 0,
+          totalConversions: 0,
+          conversionRate: 0,
+        });
+      }
+
+      for (const alias of [...idCandidates, affiliate?.userId]) {
+        if (alias) {
+          invalidateCacheOnChange('affiliate', String(alias));
+          invalidateCacheOnChange('affiliate', String(alias).toLowerCase());
+        }
+      }
+    } catch (affErr) {
+      console.warn('[VPAY FULFILLMENT] Erro ao ativar afiliado:', affErr);
     }
   }
 

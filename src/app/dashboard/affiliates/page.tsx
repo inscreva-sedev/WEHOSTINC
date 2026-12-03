@@ -411,9 +411,9 @@ export default function AffiliatesPage() {
         return;
       }
       
-      // Fetch dashboard data
-      const apiUrl = `/api/affiliates/dashboard?userId=${encodeURIComponent(userId)}`;
-      const dashboardRes = await fetch(apiUrl);
+      // Fetch dashboard data (sempre com bypassCache para refletir verificações de pagamento na hora)
+      const apiUrl = `/api/affiliates/dashboard?userId=${encodeURIComponent(userId)}&bypassCache=true&_t=${Date.now()}`;
+      const dashboardRes = await fetch(apiUrl, { cache: 'no-store' });
       
       if (!dashboardRes.ok) {
         setAffiliate(null);
@@ -461,7 +461,11 @@ export default function AffiliatesPage() {
         // Verificar se afiliado tem telefone configurado para pagamentos
         const affiliatePhone = dashboardData.affiliate.payoutDetails?.mpesaPhone;
         const isAlreadyActive = dashboardData.affiliate.status === 'active';
-        if (!isAlreadyActive && !affiliatePhone) {
+        if (isAlreadyActive || affiliatePhone) {
+          if (typeof window !== 'undefined' && window.location.search.includes('skipVerification')) {
+            window.history.replaceState({}, '', '/dashboard/affiliates');
+          }
+        } else {
           // Afiliado existe mas não tem telefone - precisa fazer verificação
           // Mas permite acesso se estiver em modo skipVerification
           const skipVerification = new URLSearchParams(window.location.search).get('skipVerification') === 'true';
@@ -1416,7 +1420,7 @@ export default function AffiliatesPage() {
                   </div>
                   
                   <Link
-                    href={`/checkout?service=affiliate_verification&amount=2&duration=1&domain=affiliate&userId=${encodeURIComponent(session?.user?.id || '')}`}
+                    href={`/checkout?service=affiliate_verification&amount=2&duration=1&domain=affiliate&userId=${encodeURIComponent(session?.user?.id || getUserId(session?.user?.id) || '')}`}
                     className="inline-flex items-center space-x-2 px-6 py-3 bg-gradient-to-r from-primary-600 to-primary-700 text-white rounded-xl hover:from-primary-700 hover:to-primary-800 transition font-semibold"
                   >
                     <Users className="h-4 w-4" />

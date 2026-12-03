@@ -175,8 +175,9 @@ export async function POST(req: NextRequest) {
         .toUpperCase()}`;
 
     const origin = resolveOriginUrl(req);
-    const successUrl = `${origin}/checkout?vpay_order_ref=${encodeURIComponent(reference)}&vpay_status=return`;
-    const cancelUrl = `${origin}/checkout?vpay_order_ref=${encodeURIComponent(reference)}&vpay_status=cancelled`;
+    const serviceQuery = body?.service === 'affiliate_verification' ? '&service=affiliate_verification' : '';
+    const successUrl = `${origin}/checkout?vpay_order_ref=${encodeURIComponent(reference)}&vpay_status=return${serviceQuery}`;
+    const cancelUrl = `${origin}/checkout?vpay_order_ref=${encodeURIComponent(reference)}&vpay_status=cancelled${serviceQuery}`;
 
     // Persistir ordem pendente antes de redirecionar para a VPay
     const nowIso = new Date().toISOString();
@@ -197,6 +198,7 @@ export async function POST(req: NextRequest) {
           status: 'pending',
           metadata: {
             ...pricing.meta,
+            ...(body?.affiliateUserId ? { affiliateUserId: String(body.affiliateUserId) } : {}),
             couponCode: pricing.couponCode,
             couponId: pricing.couponId,
             discountMzn: pricing.discountMzn,

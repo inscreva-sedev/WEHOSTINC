@@ -861,10 +861,10 @@ function CheckoutContent() {
       // Se for verificação de afiliado, registrar o afiliado após pagamento
       // O número de comissões = o mesmo número usado para pagar os 2 MZN (M-Pesa/eMola)
       if (isAffiliateVerification) {
-        // Usar o número digitado pelo usuário
-        const affiliatePhoneFinal = affiliatePhone;
+        // Usar o número digitado pelo usuário (ou o número M-Pesa da cobrança)
+        const affiliatePhoneFinal = (affiliatePhone || phonePayment || whatsapp || '').trim();
         // Usar userId do parâmetro ou do usuário atual
-        const userIdForAffiliate = affiliateUserIdParam || currentUser?.id;
+        const userIdForAffiliate = affiliateUserIdParam || currentUser?.id || currentUser?.email;
         console.log('[Checkout] Registrando/Atualizando afiliado com telefone digitado:', affiliatePhoneFinal, 'userId:', userIdForAffiliate);
         
         try {
@@ -1057,8 +1057,8 @@ function CheckoutContent() {
       // Se for verificação de afiliado, redirecionar para dashboard de afiliados após sucesso
       if (isAffiliateVerification) {
         setTimeout(() => {
-          router.push('/dashboard/affiliates');
-        }, 2000);
+          router.replace('/dashboard/affiliates?verified=1');
+        }, 1500);
       }
 
       // Atualizar conversão de afiliado se houver código
@@ -1234,6 +1234,11 @@ function CheckoutContent() {
         transaction_id: data.orderId,
       });
       setSuccess(true);
+      if (isAffiliateVerification || data.serviceType === 'affiliate_verification') {
+        setTimeout(() => {
+          router.replace('/dashboard/affiliates?verified=1');
+        }, 1500);
+      }
       return 'completed';
     }
 
@@ -1640,8 +1645,9 @@ function CheckoutContent() {
         return;
       } else if (paymentMethod === 'vpay') {
         setVpayRedirecting(true);
-        const fullPhone = (phonePayment || whatsapp || '').trim();
+        const fullPhone = (affiliatePhone || phonePayment || whatsapp || '').trim();
         const phoneWithDdi = fullPhone ? (fullPhone.startsWith('+') ? fullPhone : `${ddi} ${fullPhone}`.trim()) : undefined;
+        const currentAuthUser = auth.getCurrentUser();
 
         try {
           sessionStorage.setItem(
@@ -1657,6 +1663,7 @@ function CheckoutContent() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             service: isCoursePayment ? 'course' : (isAffiliateVerification ? 'affiliate_verification' : undefined),
+            affiliateUserId: isAffiliateVerification ? (affiliateUserIdParam || currentAuthUser?.id || currentAuthUser?.email || undefined) : undefined,
             planId: selectedPlan?.id || 'none',
             durationMonths,
             siteType: siteTypeParam || undefined,

@@ -4,7 +4,7 @@ import { getSessionUser } from '@/lib/serverAuth';
 import Affiliate from '@/lib/models/Affiliate';
 import Commission from '@/lib/models/Commission';
 import AffiliateClick from '@/lib/models/AffiliateClick';
-import { withCache, CacheKeys, invalidateCacheOnChange } from '@/lib/affiliateCache';
+import affiliateCache, { CacheKeys } from '@/lib/affiliateCache';
 
 export async function GET(request: NextRequest) {
   try {
@@ -150,30 +150,40 @@ export async function GET(request: NextRequest) {
       };
     };
 
-    // Usar cache se não estiver solicitando bypass
+    // Usar cache apenas para afiliados já ativos/verificados; nunca servir estado pendente obsoleto
     if (!bypassCache) {
-      try {
-        const cachedData = await withCache(cacheKey, fetchFromDatabase, 5 * 60 * 1000); // 5 minutos
-        return NextResponse.json({ 
-          success: true, 
-          ...cachedData,
-          cached: true
+      const cachedHit = affiliateCache.get<any>(cacheKey);
+      if (
+        cachedHit?.affiliate?.status === 'active' &&
+        Boolean(cachedHit?.affiliate?.payoutDetails?.mpesaPhone)
+      ) {
+        return NextResponse.json({
+          success: true,
+          ...cachedHit,
+          cached: true,
         });
-      } catch (error) {
-        if ((error as Error).message === 'NOT_FOUND') {
-          return NextResponse.json({ success: false, error: 'Afiliado não encontrado' }, { status: 404 });
-        }
-        throw error;
       }
     }
 
-    // Se bypass cache, buscar diretamente do banco
-    const data = await fetchFromDatabase();
-    return NextResponse.json({ 
-      success: true, 
-      ...data,
-      cached: false
-    });
+    try {
+      const data = await fetchFromDatabase();
+      if (
+        data?.affiliate?.status === 'active' &&
+        Boolean(data?.affiliate?.payoutDetails?.mpesaPhone)
+      ) {
+        affiliateCache.set(cacheKey, data, 5 * 60 * 1000);
+      }
+      return NextResponse.json({
+        success: true,
+        ...data,
+        cached: false,
+      });
+    } catch (error) {
+      if ((error as Error).message === 'NOT_FOUND') {
+        return NextResponse.json({ success: false, error: 'Afiliado não encontrado' }, { status: 404 });
+      }
+      throw error;
+    }
 
   } catch (error) {
     console.error('Erro ao buscar dashboard de afiliado:', error);
