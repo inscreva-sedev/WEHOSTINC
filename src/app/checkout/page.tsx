@@ -590,7 +590,7 @@ function CheckoutContent() {
             }
 
             // Criar pedido com status completed e finalizar
-            await finalizeOrder();
+            await finalizeOrder(true);
           } else if (data.status === 'cancelled' || data.status === 'failed') {
             console.log('[PAYMENT POLLING] Pagamento falhou/cancelado:', data.failureReason);
             stopped = true;
@@ -717,7 +717,7 @@ function CheckoutContent() {
         if (immediateRetryStatus === 'paid' || immediateRetryStatus === 'completed' || immediateRetryStatus === 'success') {
           setPushModal(false);
           setIsPollingPayment(false);
-          await finalizeOrder();
+          await finalizeOrder(true);
           return;
         }
 
@@ -858,9 +858,9 @@ function CheckoutContent() {
       setCurrentOrderId(orderId);
       setCurrentReference(paymentReference);
 
-      // Se for verificação de afiliado, registrar o afiliado após pagamento
+      // Se for verificação de afiliado com pagamento efetuado, registrar/ativar o afiliado imediatamente
       // O número de comissões = o mesmo número usado para pagar os 2 MZN (M-Pesa/eMola)
-      if (isAffiliateVerification) {
+      if (isAffiliateVerification && !orderWithoutPayment) {
         // Usar o número digitado pelo usuário (ou o número M-Pesa da cobrança)
         const affiliatePhoneFinal = (affiliatePhone || phonePayment || whatsapp || '').trim();
         // Usar userId do parâmetro ou do usuário atual
@@ -1480,6 +1480,8 @@ function CheckoutContent() {
         const cycleLabel = isWebsite ? '' : ` (${durationMonths} ${durationMonths === 1 ? 'Mês' : 'Meses'})`;
         const serviceName = isCoursePayment
           ? `Curso: ${courseNameParam || 'Curso WEHOSTHERE'}`
+          : isAffiliateVerification
+          ? 'Verificação de Afiliado'
           : selectedPlan
           ? (domainParam 
               ? `${selectedPlan.name}${siteLabel}${cycleLabel} + Domínio (${domainParam})` 
@@ -1529,7 +1531,7 @@ function CheckoutContent() {
           if (immediateStatus === 'paid' || immediateStatus === 'completed' || immediateStatus === 'success') {
             setPushModal(false);
             setIsPollingPayment(false);
-            await finalizeOrder();
+            await finalizeOrder(true);
             return;
           }
 

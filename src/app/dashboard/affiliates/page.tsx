@@ -462,7 +462,10 @@ export default function AffiliatesPage() {
         const affiliatePhone = dashboardData.affiliate.payoutDetails?.mpesaPhone;
         const isAlreadyActive = dashboardData.affiliate.status === 'active';
         if (isAlreadyActive || affiliatePhone) {
-          if (typeof window !== 'undefined' && window.location.search.includes('skipVerification')) {
+          if (
+            typeof window !== 'undefined' &&
+            (window.location.search.includes('skipVerification') || window.location.search.includes('verified'))
+          ) {
             window.history.replaceState({}, '', '/dashboard/affiliates');
           }
         } else {

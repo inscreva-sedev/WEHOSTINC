@@ -4,6 +4,7 @@ import Affiliate from '@/lib/models/Affiliate';
 import User from '@/lib/models/User';
 import { dispatchMessage } from '@/lib/notifications';
 import { invalidateCacheOnChange } from '@/lib/affiliateCache';
+import { getSessionUser } from '@/lib/serverAuth';
 
 function invalidateAffiliateAliases(...ids: Array<string | undefined | null>) {
   const seen = new Set<string>();
@@ -28,30 +29,24 @@ export async function POST(request: NextRequest) {
 
     console.log('Register affiliate request:', { userId, phone, verificationPayment, paymentReference, body });
 
-    // Se não tiver userId, tentar obter do header de autenticação interna
+    // Se não tiver userId no payload (ex.: login Google sem parâmetro na URL), tentar obter da sessão autenticada
     if (!userId) {
-      const internalAuth = request.headers.get('x-internal-auth');
-      if (!internalAuth) {
-        return NextResponse.json({ success: false, error: 'User ID é obrigatório' }, { status: 400 });
+      const sessionUser = await getSessionUser(request).catch(() => null);
+      if (sessionUser) {
+        userId = sessionUser.id || sessionUser.email;
       }
-      
-      // REMOVIDO: Fallback perigoso que selecionava o primeiro usuário ativo
-      // Agora exige userId explícito para segurança
-      return NextResponse.json({ success: false, error: 'userId é obrigatório' }, { status: 400 });
     }
 
     if (!userId) {
       return NextResponse.json({ success: false, error: 'User ID é obrigatório' }, { status: 400 });
     }
 
-    // Check if user exists - try by id first, then by email as fallback
+    // Check if user exists - try by id first, then by email case-insensitive as fallback
     let user = await User.findOne({ id: userId });
-    
-    if (!user) {
-      // Fallback: try to find by email if userId looks like an email
-      if (userId.includes('@')) {
-        user = await User.findOne({ email: userId });
-      }
+
+    if (!user && String(userId).includes('@')) {
+      const escapedEmail = String(userId).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      user = await User.findOne({ email: { $regex: new RegExp(`^${escapedEmail}$`, 'i') } });
     }
     
     console.log('User found:', user ? { id: user.id, email: user.email, name: user.name } : null);
