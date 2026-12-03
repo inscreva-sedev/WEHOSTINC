@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { auth } from '@/lib/auth';
+import { uploadFileWithFallback } from '@/lib/clientUpload';
 import { 
   Users, DollarSign, TrendingUp, Plus, Edit, Trash2, 
   CheckCircle2, XCircle, Clock, Filter, RefreshCw,
@@ -728,27 +729,19 @@ export default function AdminAffiliatesPage() {
     }
   };
 
-  // Upload function
+  // Upload function (direto Cloudinary assinado para evitar erro 520 no proxy, com fallback seguro)
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     setUploadingFile(true);
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-
-      const response = await fetch('/api/upload', {
-        method: 'POST',
-        body: formData,
-      });
-
-      const data = await response.json();
-      if (data.success) {
+      const data = await uploadFileWithFallback(file);
+      if (data.success && data.url) {
         setUploadedImageUrl(data.url);
-        setMaterialForm(prev => ({ ...prev, imageUrl: data.url }));
+        setMaterialForm(prev => ({ ...prev, imageUrl: data.url || '' }));
       } else {
-        alert('Erro ao fazer upload: ' + data.error);
+        alert('Erro ao fazer upload: ' + (data.error || 'Falha desconhecida'));
       }
     } catch (error) {
       alert('Erro ao fazer upload do arquivo');
