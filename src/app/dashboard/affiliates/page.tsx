@@ -413,7 +413,15 @@ export default function AffiliatesPage() {
       
       // Fetch dashboard data (sempre com bypassCache para refletir verificações de pagamento na hora)
       const apiUrl = `/api/affiliates/dashboard?userId=${encodeURIComponent(userId)}&bypassCache=true&_t=${Date.now()}`;
-      const dashboardRes = await fetch(apiUrl, { cache: 'no-store' });
+      let dashboardRes = await fetch(apiUrl, { cache: 'no-store' });
+
+      // Compatibilidade: servidores ainda em build anterior sem try/catch de NOT_FOUND no bypassCache devolvem 500 para quem ainda não é afiliado
+      if (dashboardRes.status === 500) {
+        dashboardRes = await fetch(
+          `/api/affiliates/dashboard?userId=${encodeURIComponent(userId)}&_t=${Date.now()}`,
+          { cache: 'no-store' }
+        );
+      }
       
       if (!dashboardRes.ok) {
         setAffiliate(null);
