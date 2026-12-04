@@ -1,18 +1,36 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Lock, Eye, EyeOff, CheckCircle2, AlertCircle, ShieldCheck, Mail } from 'lucide-react';
 import BrandLogo from '@/components/BrandLogo';
 import ReauthenticationModal from '@/components/ReauthenticationModal';
+import { auth } from '@/lib/auth';
 
-export default function ResetPasswordPage() {
+function ResetPasswordFallback() {
+  return (
+    <div className="min-h-screen flex items-center justify-center px-3 sm:px-4 py-6 sm:py-10 relative bg-slate-950">
+      <div className="absolute inset-0 bg-cover bg-center opacity-30" style={{ backgroundImage: "url('/servidores-banner.png')" }} />
+      <div className="absolute inset-0 bg-gradient-to-br from-slate-950/90 via-slate-900/85 to-primary-950/80" />
+      <div className="relative z-10 text-white font-medium flex items-center space-x-2">
+        <svg className="animate-spin h-5 w-5 text-primary-500" fill="none" viewBox="0 0 24 24">
+          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+        </svg>
+        <span>A validar chave de segurança...</span>
+      </div>
+    </div>
+  );
+}
+
+function ResetPasswordContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialToken = searchParams.get('token');
 
   const [token, setToken] = useState<string | null>(initialToken);
+  const [accountEmail, setAccountEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -32,7 +50,7 @@ export default function ResetPasswordPage() {
       setError('Token inválido ou ausente');
       setTokenValid(false);
     } else {
-      // Validar token stateless assinado
+      setTokenValid(null);
       fetch('/api/auth/reset-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -42,6 +60,7 @@ export default function ResetPasswordPage() {
         .then(data => {
           if (data.valid) {
             setTokenValid(true);
+            if (data.email) setAccountEmail(data.email);
             setError('');
           } else {
             setError(data.error || 'Token inválido ou expirado');
@@ -59,8 +78,8 @@ export default function ResetPasswordPage() {
     e.preventDefault();
     setError('');
 
-    if (password.length < 6) {
-      return setError('A senha deve ter pelo menos 6 caracteres');
+    if (password.length < 8) {
+      return setError('A senha deve ter pelo menos 8 caracteres');
     }
 
     if (password !== confirmPassword) {
@@ -80,6 +99,11 @@ export default function ResetPasswordPage() {
 
       if (!res.ok) {
         throw new Error(data.error || 'Erro ao redefinir senha');
+      }
+
+      const resolvedEmail = data.email || accountEmail || otpEmail;
+      if (resolvedEmail) {
+        auth.clearFailedAttempts(resolvedEmail);
       }
 
       setSuccess(true);
@@ -102,19 +126,7 @@ export default function ResetPasswordPage() {
   };
 
   if (tokenValid === null) {
-    return (
-      <div className="min-h-screen flex items-center justify-center px-3 sm:px-4 py-6 sm:py-10 relative bg-slate-950">
-        <div className="absolute inset-0 bg-cover bg-center opacity-30" style={{ backgroundImage: "url('/servidores-banner.png')" }} />
-        <div className="absolute inset-0 bg-gradient-to-br from-slate-950/90 via-slate-900/85 to-primary-950/80" />
-        <div className="relative z-10 text-white font-medium flex items-center space-x-2">
-          <svg className="animate-spin h-5 w-5 text-primary-500" fill="none" viewBox="0 0 24 24">
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-          </svg>
-          <span>A validar chave de segurança...</span>
-        </div>
-      </div>
-    );
+    return <ResetPasswordFallback />;
   }
 
   if (!tokenValid) {
@@ -125,7 +137,7 @@ export default function ResetPasswordPage() {
         <div className="relative z-10 w-full max-w-sm">
           <div className="text-center mb-5 sm:mb-7">
             <BrandLogo logoHeightClass="h-7 sm:h-8" />
-            <h1 className="text-lg sm:text-xl font-bold text-white mt-3 sm:mt-4">Token Inválido</h1>
+            <h1 className="text-lg sm:text-xl font-bold text-white mt-3 sm:mt-4">Link Indisponível</h1>
           </div>
           <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-xl sm:rounded-2xl p-4 sm:p-6 shadow-2xl text-center">
             <div className="w-16 h-16 bg-red-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -194,13 +206,15 @@ export default function ResetPasswordPage() {
           isOpen={showOtpModal}
           onClose={() => setShowOtpModal(false)}
           userEmail={otpEmail}
+          purpose="password_reset"
           title="Recuperação de Senha"
           actionDescription="Para redefinir a sua senha agora mesmo, desbloqueie com o código de segurança enviado para"
           lang="pt"
           onSuccess={(data) => {
             if (data?.resetToken) {
+              setError('');
+              setAccountEmail(otpEmail.trim().toLowerCase());
               setToken(data.resetToken);
-              setTokenValid(true);
             }
           }}
         />
@@ -229,7 +243,6 @@ export default function ResetPasswordPage() {
 
         {/* Card */}
         <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-xl sm:rounded-2xl p-4 sm:p-6 shadow-2xl">
-
           {error && (
             <div className="bg-red-500/15 border border-red-500/40 text-red-300 px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl mb-4 sm:mb-5 text-[10px] sm:text-sm font-medium">
               {error}
@@ -261,7 +274,8 @@ export default function ResetPasswordPage() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="w-full pl-8 sm:pl-9 pr-9 sm:pr-10 py-2 sm:py-2.5 bg-slate-800 border border-slate-600 rounded-lg sm:rounded-xl text-white placeholder-slate-500 focus:ring-2 focus:ring-primary-500/60 focus:border-primary-500/60 outline-none text-xs sm:text-sm transition"
-                    placeholder="Mínimo 6 caracteres"
+                    placeholder="Mínimo 8 caracteres"
+                    minLength={8}
                     required
                   />
                   <button
@@ -290,6 +304,7 @@ export default function ResetPasswordPage() {
                       confirmPassword && confirmPassword !== password ? 'border-red-500/60' : 'border-slate-600 focus:border-primary-500/60'
                     }`}
                     placeholder="Repita a senha"
+                    minLength={8}
                     required
                   />
                   <button
@@ -300,7 +315,7 @@ export default function ResetPasswordPage() {
                     {showConfirm ? <EyeOff className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> : <Eye className="h-3.5 w-3.5 sm:h-4 sm:w-4" />}
                   </button>
                 </div>
-                {confirmPassword && password === confirmPassword && (
+                {confirmPassword && password === confirmPassword && password.length >= 8 && (
                   <p className="text-emerald-400 text-[9px] sm:text-[10px] mt-0.5 sm:mt-1 flex items-center space-x-0.5 sm:space-x-1">
                     <CheckCircle2 className="h-2.5 w-2.5 sm:h-3 sm:w-3" /><span>Senhas coincidem</span>
                   </p>
@@ -336,5 +351,13 @@ export default function ResetPasswordPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function ResetPasswordPage() {
+  return (
+    <Suspense fallback={<ResetPasswordFallback />}>
+      <ResetPasswordContent />
+    </Suspense>
   );
 }

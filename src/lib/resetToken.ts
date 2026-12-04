@@ -31,23 +31,52 @@ function timingSafeHexEqual(expectedHex: string, providedHex: string): boolean {
   return crypto.timingSafeEqual(Buffer.from(expectedHex, 'hex'), Buffer.from(providedHex, 'hex'));
 }
 
-/**
- * Gera um token de redefinição de senha criptograficamente assinado com HMAC.
- * É 100% stateless (compatível com Vercel Serverless e instâncias distribuídas).
- */
-export function generatePasswordResetToken(email: string): string {
-  const normalizedEmail = email.trim().toLowerCase();
-  const expiresAt = Date.now() + 60 * 60 * 1000; // 1 hora de validade
-  const payload = `${normalizedEmail}:${expiresAt}`;
-  const sig = crypto.createHmac('sha256', getResetSecret()).update(payload).digest('hex');
-  const tokenData = JSON.stringify({ email: normalizedEmail, expiresAt, sig });
-  return Buffer.from(tokenData).toString('base64url');
+export interface IssuedPasswordResetToken {
+  token: string;
+  jti: string;
+  iat: number;
+  expiresAt: number;
+}
+
+export interface VerifiedPasswordResetToken {
+  valid: boolean;
+  email?: string;
+  jti?: string;
+  iat?: number;
+  error?: string;
 }
 
 /**
- * Valida a integridade, assinatura e expiração de um token de redefinição de senha.
+ * Gera um token de redefinição de senha assinado com HMAC e identificador único (jti)
+ * para suportar invalidação atómica após uso único no MongoDB.
  */
-export function verifyPasswordResetToken(token: string): { valid: boolean; email?: string; error?: string } {
+export function createPasswordResetToken(email: string): IssuedPasswordResetToken {
+  const normalizedEmail = email.trim().toLowerCase();
+  const jti = crypto.randomBytes(16).toString('hex');
+  const iat = Date.now();
+  const expiresAt = iat + 60 * 60 * 1000; // 1 hora de validade
+  const payload = `${normalizedEmail}:${jti}:${iat}:${expiresAt}`;
+  const sig = crypto.createHmac('sha256', getResetSecret()).update(payload).digest('hex');
+  const tokenData = JSON.stringify({ email: normalizedEmail, jti, iat, expiresAt, sig });
+  return {
+    token: Buffer.from(tokenData).toString('base64url'),
+    jti,
+    iat,
+    expiresAt,
+  };
+}
+
+/**
+ * Wrapper de compatibilidade que devolve apenas a string do token assinado.
+ */
+export function generatePasswordResetToken(email: string): string {
+  return createPasswordResetToken(email).token;
+}
+
+/**
+ * Valida a integridade, assinatura, identificador e expiração de um token de redefinição de senha.
+ */
+export function verifyPasswordResetToken(token: string): VerifiedPasswordResetToken {
   if (!token || typeof token !== 'string') {
     return { valid: false, error: 'Token não fornecido ou ausente.' };
   }
@@ -56,7 +85,16 @@ export function verifyPasswordResetToken(token: string): { valid: boolean; email
     const jsonStr = Buffer.from(token, 'base64url').toString('utf8');
     const parsed = JSON.parse(jsonStr);
 
-    if (!parsed.email || !parsed.expiresAt || !parsed.sig || typeof parsed.sig !== 'string') {
+    if (
+      !parsed.email ||
+      typeof parsed.email !== 'string' ||
+      !parsed.jti ||
+      typeof parsed.jti !== 'string' ||
+      typeof parsed.iat !== 'number' ||
+      typeof parsed.expiresAt !== 'number' ||
+      !parsed.sig ||
+      typeof parsed.sig !== 'string'
+    ) {
       return { valid: false, error: 'Formato do token inválido.' };
     }
 
@@ -64,16 +102,20 @@ export function verifyPasswordResetToken(token: string): { valid: boolean; email
       return { valid: false, error: 'O link de recuperação expirou. Por favor, solicite um novo link.' };
     }
 
-    const payload = `${parsed.email}:${parsed.expiresAt}`;
+    const payload = `${parsed.email}:${parsed.jti}:${parsed.iat}:${parsed.expiresAt}`;
     const expectedSig = crypto.createHmac('sha256', getResetSecret()).update(payload).digest('hex');
 
     if (!timingSafeHexEqual(expectedSig, parsed.sig)) {
       return { valid: false, error: 'Token de recuperação inválido ou violado.' };
     }
 
-    return { valid: true, email: parsed.email };
+    return {
+      valid: true,
+      email: parsed.email,
+      jti: parsed.jti,
+      iat: parsed.iat,
+    };
   } catch {
     return { valid: false, error: 'Token de recuperação inválido ou corrompido.' };
   }
 }
-

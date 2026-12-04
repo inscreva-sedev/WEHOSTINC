@@ -14,6 +14,7 @@ export interface ReauthenticationModalProps {
   initialStep?: 'request_code' | 'enter_code';
   lang?: 'pt' | 'en';
   autoDispatchApi?: boolean;
+  purpose?: 'reauth' | 'password_reset';
 }
 
 export default function ReauthenticationModal({
@@ -25,7 +26,8 @@ export default function ReauthenticationModal({
   actionDescription,
   initialStep = 'request_code',
   lang = 'pt',
-  autoDispatchApi = true
+  autoDispatchApi = true,
+  purpose = 'reauth'
 }: ReauthenticationModalProps) {
   const [step, setStep] = useState<'request_code' | 'enter_code'>(initialStep);
   const [digits, setDigits] = useState<string[]>(['', '', '', '', '', '']);
@@ -67,6 +69,7 @@ export default function ReauthenticationModal({
       setError('');
       setSuccess(false);
       setLoading(false);
+      setVerificationToken('');
       if (initialStep === 'enter_code') {
         setTimeout(() => inputRefs.current[0]?.focus(), 150);
       }
@@ -104,11 +107,14 @@ export default function ReauthenticationModal({
         const res = await fetch('/api/auth/reauthenticate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'send', email: userEmail })
+          body: JSON.stringify({ action: 'send', email: userEmail, purpose })
         });
         const data = await res.json();
         if (!res.ok || !data.success) {
           throw new Error(data.error || (isPt ? 'Falha ao enviar código para o e-mail.' : 'Failed to send code to email.'));
+        }
+        if (data.token) {
+          setVerificationToken(data.token);
         }
       }
 
@@ -153,7 +159,9 @@ export default function ReauthenticationModal({
           body: JSON.stringify({
             action: 'verify',
             email: userEmail,
-            code
+            code,
+            purpose,
+            ...(verificationToken ? { token: verificationToken } : {})
           })
         });
         const data = await res.json();
@@ -178,7 +186,7 @@ export default function ReauthenticationModal({
     } finally {
       setLoading(false);
     }
-  }, [digits, autoDispatchApi, userEmail, isPt, onSuccess, onClose]);
+  }, [digits, autoDispatchApi, userEmail, purpose, verificationToken, isPt, onSuccess, onClose]);
 
   // Manipulação de Dígitos Individuais
   const handleDigitChange = (index: number, value: string) => {

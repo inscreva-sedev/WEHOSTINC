@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Mail, ArrowLeft, CheckCircle2, ShieldCheck, KeyRound } from 'lucide-react';
+import { Mail, ArrowLeft, CheckCircle2, ShieldCheck, KeyRound, RefreshCw } from 'lucide-react';
 import BrandLogo from '@/components/BrandLogo';
 import ReauthenticationModal from '@/components/ReauthenticationModal';
 
@@ -13,10 +13,18 @@ export default function ForgotPasswordPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [showReauthModal, setShowReauthModal] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
+
+  const requestResetLink = async () => {
     setError('');
     setLoading(true);
 
@@ -34,11 +42,17 @@ export default function ForgotPasswordPage() {
       }
 
       setSuccess(true);
+      setResendCooldown(60);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao solicitar recuperação de senha');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await requestResetLink();
   };
 
   const handleStartCodeVerification = () => {
@@ -65,7 +79,7 @@ export default function ForgotPasswordPage() {
           <BrandLogo logoHeightClass="h-7 sm:h-8" />
           <h1 className="text-lg sm:text-xl font-bold text-white mt-3 sm:mt-4">Recuperar Senha</h1>
           <p className="text-slate-400 text-xs sm:text-sm mt-1">
-            {success ? 'Email enviado!' : 'Insira seu email para recuperar sua senha'}
+            {success ? 'Verifique a sua caixa de entrada' : 'Insira seu email para recuperar sua senha'}
           </p>
         </div>
 
@@ -78,26 +92,42 @@ export default function ForgotPasswordPage() {
           )}
 
           {success ? (
-            <div className="text-center py-6 sm:py-8">
+            <div className="text-center py-5 sm:py-6">
               <div className="w-16 h-16 bg-emerald-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
                 <CheckCircle2 className="h-8 w-8 text-emerald-400" />
               </div>
-              <h2 className="text-white font-semibold text-base sm:text-lg mb-2">Email Enviado!</h2>
-              <p className="text-slate-400 text-xs sm:text-sm mb-4">
-                Enviamos um link de recuperação para <strong>{email}</strong>. Verifique sua caixa de entrada.
+              <h2 className="text-white font-semibold text-base sm:text-lg mb-2">Verifique o seu E-mail</h2>
+              <p className="text-slate-400 text-xs sm:text-sm mb-3 leading-relaxed">
+                Se <strong className="text-slate-200">{email}</strong> estiver registado, enviámos um link de recuperação para a sua caixa de entrada ou spam.
               </p>
-              <p className="text-slate-500 text-[10px] sm:text-xs mb-6">
-                O link expira em 1 hora por segurança.
+              <p className="text-slate-500 text-[10px] sm:text-xs mb-5">
+                O link é de uso único e expira em 1 hora por segurança.
               </p>
 
-              <button
-                type="button"
-                onClick={() => setShowReauthModal(true)}
-                className="w-full py-2.5 px-3 bg-white/10 hover:bg-white/15 border border-white/20 text-white rounded-xl text-xs font-semibold flex items-center justify-center space-x-2 transition"
-              >
-                <ShieldCheck className="w-4 h-4 text-primary-400" />
-                <span>Validar com Código de 6 Dígitos</span>
-              </button>
+              <div className="space-y-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowReauthModal(true)}
+                  className="w-full py-2.5 px-3 bg-white/10 hover:bg-white/15 border border-white/20 text-white rounded-xl text-xs font-semibold flex items-center justify-center space-x-2 transition"
+                >
+                  <ShieldCheck className="w-4 h-4 text-primary-400" />
+                  <span>Usar Código de 6 Dígitos em vez disso</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={loading || resendCooldown > 0}
+                  onClick={requestResetLink}
+                  className="w-full py-2 px-3 bg-slate-900/70 hover:bg-slate-800 border border-slate-700/70 text-slate-300 rounded-xl text-xs font-medium flex items-center justify-center space-x-1.5 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                  <span>
+                    {resendCooldown > 0
+                      ? `Reenviar link em ${resendCooldown}s`
+                      : 'Reenviar link de recuperação'}
+                  </span>
+                </button>
+              </div>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-4">
@@ -157,6 +187,10 @@ export default function ForgotPasswordPage() {
                 <KeyRound className="w-3.5 h-3.5 text-blue-400" />
                 <span>Redefinir com Código de 6 Dígitos</span>
               </button>
+
+              <p className="text-[10px] text-slate-400 text-center pt-1">
+                Criou a sua conta com o Google? Volte ao login e utilize «Entrar com Google».
+              </p>
             </form>
           )}
 
@@ -183,14 +217,15 @@ export default function ForgotPasswordPage() {
         isOpen={showReauthModal}
         onClose={() => setShowReauthModal(false)}
         userEmail={email}
+        purpose="password_reset"
         title="Recuperação de Senha"
         actionDescription="Para redefinir a sua senha agora mesmo, desbloqueie com o código de segurança enviado para"
         lang="pt"
         onSuccess={(data) => {
           if (data?.resetToken) {
-            router.push(`/reset-password?token=${data.resetToken}`);
+            router.push(`/reset-password?token=${encodeURIComponent(data.resetToken)}`);
           } else {
-            router.push(`/reset-password?token=dev_test_token`);
+            setError('Não foi possível confirmar a recuperação para este e-mail. Tente solicitar o link.');
           }
         }}
       />

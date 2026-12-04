@@ -946,6 +946,10 @@ export const auth = {
     } catch {
       return false;
     }
+  },
+
+  clearFailedAttempts: (email: string): void => {
+    clearFailedAttempts(email);
   }
 
 };

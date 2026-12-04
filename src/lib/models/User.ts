@@ -15,6 +15,8 @@ export interface IUser extends Document {
   avatar?: string;
   confirmationCode?: string;
   confirmationCodeExpiresAt?: string;
+  passwordResetTokenId?: string | null;
+  passwordChangedAt?: string | null;
   referredBy?: string; // Código do afiliado indicador
   creditBalance?: number; // Crédito interno na plataforma
   birthdate?: string; // Data de nascimento 'YYYY-MM-DD'
@@ -37,6 +39,8 @@ const UserSchema = new Schema<IUser>({
   avatar: { type: String, default: '' },
   confirmationCode: { type: String },
   confirmationCodeExpiresAt: { type: String },
+  passwordResetTokenId: { type: String, default: null },
+  passwordChangedAt: { type: String, default: null },
   referredBy: { type: String, index: true },
   creditBalance: { type: Number, default: 0 },
   birthdate: { type: String, default: null },

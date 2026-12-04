@@ -21,7 +21,7 @@ export function rateLimit(
       resetTime: now + windowMs
     };
     rateLimitMap.set(identifier, newEntry);
-    
+
     // Limpar entradas antigas periodicamente
     if (rateLimitMap.size > 1000) {
       const keysToDelete: string[] = [];
@@ -32,7 +32,7 @@ export function rateLimit(
       });
       keysToDelete.forEach(key => rateLimitMap.delete(key));
     }
-    
+
     return {
       success: true,
       remaining: maxRequests - 1,
@@ -63,6 +63,15 @@ export function rateLimit(
 // Função para obter identificador baseado em IP ou email
 export function getRateLimitIdentifier(ip: string, email?: string): string {
   return email ? `email:${email.toLowerCase()}` : `ip:${ip}`;
+}
+
+export function getClientIp(req: Request): string {
+  const forwarded = req.headers.get('x-forwarded-for');
+  if (forwarded) {
+    const first = forwarded.split(',')[0]?.trim();
+    if (first) return first;
+  }
+  return req.headers.get('x-real-ip')?.trim() || 'unknown';
 }
 
 // Limpar todas as entradas (útil para testes)

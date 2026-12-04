@@ -203,6 +203,7 @@ export async function getSessionUser(req: Request | NextRequest): Promise<Server
   let candidateId = '';
   let candidateRole: 'super_admin' | 'admin' | 'user' = 'user';
   let candidateName: string | undefined;
+  let tokenIssuedAtMs = 0;
 
   // 1. Cookie de sessão próprio (login por e-mail/senha)
   const rawSessionCookie = extractCookieValue(req, SESSION_COOKIE_NAME);
@@ -212,6 +213,7 @@ export async function getSessionUser(req: Request | NextRequest): Promise<Server
       candidateEmail = payload.email.toLowerCase().trim();
       candidateId = payload.uid;
       candidateRole = normalizeRole(payload.role);
+      tokenIssuedAtMs = typeof payload.iat === 'number' ? payload.iat : 0;
     }
   }
 
@@ -223,6 +225,7 @@ export async function getSessionUser(req: Request | NextRequest): Promise<Server
       candidateId = String(nextAuthToken.sub || '');
       candidateRole = normalizeRole(nextAuthToken.role);
       candidateName = nextAuthToken.name ? String(nextAuthToken.name) : undefined;
+      tokenIssuedAtMs = typeof nextAuthToken.iat === 'number' ? nextAuthToken.iat * 1000 : 0;
     }
   }
 
@@ -239,7 +242,7 @@ export async function getSessionUser(req: Request | NextRequest): Promise<Server
         { email: { $regex: new RegExp(`^${candidateEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') } },
       ],
     })
-      .select('id email name role status plan')
+      .select('id email name role status plan passwordChangedAt')
       .lean() as any;
 
     if (!dbUser) {
@@ -248,6 +251,14 @@ export async function getSessionUser(req: Request | NextRequest): Promise<Server
 
     if (dbUser.status === 'suspended') {
       return null;
+    }
+
+    if (dbUser.passwordChangedAt && tokenIssuedAtMs > 0) {
+      const changedAtMs = Date.parse(dbUser.passwordChangedAt);
+      // 2s tolerance to handle clock/token-creation rounding
+      if (!Number.isNaN(changedAtMs) && tokenIssuedAtMs + 2000 < changedAtMs) {
+        return null;
+      }
     }
 
     return {

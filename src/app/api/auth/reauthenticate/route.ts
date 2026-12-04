@@ -1,8 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { sendEmail } from '@/lib/sendgrid';
-import { generatePasswordResetToken } from '@/lib/resetToken';
+import { createPasswordResetToken } from '@/lib/resetToken';
 import { generateNumericCode, timingSafeCompare } from '@/lib/serverAuth';
+import { rateLimit, getClientIp } from '@/lib/rateLimiter';
+import { connectDB } from '@/lib/mongodb';
+import UserModel from '@/lib/models/User';
+
+const MAX_OTP_ATTEMPTS = 5;
+
+// Controlo em memória por jti do desafio para bloquear brute-force e replay
+const failedOtpAttempts = new Map<string, { count: number; expiresAt: number }>();
+const consumedOtpChallenges = new Map<string, number>();
+
+function pruneOtpState(now: number) {
+  if (failedOtpAttempts.size > 500) {
+    failedOtpAttempts.forEach((v, k) => {
+      if (now > v.expiresAt) failedOtpAttempts.delete(k);
+    });
+  }
+  if (consumedOtpChallenges.size > 500) {
+    consumedOtpChallenges.forEach((exp, k) => {
+      if (now > exp) consumedOtpChallenges.delete(k);
+    });
+  }
+}
 
 function getReauthSecret(): string {
   const secret =
@@ -26,15 +48,17 @@ function getReauthSecret(): string {
 }
 
 // Função para gerar a assinatura HMAC criptográfica do código
-function generateHmacSignature(email: string, expiresAt: number, code: string): string {
-  const payload = `${email.trim().toLowerCase()}:${expiresAt}:${code.trim()}`;
+function generateHmacSignature(email: string, jti: string, expiresAt: number, code: string): string {
+  const payload = `${email.trim().toLowerCase()}:${jti}:${expiresAt}:${code.trim()}`;
   return crypto.createHmac('sha256', getReauthSecret()).update(payload).digest('hex');
 }
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { action, email, code, token } = body;
+    const { action, email, code, token, purpose } = body;
+    const isPasswordResetFlow = purpose === 'password_reset';
+    const clientIp = getClientIp(req);
 
     if (!email || typeof email !== 'string') {
       return NextResponse.json(
@@ -44,18 +68,53 @@ export async function POST(req: NextRequest) {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      return NextResponse.json(
+        { success: false, error: 'Introduza um endereço de e-mail válido.' },
+        { status: 400 }
+      );
+    }
 
     // ==========================================
     // AÇÃO 1: ENVIAR CÓDIGO DE REAUTENTICAÇÃO
     // ==========================================
     if (action === 'send') {
+      const ipLimit = rateLimit(`reauth_send_ip:${clientIp}`, 10, 5 * 60 * 1000);
+      const emailLimit = rateLimit(`reauth_send_email:${normalizedEmail}`, 5, 5 * 60 * 1000);
+      if (!ipLimit.success || !emailLimit.success) {
+        return NextResponse.json(
+          { success: false, error: 'Demasiados pedidos de código. Aguarde alguns minutos.' },
+          { status: 429 }
+        );
+      }
+
+      if (isPasswordResetFlow) {
+        await connectDB();
+        const existingUser = await UserModel.findOne({
+          email: { $regex: new RegExp(`^${normalizedEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }
+        })
+          .select('status')
+          .lean() as any;
+
+        if (!existingUser || existingUser.status === 'suspended') {
+          // Resposta uniforme sem enviar e-mail para evitar spam ou enumeração de contas
+          const res = NextResponse.json({
+            success: true,
+            message: 'Se o endereço estiver registado, enviámos um código de verificação.',
+          });
+          res.cookies.delete('wehost_reauth_token');
+          return res;
+        }
+      }
+
       // Gerar código criptograficamente aleatório de 6 dígitos numéricos
       const generatedCode = generateNumericCode(6);
+      const jti = crypto.randomBytes(12).toString('hex');
       const expiresAt = Date.now() + 10 * 60 * 1000; // Válido por 10 minutos
 
-      // Assinar criptograficamente com HMAC para garantir persistência stateless (Vercel Serverless)
-      const sig = generateHmacSignature(normalizedEmail, expiresAt, generatedCode);
-      const tokenPayload = JSON.stringify({ email: normalizedEmail, expiresAt, sig });
+      // Assinar criptograficamente com HMAC para garantir persistência stateless
+      const sig = generateHmacSignature(normalizedEmail, jti, expiresAt, generatedCode);
+      const tokenPayload = JSON.stringify({ email: normalizedEmail, jti, expiresAt, sig });
       const signedToken = Buffer.from(tokenPayload).toString('base64');
 
       if (process.env.NODE_ENV === 'development') {
@@ -68,7 +127,7 @@ export async function POST(req: NextRequest) {
           <div style="margin-bottom: 24px;">
             <span style="display: inline-block; padding: 4px 10px; background: #171717; border: 1px solid #333333; border-radius: 8px; font-size: 11px; font-weight: bold; letter-spacing: 1px; color: #a3a3a3; text-transform: uppercase;">Segurança WEHOSTHERE</span>
           </div>
-          <h2 style="font-size: 22px; font-weight: 700; color: #ffffff; margin: 0 0 12px 0;">Código de Reautenticação</h2>
+          <h2 style="font-size: 22px; font-weight: 700; color: #ffffff; margin: 0 0 12px 0;">Código de Verificação</h2>
           <p style="font-size: 14px; line-height: 1.6; color: #a3a3a3; margin: 0 0 24px 0;">
             Recebemos uma solicitação de verificação de segurança para autenticar o acesso à sua conta. Insira o código de 6 dígitos abaixo para continuar:
           </p>
@@ -87,15 +146,19 @@ export async function POST(req: NextRequest) {
         </div>
       `;
 
-      try {
-        await sendEmail({
-          to: normalizedEmail,
-          subject: `${generatedCode} é o seu código de verificação WEHOSTHERE`,
-          html: emailHtml,
-          text: `O seu código de verificação WEHOSTHERE é: ${generatedCode}. Válido por 10 minutos.`
-        });
-      } catch (err) {
-        console.warn('[Reauthentication] Falha ao despachar e-mail via Resend:', err);
+      const emailResult = await sendEmail({
+        to: normalizedEmail,
+        subject: `${generatedCode} é o seu código de verificação WEHOSTHERE`,
+        html: emailHtml,
+        text: `O seu código de verificação WEHOSTHERE é: ${generatedCode}. Válido por 10 minutos.`
+      });
+
+      if (!emailResult.success) {
+        console.error('[Reauthentication] Falha ao despachar e-mail via Resend:', emailResult.error);
+        return NextResponse.json(
+          { success: false, error: 'Não foi possível enviar o código para o seu e-mail. Tente novamente em instantes.' },
+          { status: 502 }
+        );
       }
 
       const response = NextResponse.json({
@@ -121,6 +184,15 @@ export async function POST(req: NextRequest) {
     // AÇÃO 2: VALIDAR CÓDIGO DE 6 DÍGITOS
     // ==========================================
     if (action === 'verify') {
+      const ipLimit = rateLimit(`reauth_verify_ip:${clientIp}`, 20, 5 * 60 * 1000);
+      const emailLimit = rateLimit(`reauth_verify_email:${normalizedEmail}`, 10, 5 * 60 * 1000);
+      if (!ipLimit.success || !emailLimit.success) {
+        return NextResponse.json(
+          { success: false, error: 'Demasiadas tentativas de verificação. Aguarde alguns minutos.' },
+          { status: 429 }
+        );
+      }
+
       if (!code || typeof code !== 'string') {
         return NextResponse.json(
           { success: false, error: 'O código de 6 dígitos é obrigatório.' },
@@ -138,7 +210,7 @@ export async function POST(req: NextRequest) {
 
       // Recupera o token assinado (via payload ou via cookie)
       const cookieToken = req.cookies.get('wehost_reauth_token')?.value;
-      const rawToken = token || cookieToken;
+      const rawToken = cookieToken || token;
 
       if (!rawToken) {
         return NextResponse.json(
@@ -147,7 +219,7 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      let parsedToken: { email: string; expiresAt: number; sig: string };
+      let parsedToken: { email: string; jti?: string; expiresAt: number; sig: string };
       try {
         const decoded = Buffer.from(rawToken, 'base64').toString('utf8');
         parsedToken = JSON.parse(decoded);
@@ -158,7 +230,14 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      // Validação de e-mail e expiração
+      // Validação de estrutura, e-mail e expiração
+      if (!parsedToken.jti || typeof parsedToken.jti !== 'string') {
+        return NextResponse.json(
+          { success: false, error: 'Token de verificação inválido. Solicite um novo código.' },
+          { status: 400 }
+        );
+      }
+
       if (parsedToken.email !== normalizedEmail) {
         return NextResponse.json(
           { success: false, error: 'Este código pertence a outro endereço de e-mail.' },
@@ -166,7 +245,10 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      if (Date.now() > parsedToken.expiresAt) {
+      const now = Date.now();
+      pruneOtpState(now);
+
+      if (now > parsedToken.expiresAt) {
         const res = NextResponse.json(
           { success: false, error: 'O código expirou. Por favor, solicite um novo código.' },
           { status: 400 }
@@ -175,24 +257,82 @@ export async function POST(req: NextRequest) {
         return res;
       }
 
+      if (consumedOtpChallenges.has(parsedToken.jti)) {
+        const res = NextResponse.json(
+          { success: false, error: 'Este código já foi utilizado ou invalidado. Solicite um novo código.' },
+          { status: 400 }
+        );
+        res.cookies.delete('wehost_reauth_token');
+        return res;
+      }
+
       // Validação criptográfica timing-safe do código
-      const expectedSig = generateHmacSignature(normalizedEmail, parsedToken.expiresAt, cleanCode);
+      const expectedSig = generateHmacSignature(normalizedEmail, parsedToken.jti, parsedToken.expiresAt, cleanCode);
       const isSigValid = typeof parsedToken.sig === 'string' && timingSafeCompare(expectedSig, parsedToken.sig);
 
       if (!isSigValid) {
+        const current = failedOtpAttempts.get(parsedToken.jti);
+        const failCount = (current ? current.count : 0) + 1;
+        failedOtpAttempts.set(parsedToken.jti, { count: failCount, expiresAt: parsedToken.expiresAt });
+
+        if (failCount >= MAX_OTP_ATTEMPTS) {
+          consumedOtpChallenges.set(parsedToken.jti, parsedToken.expiresAt);
+          failedOtpAttempts.delete(parsedToken.jti);
+          const lockedRes = NextResponse.json(
+            {
+              success: false,
+              error: 'Demasiadas tentativas incorretas. Este código foi invalidado; solicite um novo código.'
+            },
+            { status: 429 }
+          );
+          lockedRes.cookies.delete('wehost_reauth_token');
+          return lockedRes;
+        }
+
         return NextResponse.json(
-          { success: false, error: 'Código incorreto. Por favor, verifique os dígitos introduzidos.' },
+          {
+            success: false,
+            error: `Código incorreto. Restam ${MAX_OTP_ATTEMPTS - failCount} tentativa(s).`
+          },
           { status: 400 }
         );
       }
 
-      // Sucesso na verificação: remove o cookie para evitar reutilização
-      // e gera um token seguro para permitir redefinição de senha direta se necessário
+      // Sucesso na verificação: invalidar desafio para impedir reutilização
+      consumedOtpChallenges.set(parsedToken.jti, parsedToken.expiresAt);
+      failedOtpAttempts.delete(parsedToken.jti);
+
+      let resetToken: string | undefined;
+      if (isPasswordResetFlow) {
+        await connectDB();
+        const user = await UserModel.findOne({
+          email: { $regex: new RegExp(`^${normalizedEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }
+        })
+          .select('_id status')
+          .lean() as any;
+
+        if (!user || user.status === 'suspended') {
+          const deniedRes = NextResponse.json(
+            { success: false, error: 'Não foi possível validar a recuperação para esta conta.' },
+            { status: 400 }
+          );
+          deniedRes.cookies.delete('wehost_reauth_token');
+          return deniedRes;
+        }
+
+        const resetMeta = createPasswordResetToken(normalizedEmail);
+        await UserModel.updateOne(
+          { _id: user._id },
+          { $set: { passwordResetTokenId: resetMeta.jti } }
+        );
+        resetToken = resetMeta.token;
+      }
+
       const response = NextResponse.json({
         success: true,
         message: 'Reautenticação concluída com sucesso.',
         verifiedAt: new Date().toISOString(),
-        resetToken: generatePasswordResetToken(normalizedEmail)
+        ...(resetToken ? { resetToken } : {}),
       });
 
       response.cookies.delete('wehost_reauth_token');
