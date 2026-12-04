@@ -24,6 +24,7 @@ export default function RegisterPage() {
 
   // Step state
   const [step, setStep] = useState(1);
+  const [registerMethod, setRegisterMethod] = useState<'select' | 'email'>('select');
 
   // Form fields
   const [name, setName] = useState('');
@@ -268,13 +269,14 @@ export default function RegisterPage() {
 
           {/* ───── PASSO 1 - Identificação ───── */}
           {step === 1 && (
-            <div className="space-y-3 sm:space-y-4">
+            registerMethod === 'select' ? (
+            <div className="space-y-3 sm:space-y-3.5 animate-in fade-in duration-200">
               {/* Google Register Button */}
               <button
                 type="button"
                 onClick={handleGoogleRegister}
                 disabled={googleLoading}
-                className="w-full py-2 sm:py-2.5 bg-white hover:bg-gray-50 text-gray-900 font-semibold rounded-lg sm:rounded-xl transition border border-gray-300 flex items-center justify-center space-x-2 sm:space-x-2.5 text-xs sm:text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full py-2.5 sm:py-3 bg-white hover:bg-gray-50 text-gray-900 font-semibold rounded-lg sm:rounded-xl transition-all duration-200 border border-gray-300 shadow-sm flex items-center justify-center space-x-2 sm:space-x-2.5 text-xs sm:text-sm disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {googleLoading ? (
                   <span className="flex items-center space-x-1.5 sm:space-x-2">
@@ -301,6 +303,42 @@ export default function RegisterPage() {
                 <div className="flex-1 border-t border-white/10"></div>
                 <span className="px-2 sm:px-3 text-[10px] sm:text-xs text-slate-500">ou</span>
                 <div className="flex-1 border-t border-white/10"></div>
+              </div>
+
+              {/* Email Register Button */}
+              <button
+                type="button"
+                disabled={googleLoading}
+                onClick={() => {
+                  soundEffects.playClickSound();
+                  setError('');
+                  setRegisterMethod('email');
+                }}
+                className="w-full py-2.5 sm:py-3 bg-gradient-to-r from-primary-600 to-indigo-600 hover:from-primary-500 hover:to-indigo-500 text-white font-semibold rounded-lg sm:rounded-xl transition-all duration-200 border border-primary-400/25 shadow-lg shadow-primary-500/20 flex items-center justify-center space-x-2 sm:space-x-2.5 text-xs sm:text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <Mail className="h-4 w-4 sm:h-5 sm:w-5" />
+                <span>Criar conta com Email</span>
+              </button>
+            </div>
+            ) : (
+            <div className="space-y-3 sm:space-y-4 animate-in fade-in duration-200">
+              <div className="flex items-center justify-between pb-1.5 border-b border-white/10">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEffects.playClickSound();
+                    setError('');
+                    setRegisterMethod('select');
+                  }}
+                  className="inline-flex items-center space-x-1.5 text-xs sm:text-sm text-slate-300 hover:text-white transition group"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4 group-hover:-translate-x-0.5 transition-transform" />
+                  <span>Voltar</span>
+                </button>
+                <span className="text-[11px] sm:text-xs font-medium text-primary-400 flex items-center space-x-1.5">
+                  <Mail className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                  <span>Registo com Email</span>
+                </span>
               </div>
               <div>
                 <label className="block text-[10px] sm:text-xs font-semibold text-slate-300 mb-1 sm:mb-1.5 uppercase tracking-wider">Nome Completo *</label>
@@ -359,6 +397,7 @@ export default function RegisterPage() {
                 <span>Continuar</span><ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </button>
             </div>
+            )
           )}
 
           {/* ───── PASSO 2 - Senha ───── */}
