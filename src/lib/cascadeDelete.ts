@@ -154,7 +154,11 @@ export async function cascadeDeleteUser(
     }
 
     for (const dn of Array.from(domainsToDelete)) {
-      await cascadeDeleteDomain(dn);
+      try {
+        await cascadeDeleteDomain(dn);
+      } catch (err) {
+        console.warn(`[CascadeDelete] Domain cleanup warning during user deletion (${dn}):`, err);
+      }
     }
 
     const remainingEmails = new Set<string>();
@@ -166,7 +170,11 @@ export async function cascadeDeleteUser(
     }
 
     for (const em of Array.from(remainingEmails)) {
-      await cascadeDeleteMailbox(em);
+      try {
+        await cascadeDeleteMailbox(em);
+      } catch (err) {
+        console.warn(`[CascadeDelete] Mailbox cleanup warning during user deletion (${em}):`, err);
+      }
     }
   }
 
@@ -184,8 +192,12 @@ export async function cascadeDeleteUser(
     if (emailRegex) affOr.push({ userId: emailRegex });
     cleanupTasks.push(Affiliate.deleteMany({ $or: affOr }));
   }
-  if (orDel.length > 0) {
-    cleanupTasks.push(UserModel.deleteMany({ $or: orDel }));
+  const userDelFilters = [...orDel];
+  if (userDoc?._id) {
+    userDelFilters.push({ _id: userDoc._id });
+  }
+  if (userDelFilters.length > 0) {
+    cleanupTasks.push(UserModel.deleteMany({ $or: userDelFilters }));
   }
 
   await Promise.all(cleanupTasks);

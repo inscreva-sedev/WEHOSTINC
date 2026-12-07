@@ -3442,10 +3442,19 @@ return (
                                           message: `Tem certeza que deseja eliminar permanentemente o utilizador "${user.name}" (${user.email})?`,
                                           variant: 'danger',
                                           onConfirm: async () => {
-                                            auth.deleteUser(user.id, user.email);
-                                            setUsers(auth.getUsers());
-                                            setConfirmModalData(null);
-                                            setToastMsg({ title: 'Utilizador Eliminado', message: `O utilizador ${user.name} foi removido da plataforma.`, type: 'success' });
+                                            try {
+                                              await auth.deleteUser(user.id, user.email);
+                                              setUsers(auth.getUsers());
+                                              setConfirmModalData(null);
+                                              setToastMsg({ title: 'Utilizador Eliminado', message: `O utilizador ${user.name} foi removido da plataforma.`, type: 'success' });
+                                            } catch (err) {
+                                              setConfirmModalData(null);
+                                              setToastMsg({
+                                                title: 'Erro ao Eliminar',
+                                                message: err instanceof Error ? err.message : 'Não foi possível eliminar o utilizador na base de dados.',
+                                                type: 'error'
+                                              });
+                                            }
                                           }
                                         });
                                       }}

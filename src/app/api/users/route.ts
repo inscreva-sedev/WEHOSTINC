@@ -3,11 +3,11 @@ import mongoose from 'mongoose';
 import { connectDB } from '@/lib/mongodb';
 import UserModel from '@/lib/models/User';
 import { addAdminNotification, dispatchMessage } from '@/lib/notifications';
-import { rateLimit, getRateLimitIdentifier } from '@/lib/rateLimiter';
+import { rateLimit, getRateLimitIdentifier, getClientIp } from '@/lib/rateLimiter';
 import bcrypt from 'bcryptjs';
 import { sendAccountDeletionEmail, sendRoleChangeEmail } from '@/lib/sendgrid';
 import { cascadeDeleteUser } from '@/lib/cascadeDelete';
-import { getSessionUser, hasValidInternalAuth, isAdminRole, requireAdmin, requireAuth, setSessionCookie } from '@/lib/serverAuth';
+import { clearSessionCookie, getSessionUser, hasValidInternalAuth, isAdminRole, requireAdmin, requireAuth, setSessionCookie } from '@/lib/serverAuth';
 import { DomainInvitation } from '@/models/DomainInvitation';
 import { EmailDomain } from '@/models/EmailDomain';
 import { EmailMailbox } from '@/models/EmailMailbox';
@@ -279,6 +279,38 @@ export async function POST(req: Request) {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (safeEmail && !emailRegex.test(safeEmail)) {
       return NextResponse.json({ error: 'Formato de email inválido.' }, { status: 400 });
+    }
+
+    // Verificação pública de disponibilidade de e-mail para registo (database-first)
+    if (action === 'check_email') {
+      const clientIp = getClientIp(req);
+      const limit = rateLimit(`check_email_ip:${clientIp}`, 25, 60000);
+      if (!limit.success) {
+        return NextResponse.json(
+          { error: 'Muitas verificações seguidas. Aguarde um instante.' },
+          { status: 429 }
+        );
+      }
+
+      if (!safeEmail || !emailRegex.test(safeEmail)) {
+        return NextResponse.json({ error: 'Formato de email inválido.' }, { status: 400 });
+      }
+
+      if (useMongo) {
+        const escaped = safeEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const exists = await UserModel.findOne({
+          $or: [
+            { email: safeEmail },
+            { email: { $regex: new RegExp(`^${escaped}$`, 'i') } }
+          ]
+        })
+          .select('_id')
+          .lean();
+        return NextResponse.json({ exists: Boolean(exists) });
+      }
+
+      const fallbackExists = FALLBACK_USERS.some(u => u.email.toLowerCase() === safeEmail);
+      return NextResponse.json({ exists: fallbackExists });
     }
 
     // Endpoint de login - valida credenciais no servidor (database-first)
@@ -845,38 +877,61 @@ export async function POST(req: Request) {
     }
 
     if (action === 'delete') {
-      const adminAuth = await requireAdmin(req);
-      if (adminAuth.error) return adminAuth.error;
+      const authResult = await requireAuth(req);
+      if (authResult.error) return authResult.error;
+
+      const isAdminRequester = isAdminRole(authResult.user.role);
+      const sessionEmail = authResult.user.email.toLowerCase().trim();
+      const sessionId = String(authResult.user.id || '').toLowerCase().trim();
 
       const targetId = (userId || body.userId || '').toLowerCase().trim();
       const targetEmail = (body.email || body.userEmail || '').toLowerCase().trim();
+      const isSelfDelete =
+        (Boolean(targetEmail) && targetEmail === sessionEmail) ||
+        (Boolean(targetId) && targetId === sessionId);
+
+      if (!isAdminRequester && !isSelfDelete) {
+        return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
+      }
+
       const escapedEmail = targetEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      
+
       if (useMongo) {
         // Protect root admin from deletion
         const isRootAdmin = targetEmail === 'admin@wehosthere.com' || targetId === 'admin_root';
-        if (!isRootAdmin) {
-          // Buscar usuário para enviar email antes de deletar
-          const orDel: any[] = [];
-          if (targetId) orDel.push({ id: targetId });
-          if (targetEmail) orDel.push({ email: new RegExp(`^${escapedEmail}$`, 'i') });
-          const userToDelete = orDel.length > 0 ? await UserModel.findOne({ $or: orDel }) : null;
-          
-          // Enviar email de notificação antes de deletar
-          if (userToDelete && userToDelete.email) {
-            sendAccountDeletionEmail(
-              userToDelete.email,
-              userToDelete.name,
-              body.reason || 'Violação dos termos de serviço'
-            ).catch((err) => {
-              console.error('[Users API] Erro ao enviar email de exclusão:', err);
-            });
-          }
-          
-          if (orDel.length > 0) {
-            await cascadeDeleteUser(userToDelete, orDel);
-          }
+        if (isRootAdmin) {
+          return NextResponse.json({ error: 'A conta administrador raiz não pode ser eliminada.' }, { status: 403 });
         }
+
+        const orDel: any[] = [];
+        if (targetId) orDel.push({ id: targetId });
+        if (targetEmail) {
+          orDel.push({ email: targetEmail });
+          orDel.push({ email: new RegExp(`^${escapedEmail}$`, 'i') });
+        }
+        const userToDelete = orDel.length > 0 ? await UserModel.findOne({ $or: orDel }) : null;
+
+        // Enviar email de notificação antes de deletar
+        if (userToDelete && userToDelete.email) {
+          sendAccountDeletionEmail(
+            userToDelete.email,
+            userToDelete.name,
+            body.reason || (isSelfDelete ? 'Conta encerrada pelo próprio utilizador' : 'Violação dos termos de serviço')
+          ).catch((err) => {
+            console.error('[Users API] Erro ao enviar email de exclusão:', err);
+          });
+        }
+
+        if (orDel.length > 0) {
+          await cascadeDeleteUser(userToDelete, orDel);
+        }
+
+        if (!isAdminRequester) {
+          const selfRes = NextResponse.json({ success: true, selfDeleted: true });
+          clearSessionCookie(selfRes);
+          return selfRes;
+        }
+
         const users = await UserModel.find({}).lean();
         const safeUsers = await fetchEnrichedUsersList(users);
         return NextResponse.json({ success: true, users: safeUsers });
@@ -919,7 +974,13 @@ export async function POST(req: Request) {
       console.log('[Users API] Iniciando registro:', { email: reqEmail, hasUser: !!user, hasBody: !!body });
       
       if (useMongo) {
-        const exists = await UserModel.findOne({ email: reqEmail });
+        const escapedRegEmail = reqEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const exists = await UserModel.findOne({
+          $or: [
+            { email: reqEmail },
+            { email: { $regex: new RegExp(`^${escapedRegEmail}$`, 'i') } }
+          ]
+        });
         if (exists) {
           console.log('[Users API] Email já existe:', reqEmail);
           return NextResponse.json({ error: 'Este e-mail já está registado na plataforma.' }, { status: 400 });

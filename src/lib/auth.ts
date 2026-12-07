@@ -150,17 +150,18 @@ export const auth = {
     console.log('[Register] Iniciando registro para:', email);
     seedDefaultUsers();
     
-    // 1. Sincronizar usuários atualizados do servidor para garantir validação global
-    console.log('[Register] Buscando usuários do servidor...');
-    const users = await auth.fetchUsersAsync();
-    console.log('[Register] Usuários buscados:', users.length);
-    
-    // 2. Verificar se email já existe local ou globalmente
+    // Limpar eventual cache local antiga desse e-mail (a validação definitiva é feita no MongoDB via POST /api/users)
     const targetEmail = email.trim().toLowerCase();
-    const existing = users.find(u => u.email.trim().toLowerCase() === targetEmail);
-    if (existing) {
-      console.error('[Register] Email já existe:', targetEmail);
-      throw new Error('Este endereço de e-mail já está registado na plataforma. Por favor, faça login ou use outro e-mail.');
+    if (typeof window !== 'undefined') {
+      const currentList = auth.getUsers();
+      const staleMatches = currentList.filter(u => u.email.trim().toLowerCase() === targetEmail);
+      staleMatches.forEach(u => localStorage.removeItem(`user_${u.id}`));
+      if (staleMatches.length > 0) {
+        localStorage.setItem(
+          'wehosthere_all_users',
+          JSON.stringify(currentList.filter(u => u.email.trim().toLowerCase() !== targetEmail))
+        );
+      }
     }
 
     // 3. Gerar código de referral único
@@ -879,33 +880,59 @@ export const auth = {
     }
   },
 
-  // Eliminar usuário
-  deleteUser: (userId: string, userEmail?: string): void => {
-    if (typeof window === 'undefined') return;
-    localStorage.removeItem(`user_${userId}`);
+  // Eliminar usuário (database-first: confirma eliminação no servidor antes de limpar cache local)
+  deleteUser: async (userId: string, userEmail?: string): Promise<boolean> => {
+    if (typeof window === 'undefined') return false;
+    const targetEmail = userEmail?.trim().toLowerCase();
 
-    const targetEmail = userEmail?.toLowerCase();
-    const currentList = auth.getUsers();
-    const updatedList = currentList.filter(
-      u => u.id !== userId && (!targetEmail || u.email.toLowerCase() !== targetEmail)
-    );
-    localStorage.setItem('wehosthere_all_users', JSON.stringify(updatedList));
-
-    fetch(apiEndpoint('/api/users'), {
+    const res = await fetch(apiEndpoint('/api/users'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'delete', userId, userEmail: targetEmail })
-    }).catch(err => console.error('Erro ao eliminar usuário no servidor:', err));
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.error) {
+      throw new Error(data.error || 'Erro ao eliminar utilizador na base de dados.');
+    }
+
+    // Limpar cache local apenas após sucesso no servidor
+    localStorage.removeItem(`user_${userId}`);
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith('user_')) {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(key) || '{}');
+          if (parsed.id === userId || (targetEmail && parsed.email?.trim().toLowerCase() === targetEmail)) {
+            keysToRemove.push(key);
+          }
+        } catch {}
+      }
+    }
+    keysToRemove.forEach((k) => localStorage.removeItem(k));
+
+    if (Array.isArray(data.users)) {
+      localStorage.setItem('wehosthere_all_users', JSON.stringify(data.users));
+    } else {
+      const currentList = auth.getUsers();
+      const updatedList = currentList.filter(
+        u => u.id !== userId && (!targetEmail || u.email.trim().toLowerCase() !== targetEmail)
+      );
+      localStorage.setItem('wehosthere_all_users', JSON.stringify(updatedList));
+    }
 
     const session = localStorage.getItem(STORAGE_KEY);
     if (session) {
       try {
         const parsed = JSON.parse(session);
-        if (parsed.user.id === userId || (targetEmail && parsed.user.email?.toLowerCase() === targetEmail)) {
+        if (parsed.user.id === userId || (targetEmail && parsed.user.email?.trim().toLowerCase() === targetEmail)) {
           localStorage.removeItem(STORAGE_KEY);
         }
       } catch (e) {}
     }
+
+    return true;
   },
 
   // Atualizar senha do usuário

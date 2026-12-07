@@ -161,7 +161,7 @@ export default function SettingsPage() {
     }
   };
 
-  const handleReauthSuccess = () => {
+  const handleReauthSuccess = async () => {
     if (reauthAction === 'password') {
       if (user) {
         const userData = JSON.parse(localStorage.getItem(`user_${user.id}`) || '{}');
@@ -174,9 +174,13 @@ export default function SettingsPage() {
       }
     } else if (reauthAction === 'delete_account') {
       if (user) {
-        auth.deleteUser(user.id, user.email);
-        auth.logout();
-        router.push('/');
+        try {
+          await auth.deleteUser(user.id, user.email);
+          await auth.logout();
+          router.push('/');
+        } catch (err) {
+          showMessage(err instanceof Error ? err.message : 'Não foi possível eliminar a sua conta.', 'error');
+        }
       }
     }
   };
@@ -600,11 +604,16 @@ export default function SettingsPage() {
         confirmText="Sim, Eliminar Minha Conta"
         cancelText="Cancelar"
         variant="danger"
-        onConfirm={() => {
+        onConfirm={async () => {
           if (user) {
-            auth.deleteUser(user.id, user.email);
-            auth.logout();
-            router.push('/');
+            try {
+              await auth.deleteUser(user.id, user.email);
+              await auth.logout();
+              router.push('/');
+            } catch (err) {
+              setDeleteAccountConfirm(false);
+              showMessage(err instanceof Error ? err.message : 'Não foi possível eliminar a sua conta.', 'error');
+            }
           }
         }}
         onCancel={() => setDeleteAccountConfirm(false)}

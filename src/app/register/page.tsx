@@ -96,9 +96,17 @@ export default function RegisterPage() {
 
     try {
       setLoading(true);
-      const users = await auth.fetchUsersAsync();
-      const existing = users.find(u => u.email.trim().toLowerCase() === cleanEmail);
-      if (existing) {
+      const res = await fetch('/api/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'check_email', email: cleanEmail }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 429) {
+        soundEffects.playErrorSound();
+        return setError(data.error || 'Muitas verificações seguidas. Aguarde um instante.');
+      }
+      if (res.ok && data.exists) {
         soundEffects.playErrorSound();
         return setError('Este endereço de e-mail já se encontra registado na plataforma WEHOSTHERE. Por favor, faça login.');
       }
