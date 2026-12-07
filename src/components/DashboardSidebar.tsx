@@ -7,11 +7,12 @@ import { useSession } from 'next-auth/react';
 import { 
   LayoutDashboard, Globe, Mail, Database, Settings as SettingsIcon, 
   LifeBuoy, Link2, FileText, Star, Package, BookOpen, Activity, Bell, Users,
-  LayoutTemplate, Sparkles, Layers, Zap, Crown, Building2, Shield, Calendar, ArrowRight
+  LayoutTemplate, Sparkles, Layers, Zap, Crown, Building2, Shield, Calendar, ArrowRight,
+  Clock, AlertTriangle
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { auth, User } from '@/lib/auth';
-import { formatShortPtDate } from '@/lib/billingDueDate';
+import { formatShortPtDate, getNextDueDateForDay } from '@/lib/billingDueDate';
 import { apiEndpoint } from '@/lib/siteConfig';
 
 interface DashboardSidebarProps {
@@ -23,6 +24,7 @@ export default function DashboardSidebar({ currentPath }: DashboardSidebarProps)
   const pathname = usePathname();
   const { data: session, status: sessionStatus } = useSession();
   const [user, setUser] = useState<User | null>(null);
+  const [dueTickerStep, setDueTickerStep] = useState(0);
 
   useEffect(() => {
     if (sessionStatus === 'loading') return;
@@ -150,6 +152,123 @@ export default function DashboardSidebar({ currentPath }: DashboardSidebarProps)
   const statusInfo = getStatusConfig(user?.status);
   const PlanIcon = planInfo.icon;
 
+  // Construção dinâmica de mensagens de vencimento (data -> dias restantes -> alerta de urgência)
+  const dueMessages = (() => {
+    if (!user || user.plan === 'none') return [];
+
+    if (user.status && user.status !== 'active' && !user.nextBillingDate) {
+      return [{
+        text: user.status === 'suspended' ? 'Conta suspensa' : 'Ativação pendente',
+        tone: 'urgent' as const,
+        icon: 'alert' as const,
+      }];
+    }
+
+    const fallbackNextDate = !user.nextBillingDate && user.dueDate ? getNextDueDateForDay(user.dueDate) : null;
+    const effectiveDate = user.nextBillingDate ? new Date(user.nextBillingDate) : fallbackNextDate;
+
+    let daysLeft: number | null = typeof user.daysUntilExpiry === 'number' ? user.daysUntilExpiry : null;
+    if (daysLeft === null && effectiveDate && !isNaN(effectiveDate.getTime())) {
+      const now = new Date();
+      const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const startTarget = new Date(effectiveDate.getFullYear(), effectiveDate.getMonth(), effectiveDate.getDate());
+      daysLeft = Math.round((startTarget.getTime() - startToday.getTime()) / (1000 * 60 * 60 * 24));
+    }
+
+    const dueDayLabel = user.nextBillingDate
+      ? `Vence ${formatShortPtDate(user.nextBillingDate)}`
+      : user.dueDate
+      ? `Vence dia ${user.dueDate}`
+      : null;
+
+    if (daysLeft === null) {
+      if (user.billingTruthLabel) {
+        return [{ text: user.billingTruthLabel, tone: 'normal' as const, icon: 'calendar' as const }];
+      }
+      if (dueDayLabel) {
+        return [{ text: dueDayLabel, tone: 'normal' as const, icon: 'calendar' as const }];
+      }
+      return [];
+    }
+
+    const msgs: Array<{ text: string; tone: 'normal' | 'warning' | 'urgent'; icon: 'calendar' | 'clock' | 'alert' }> = [];
+
+    if (user.isBillingOverdue || daysLeft < 0) {
+      const overdueDays = Math.abs(daysLeft);
+      msgs.push({
+        text: overdueDays > 0 ? `Vencido há ${overdueDays} dia${overdueDays === 1 ? '' : 's'}` : 'Fatura vencida',
+        tone: 'urgent',
+        icon: 'alert',
+      });
+      msgs.push({
+        text: 'Urgente: regularize já!',
+        tone: 'urgent',
+        icon: 'alert',
+      });
+      if (dueDayLabel) {
+        msgs.push({ text: dueDayLabel, tone: 'urgent', icon: 'calendar' });
+      }
+      return msgs;
+    }
+
+    if (daysLeft === 0) {
+      msgs.push({
+        text: user.dueDate ? `Vence HOJE (dia ${user.dueDate})` : 'Vence HOJE!',
+        tone: 'urgent',
+        icon: 'alert',
+      });
+      msgs.push({
+        text: 'Emergência: pague hoje!',
+        tone: 'urgent',
+        icon: 'alert',
+      });
+      return msgs;
+    }
+
+    if (daysLeft <= 5) {
+      if (dueDayLabel) {
+        msgs.push({ text: dueDayLabel, tone: 'warning', icon: 'calendar' });
+      }
+      msgs.push({
+        text: daysLeft === 1 ? 'Falta apenas 1 dia!' : `Faltam ${daysLeft} dias`,
+        tone: 'warning',
+        icon: 'clock',
+      });
+      msgs.push({
+        text: 'Urgente: renove já!',
+        tone: 'urgent',
+        icon: 'alert',
+      });
+      return msgs;
+    }
+
+    if (dueDayLabel) {
+      msgs.push({ text: dueDayLabel, tone: 'normal', icon: 'calendar' });
+    }
+    msgs.push({
+      text: `Faltam ${daysLeft} dias`,
+      tone: 'normal',
+      icon: 'clock',
+    });
+    return msgs;
+  })();
+
+  const hasEmergencyDue = dueMessages.some((m) => m.tone === 'urgent' || m.tone === 'warning');
+
+  useEffect(() => {
+    if (dueMessages.length <= 1) {
+      setDueTickerStep(0);
+      return;
+    }
+    const intervalMs = hasEmergencyDue ? 2800 : 3500;
+    const timer = setInterval(() => {
+      setDueTickerStep((prev) => prev + 1);
+    }, intervalMs);
+    return () => clearInterval(timer);
+  }, [dueMessages.length, hasEmergencyDue]);
+
+  const activeDueMsg = dueMessages.length > 0 ? dueMessages[dueTickerStep % dueMessages.length] : null;
+
   const navItems = [
     { href: '/dashboard', label: t('dash.nav_dashboard'), icon: LayoutDashboard },
     { href: '/dashboard/sites', label: t('dash.nav_sites'), icon: Globe },
@@ -187,64 +306,59 @@ export default function DashboardSidebar({ currentPath }: DashboardSidebarProps)
             </span>
           </div>
 
-          <div className="mt-2 pt-1.5 border-t border-gray-100 flex items-center justify-between text-[10px] text-gray-500">
+          <div className="mt-2 pt-1.5 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-[10px] text-gray-500">
             {user.plan === 'none' ? (
               <span className="text-gray-400">Sem plano ativo</span>
-            ) : user.nextBillingDate ? (
+            ) : activeDueMsg ? (
               <span
-                className={`flex items-center gap-1 truncate ${
-                  user.isBillingOverdue
-                    ? 'text-rose-600 dark:text-rose-400 font-semibold'
-                    : typeof user.daysUntilExpiry === 'number' && user.daysUntilExpiry <= 5
+                key={`${dueTickerStep % Math.max(1, dueMessages.length)}-${activeDueMsg.text}`}
+                className={`flex items-center gap-1 truncate animate-in fade-in duration-300 ${
+                  activeDueMsg.tone === 'urgent'
+                    ? 'text-rose-600 dark:text-rose-400 font-bold'
+                    : activeDueMsg.tone === 'warning'
                     ? 'text-amber-600 dark:text-amber-400 font-semibold'
-                    : 'text-gray-500 dark:text-slate-400'
+                    : 'text-gray-600 dark:text-slate-300 font-medium'
                 }`}
-                title={
-                  typeof user.daysUntilExpiry === 'number'
-                    ? user.daysUntilExpiry < 0
-                      ? `Vencido há ${Math.abs(user.daysUntilExpiry)} dia(s)`
-                      : user.daysUntilExpiry === 0
-                      ? 'Vence hoje'
-                      : `Faltam ${user.daysUntilExpiry} dia(s)`
-                    : undefined
-                }
+                title={dueMessages.map((m) => m.text).join(' • ')}
               >
-                <Calendar className="h-2.5 w-2.5 shrink-0 opacity-75" />
-                <span>
-                  {user.isBillingOverdue ? 'Vencido ' : 'Vence '}
-                  <strong className={user.isBillingOverdue ? 'text-rose-700 dark:text-rose-300' : 'text-gray-800 dark:text-slate-200'}>
-                    {formatShortPtDate(user.nextBillingDate)}
-                  </strong>
-                </span>
-              </span>
-            ) : user.status && user.status !== 'active' ? (
-              <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-medium truncate">
-                <Calendar className="h-2.5 w-2.5 shrink-0" />
-                <span>{user.status === 'suspended' ? 'Conta suspensa' : 'Ativação pendente'}</span>
-              </span>
-            ) : user.billingTruthLabel ? (
-              <span className="flex items-center gap-1 text-gray-500 dark:text-slate-400 truncate">
-                <Calendar className="h-2.5 w-2.5 text-gray-400 shrink-0" />
-                <span>{user.billingTruthLabel}</span>
-              </span>
-            ) : user.dueDate ? (
-              <span className="flex items-center gap-1 text-gray-500 truncate">
-                <Calendar className="h-2.5 w-2.5 text-gray-400 shrink-0" />
-                <span>Vence dia <strong className="text-gray-800">{user.dueDate}</strong></span>
+                {activeDueMsg.icon === 'alert' ? (
+                  <AlertTriangle className="h-3 w-3 shrink-0 animate-pulse" />
+                ) : activeDueMsg.icon === 'clock' ? (
+                  <Clock className="h-2.5 w-2.5 shrink-0 opacity-85" />
+                ) : (
+                  <Calendar className="h-2.5 w-2.5 shrink-0 opacity-75" />
+                )}
+                <span className="truncate">{activeDueMsg.text}</span>
               </span>
             ) : (
               <span className="text-gray-400">Plano ativo</span>
             )}
             <Link
               href="/dashboard/billing"
-              className="flex items-center gap-1 font-bold text-primary-700 hover:text-primary-800 transition group ml-auto shrink-0"
+              className={`flex items-center gap-1 font-bold transition group ml-auto shrink-0 ${
+                hasEmergencyDue
+                  ? 'text-rose-600 hover:text-rose-700 dark:text-rose-400'
+                  : 'text-primary-700 hover:text-primary-800'
+              }`}
               title="Baixar faturas e recibos"
             >
-              <FileText className="h-2.5 w-2.5 text-primary-600" />
-              <span>Faturas</span>
+              <FileText className={`h-2.5 w-2.5 ${hasEmergencyDue ? 'text-rose-600' : 'text-primary-600'}`} />
+              <span>{hasEmergencyDue ? 'Renovar' : 'Faturas'}</span>
               <ArrowRight className="h-2.5 w-2.5 group-hover:translate-x-0.5 transition-transform" />
             </Link>
           </div>
+          {hasEmergencyDue && user.plan !== 'none' && (
+            <Link
+              href="/dashboard/billing"
+              className="mt-2 px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200/80 text-rose-700 dark:bg-rose-950/40 dark:border-rose-800/60 dark:text-rose-300 text-[9px] font-bold flex items-center justify-between transition"
+            >
+              <span className="flex items-center gap-1 truncate">
+                <AlertTriangle className="h-2.5 w-2.5 shrink-0" />
+                <span className="truncate">Ação urgente: regularizar pagamento</span>
+              </span>
+              <ArrowRight className="h-2.5 w-2.5 shrink-0" />
+            </Link>
+          )}
         </div>
       )}
 
