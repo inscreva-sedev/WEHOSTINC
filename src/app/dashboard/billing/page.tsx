@@ -797,7 +797,12 @@ export default function BillingPage() {
                 </div>
                 <div className="p-2 bg-white rounded-lg border border-gray-200">
                   <strong className="text-gray-900 block font-bold text-xs">e-Mola Manual</strong>
-                  <span className="text-gray-400 italic text-[11px]">Indisponível</span>
+                  <a
+                    href="https://wa.me/258848335618?text=Olá%2C%20quero%20confirmar%20o%20meu%20pagamento%20via%20e-Mola"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-emerald-600 hover:text-emerald-700 font-bold text-[11px] transition select-all"
+                  >87 964 2412</a>
                 </div>
               </div>
 
