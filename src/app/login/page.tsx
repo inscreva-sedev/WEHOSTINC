@@ -59,6 +59,9 @@ export default function LoginPage() {
             case 'AccessDenied':
               setError('Acesso negado. Verifique as permissões da sua conta Google.');
               break;
+            case 'SessionExpired':
+              setError('A sua sessão expirou. Inicie sessão novamente para aceder aos dados atualizados.');
+              break;
             default:
               setError('Não foi possível entrar com o Google. Verifique as suas permissões e tente novamente.');
           }

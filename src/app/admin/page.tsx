@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession, signOut as nextAuthSignOut } from 'next-auth/react';
@@ -297,6 +297,19 @@ export default function AdminPage() {
   const [recentPresence, setRecentPresence] = useState<Array<{ userEmail: string; userName: string; userAvatar?: string; role?: string; lastSeen: string; currentPage: string; isOnline?: boolean; isGuest?: boolean }>>([]);
   const [visitStats, setVisitStats] = useState<{ total: number; uniqueVisitors: number; topPages: Array<{ page: string; count: number }>; milestones?: any }>({ total: 0, uniqueVisitors: 0, topPages: [] });
   const [visitStatsPeriod, setVisitStatsPeriod] = useState<'today' | 'week' | 'month' | 'all'>('all');
+
+  const sessionExpiredRef = useRef(false);
+
+  const handleSessionExpired = useCallback(async () => {
+    if (sessionExpiredRef.current) return;
+    sessionExpiredRef.current = true;
+    console.warn('[Admin Auth] Sessão do servidor expirada ou inválida (401/403). Limpando cache e redirecionando para login.');
+    await auth.logout();
+    try {
+      await nextAuthSignOut({ redirect: false });
+    } catch (_) { }
+    window.location.href = '/login?redirect=%2Fadmin&error=SessionExpired';
+  }, []);
 
   const handleLogout = async () => {
     setIsLoggingOut(true);
@@ -622,7 +635,7 @@ export default function AdminPage() {
     setIsSyncingData(true);
     try {
       const [u, o, s, e, t, sec] = await Promise.all([
-        auth.fetchUsersAsync(),
+        auth.fetchUsersAsync({ onUnauthorized: handleSessionExpired }),
         dataManager.fetchOrdersAsync(),
         dataManager.fetchSitesAsync(),
         dataManager.fetchEmailsAsync(),
@@ -796,7 +809,7 @@ export default function AdminPage() {
 
     // Buscar dados atualizados do servidor via API
     Promise.all([
-      auth.fetchUsersAsync().then(u => { if (u) setUsers(u); }),
+      auth.fetchUsersAsync({ onUnauthorized: handleSessionExpired }).then(u => { if (!sessionExpiredRef.current && u) setUsers(u); }),
       dataManager.fetchOrdersAsync().then(o => { if (o) setOrders(o); }),
       dataManager.fetchSitesAsync().then(s => { if (s) setSites(s); }),
       dataManager.fetchEmailsAsync().then(e => { if (e) setEmails(e); }),
@@ -828,8 +841,8 @@ export default function AdminPage() {
     // Polling inteligente a cada 45s (pausado quando a aba estiver inativa)
     const interval = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
-      auth.fetchUsersAsync().then((fetched) => {
-        if (fetched) setUsers(fetched);
+      auth.fetchUsersAsync({ onUnauthorized: handleSessionExpired }).then((fetched) => {
+        if (!sessionExpiredRef.current && fetched) setUsers(fetched);
       });
       dataManager.fetchOrdersAsync().then((fetched) => {
         if (fetched) setOrders(fetched);
@@ -871,7 +884,7 @@ export default function AdminPage() {
     }, 45000);
 
     return () => clearInterval(interval);
-  }, [router, fetchAnalytics, session, sessionStatus]);
+  }, [router, fetchAnalytics, session, sessionStatus, handleSessionExpired]);
 
   // Refresh analytics when period changes
   useEffect(() => {
@@ -1640,7 +1653,7 @@ const emolaRevenue =
   paidPeriodOrders.filter(o => isEmola(o.paymentMethod)).reduce((acc, o) => acc + getOrderAmount(o), 0) +
   paidMonthlyPaymentsInPeriod.filter(p => isEmola(p.paymentMethod)).reduce((acc, p) => acc + getMonthlyPaidAmount(p), 0);
 const otherMethodsRevenue = Math.max(0, totalRevenue - mpesaRevenue - cardRevenue);
-const renderPaymentMethodBadge = (method?: string) => {
+const renderPaymentMethodBadge = (method?: string, hasProof?: boolean) => {
   if (isMpesa(method)) {
     return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">M-Pesa</span>;
   }
@@ -1655,6 +1668,9 @@ const renderPaymentMethodBadge = (method?: string) => {
     return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">VPay</span>;
   }
   if (raw === 'bank_transfer' || raw.includes('comprov') || raw.includes('transfer')) {
+    if (hasProof === false) {
+      return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">Transferência (sem anexo)</span>;
+    }
     return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Comprovativo</span>;
   }
   return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-neutral-100 text-neutral-700 border border-neutral-200">{method || 'Manual'}</span>;
@@ -3567,7 +3583,7 @@ return (
                               </td>
                               <td className="py-3 px-2 text-xs text-gray-700 max-w-[180px] truncate">{order.serviceName}</td>
                               <td className="py-3 px-2 text-xs font-bold text-emerald-700">{formatPrice(order.amount || 0)}</td>
-                              <td className="py-3 px-2">{renderPaymentMethodBadge(order.paymentMethod)}</td>
+                              <td className="py-3 px-2">{renderPaymentMethodBadge(order.paymentMethod, Boolean(order.proofUrl))}</td>
                               <td className="py-3 px-2">
                                 <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${order.status === 'completed' ? 'bg-emerald-100 text-emerald-700' :
                                   order.status === 'pending' ? 'bg-amber-100 text-amber-700' :
@@ -3737,7 +3753,12 @@ return (
                           </td>
                           <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
                             <span className="font-bold text-gray-900 text-[10px] sm:text-sm block">{getOrderAmount(order).toLocaleString('pt-MZ')} MT</span>
-                            <div className="mt-1">{renderPaymentMethodBadge(order.paymentMethod)}</div>
+                            <div className="mt-1">{renderPaymentMethodBadge(order.paymentMethod, Boolean(order.proofUrl))}</div>
+                            {!order.proofUrl && (order.paymentMethod === 'bank_transfer') && (
+                              <span className="block text-[9px] text-amber-600 mt-1 font-medium">
+                                Nenhum ficheiro anexado
+                              </span>
+                            )}
                             {order.proofUrl && (
                               <a
                                 href={order.proofUrl}

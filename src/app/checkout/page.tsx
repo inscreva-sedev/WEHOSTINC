@@ -145,6 +145,7 @@ function CheckoutContent() {
   const [proofUrl, setProofUrl] = useState('');
   const [proofName, setProofName] = useState('');
   const [uploadingProof, setUploadingProof] = useState(false);
+  const [proofUploadError, setProofUploadError] = useState('');
 
   // Estado para copiar Nameservers
   const [copiedNs, setCopiedNs] = useState<string | null>(null);
@@ -160,27 +161,79 @@ function CheckoutContent() {
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
-    setUploadingProof(true);
     const file = files[0];
-    const formData = new FormData();
-    formData.append('file', file);
+    setProofUploadError('');
+    setError('');
 
+    if (file.size > 10 * 1024 * 1024) {
+      setProofUploadError('O ficheiro excede o limite máximo de 10 MB.');
+      e.target.value = '';
+      return;
+    }
+
+    setUploadingProof(true);
     try {
-      const res = await fetch(apiEndpoint('/api/upload'), {
-        method: 'POST',
-        body: formData
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.url) {
-          setProofUrl(data.url);
-          setProofName(data.name || file.name);
+      let uploadedUrl = '';
+
+      // 1. Se autenticado, tentar assinatura direta para o Cloudinary (evita limites da Vercel/Cloudflare)
+      try {
+        const signRes = await fetch(apiEndpoint('/api/upload'), { cache: 'no-store' });
+        if (signRes.ok) {
+          const signData = await signRes.json().catch(() => null);
+          if (signData?.cloudName && signData?.apiKey && signData?.signature && signData?.timestamp) {
+            const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+            const resourceType = isPdf ? 'raw' : 'image';
+            const cloudFd = new FormData();
+            cloudFd.append('file', file);
+            cloudFd.append('api_key', String(signData.apiKey));
+            cloudFd.append('timestamp', String(signData.timestamp));
+            cloudFd.append('signature', String(signData.signature));
+
+            const cloudRes = await fetch(`https://api.cloudinary.com/v1_1/${signData.cloudName}/${resourceType}/upload`, {
+              method: 'POST',
+              body: cloudFd,
+            });
+            const cloudData = await cloudRes.json().catch(() => null);
+            if (cloudRes.ok && (cloudData?.secure_url || cloudData?.url)) {
+              uploadedUrl = cloudData.secure_url || cloudData.url;
+            }
+          }
         }
+      } catch {
+        // Fallback para POST /api/upload
       }
+
+      // 2. Fallback via /api/upload (ex.: checkout como visitante)
+      if (!uploadedUrl) {
+        const formData = new FormData();
+        formData.append('file', file);
+        const res = await fetch(apiEndpoint('/api/upload'), {
+          method: 'POST',
+          body: formData
+        });
+        const text = await res.text();
+        let data: any = null;
+        try {
+          data = text ? JSON.parse(text) : null;
+        } catch {
+          data = null;
+        }
+        if (!res.ok || !data?.url) {
+          throw new Error(data?.error || `Falha ao enviar comprovativo (HTTP ${res.status}). Tente uma imagem menor ou envie pelo WhatsApp.`);
+        }
+        uploadedUrl = data.url;
+      }
+
+      setProofUrl(uploadedUrl);
+      setProofName(file.name);
     } catch (err) {
       console.error('Erro no upload do comprovativo:', err);
+      setProofUploadError(
+        err instanceof Error ? err.message : 'Erro ao enviar comprovativo. Tente novamente ou envie pelo WhatsApp.'
+      );
     } finally {
       setUploadingProof(false);
+      e.target.value = '';
     }
   };
 
@@ -1384,6 +1437,7 @@ function CheckoutContent() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setError('');
 
     // Validação específica para verificação de afiliado
@@ -1425,6 +1479,18 @@ function CheckoutContent() {
       
       if (maxSites !== -1 && currentSites.length >= maxSites) {
         setError(`O seu plano ${selectedPlan.name} permite apenas ${maxSites} site${maxSites > 1 ? 's' : ''}. Você já tem ${currentSites.length} site${currentSites.length > 1 ? 's' : ''} ativo${currentSites.length > 1 ? 's' : ''}. Faça upgrade para adicionar mais sites.`);
+        return;
+      }
+    }
+
+    if (paymentMethod === 'bank_transfer') {
+      if (uploadingProof) {
+        setError('Aguarde o envio do comprovativo terminar antes de concluir o pedido.');
+        return;
+      }
+      if (!proofUrl) {
+        setProofUploadError('É obrigatório anexar o comprovativo de pagamento (imagem ou PDF).');
+        setError('Por favor, anexe o comprovativo de pagamento antes de concluir o pedido por transferência.');
         return;
       }
     }
@@ -2947,6 +3013,12 @@ function CheckoutContent() {
                       </label>
                       <span className="text-[11px] text-emerald-700">Formatos aceites: PDF, JPG, PNG</span>
                     </div>
+
+                    {proofUploadError && (
+                      <div className="mt-2.5 p-2.5 bg-red-50 rounded-xl border border-red-200 text-red-700 text-xs font-medium">
+                        {proofUploadError}
+                      </div>
+                    )}
 
                     {proofUrl && (
                       <div className="mt-2.5 p-2.5 bg-white rounded-xl border border-emerald-300 flex items-center justify-between text-xs">

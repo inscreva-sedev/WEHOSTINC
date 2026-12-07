@@ -604,7 +604,7 @@ export const auth = {
   },
 
   // Buscar usuários do servidor via API e atualizar LocalStorage
-  fetchUsersAsync: async (): Promise<User[]> => {
+  fetchUsersAsync: async (options?: { onUnauthorized?: () => void }): Promise<User[]> => {
     try {
       // 🔒 Adicionar header de autorização interna para aceder ao endpoint protegido
       const internalSecret = typeof window === 'undefined'
@@ -616,7 +616,10 @@ export const auth = {
         headers['x-internal-auth'] = internalSecret;
       }
 
-      const res = await fetch(apiEndpoint('/api/users'), { headers });
+      const res = await fetch(apiEndpoint('/api/users'), { headers, cache: 'no-store' });
+      if (res.status === 401 || res.status === 403) {
+        options?.onUnauthorized?.();
+      }
       if (res.ok) {
         const data = await res.json();
         if (data.users && Array.isArray(data.users)) {
