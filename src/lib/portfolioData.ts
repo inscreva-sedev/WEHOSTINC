@@ -222,4 +222,16 @@ export const portfolioProjects: PortfolioProject[] = [
     image: '/portfolio/docacm.jpg',
     quoteHref: '/site-quote',
   },
+  {
+    id: 'abn-afrobiz-network',
+    name: 'ABN • AfroBiz Network',
+    domain: 'abnafrobiznetwork.com',
+    url: 'https://www.abnafrobiznetwork.com/',
+    categoryPt: 'Formação, Mentoria & Incubação',
+    categoryEn: 'Training, Mentorship & Incubation',
+    descriptionPt: 'Ecossistema empresarial de formação, mentoria, incubação de negócios e conexão estratégica entre clientes, startups e parceiros.',
+    descriptionEn: 'Business ecosystem for training, mentorship, startup incubation, and strategic networking connecting clients, founders, and partners.',
+    image: '/portfolio/abnafrobiznetwork.jpg',
+    quoteHref: '/site-quote',
+  },
 ];
