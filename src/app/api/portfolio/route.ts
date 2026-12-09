@@ -40,6 +40,12 @@ function sanitizeUrl(rawUrl?: string): string {
   return `https://${trimmed}`;
 }
 
+function isRealCustomDomain(domain?: string, url?: string): boolean {
+  const candidate = String(domain || '').trim().toLowerCase() || extractDomainFromUrl(String(url || '')).toLowerCase();
+  if (!candidate) return false;
+  return !candidate.endsWith('.vercel.app') && !candidate.endsWith('.netlify.app');
+}
+
 const INCREMENTAL_SEEDS = [
   { key: 'v2-neolife', id: 'neolife-mz' },
   { key: 'v3-miriammall', id: 'miriam-mall' },
@@ -104,6 +110,37 @@ async function ensureSeededAndFetch(includeInactive: boolean): Promise<Portfolio
           await db.collection('portfolio_meta').updateOne(
             { _id: 'seed_state' as any },
             { $addToSet: { applied: { $each: pendingSeeds.map((s) => s.key) } } },
+            { upsert: true }
+          );
+          docs = await PortfolioProjectModel.find({}).sort({ order: 1, createdAt: 1 }).lean();
+        }
+
+        const refreshedMeta = pendingSeeds.length > 0
+          ? await db.collection('portfolio_meta').findOne({ _id: 'seed_state' as any })
+          : meta;
+        const appliedAfterSeeds: string[] = Array.isArray(refreshedMeta?.applied) ? refreshedMeta.applied : applied;
+
+        if (!appliedAfterSeeds.includes('v14-order-real-domains-first') && docs.length > 0) {
+          const sortedDocs = [...docs].sort((a: any, b: any) => {
+            const aReal = isRealCustomDomain(a.domain, a.url) ? 0 : 1;
+            const bReal = isRealCustomDomain(b.domain, b.url) ? 0 : 1;
+            if (aReal !== bReal) return aReal - bReal;
+            return (typeof a.order === 'number' ? a.order : 9999) - (typeof b.order === 'number' ? b.order : 9999);
+          });
+
+          const ops = sortedDocs.map((doc: any, idx: number) => ({
+            updateOne: {
+              filter: { _id: doc._id },
+              update: { $set: { order: idx + 1 } },
+            },
+          }));
+          if (ops.length > 0) {
+            await PortfolioProjectModel.bulkWrite(ops);
+          }
+
+          await db.collection('portfolio_meta').updateOne(
+            { _id: 'seed_state' as any },
+            { $addToSet: { applied: 'v14-order-real-domains-first' } },
             { upsert: true }
           );
           docs = await PortfolioProjectModel.find({}).sort({ order: 1, createdAt: 1 }).lean();
@@ -178,7 +215,19 @@ export async function POST(req: NextRequest) {
     const now = new Date().toISOString();
 
     await connectDB();
-    const existingCount = await PortfolioProjectModel.countDocuments({});
+    const existingDocs = await PortfolioProjectModel.find({}).sort({ order: 1 }).lean();
+    const existingCount = existingDocs.length;
+    let resolvedOrder = typeof body.order === 'number' ? body.order : existingCount + 1;
+    if (typeof body.order !== 'number' && isRealCustomDomain(domain, url)) {
+      const firstSubdomain = existingDocs.find((d: any) => !isRealCustomDomain(d.domain, d.url));
+      if (firstSubdomain && typeof firstSubdomain.order === 'number') {
+        resolvedOrder = firstSubdomain.order;
+        await PortfolioProjectModel.updateMany(
+          { order: { $gte: resolvedOrder } },
+          { $inc: { order: 1 } }
+        );
+      }
+    }
     const slugBase = name
       .toLowerCase()
       .normalize('NFD')
@@ -199,7 +248,7 @@ export async function POST(req: NextRequest) {
       descriptionEn: String(body.descriptionEn || '').trim() || descriptionPt,
       image,
       quoteHref: String(body.quoteHref || '/site-quote').trim() || '/site-quote',
-      order: typeof body.order === 'number' ? body.order : existingCount + 1,
+      order: resolvedOrder,
       active: body.active !== false,
       createdAt: now,
       updatedAt: now,
