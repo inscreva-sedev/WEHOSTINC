@@ -35,7 +35,7 @@ export default function BlogPage() {
   const fetchPosts = async () => {
     try {
       setLoading(true);
-      const response = await fetch('/api/admin/blog/posts?status=published&limit=20');
+      const response = await fetch('/api/blog/posts?status=published&limit=20');
       const data = await response.json();
       
       if (data.success) {
@@ -90,7 +90,7 @@ export default function BlogPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-neutral-900 antialiased selection:bg-blue-100 selection:text-neutral-950">
+    <div className="min-h-screen overflow-x-hidden bg-slate-50 text-neutral-900 antialiased selection:bg-blue-100 selection:text-neutral-950">
       {/* Header com Gradiente */}
       <div className="bg-gradient-to-r from-blue-600 to-indigo-700 text-white py-10 sm:py-12 md:py-16">
         <div className="container mx-auto px-4 sm:px-6">
@@ -120,7 +120,7 @@ export default function BlogPage() {
               placeholder="Pesquisar por artigos, tutoriais ou palavras-chave..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-3 bg-white text-neutral-950 placeholder-neutral-400 border border-neutral-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm sm:text-base font-medium shadow-2xs transition-all"
+              className="w-full pl-10 pr-4 py-3 bg-white text-neutral-950 placeholder-neutral-400 border border-neutral-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm sm:text-base font-medium shadow-sm transition-all"
             />
           </div>
           <div className="flex gap-2 flex-wrap">
@@ -128,7 +128,7 @@ export default function BlogPage() {
               <button
                 key={category}
                 onClick={() => setSelectedCategory(category)}
-                className={`px-3.5 py-2 rounded-xl font-bold transition-all text-xs sm:text-sm cursor-pointer shadow-2xs ${
+                className={`px-3.5 py-2 rounded-xl font-bold transition-all text-xs sm:text-sm cursor-pointer shadow-sm ${
                   selectedCategory === category
                     ? 'bg-blue-600 text-white shadow-blue-500/20'
                     : 'bg-white text-neutral-800 hover:bg-neutral-100 border border-neutral-200'
@@ -146,10 +146,10 @@ export default function BlogPage() {
             <h2 className="text-xl sm:text-2xl md:text-3xl font-black mb-5 text-neutral-950 tracking-tight flex items-center gap-2">
               <span>★</span> Artigos em Destaque
             </h2>
-            <div className="grid md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {featuredPosts.slice(0, 2).map(post => (
                 <Link key={post.id} href={`/blog/${post.slug}`} className="group block">
-                  <div className="bg-white rounded-2xl shadow-xs border border-neutral-200 overflow-hidden group-hover:shadow-lg group-hover:border-neutral-300 transition-all flex flex-col h-full">
+                  <div className="bg-white rounded-2xl shadow-sm border border-neutral-200 overflow-hidden group-hover:shadow-lg group-hover:border-neutral-300 transition-all flex flex-col h-full">
                     {post.coverImage && (
                       <div className="h-48 sm:h-56 overflow-hidden bg-neutral-100">
                         <img
@@ -196,7 +196,7 @@ export default function BlogPage() {
 
         {/* All Posts */}
         <div>
-          <div className="flex items-center justify-between mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
             <h2 className="text-xl sm:text-2xl md:text-3xl font-black text-neutral-950 tracking-tight">
               {selectedCategory === 'all' ? 'Todos os Artigos' : getCategoryLabel(selectedCategory)}
             </h2>
@@ -206,7 +206,7 @@ export default function BlogPage() {
           </div>
           
           {filteredPosts.length === 0 ? (
-            <div className="text-center py-12 bg-white rounded-2xl border border-neutral-200 p-8 shadow-xs">
+            <div className="text-center py-12 bg-white rounded-2xl border border-neutral-200 p-8 shadow-sm">
               <p className="text-neutral-600 font-medium text-base">Nenhum artigo encontrado para o termo pesquisado.</p>
               <button 
                 onClick={() => { setSearchTerm(''); setSelectedCategory('all'); }}
@@ -219,7 +219,7 @@ export default function BlogPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredPosts.map(post => (
                 <Link key={post.id} href={`/blog/${post.slug}`} className="group block">
-                  <div className="bg-white rounded-2xl shadow-xs border border-neutral-200 overflow-hidden group-hover:shadow-md group-hover:border-neutral-300 transition-all flex flex-col h-full">
+                  <div className="bg-white rounded-2xl shadow-sm border border-neutral-200 overflow-hidden group-hover:shadow-md group-hover:border-neutral-300 transition-all flex flex-col h-full">
                     {post.coverImage && (
                       <div className="h-44 overflow-hidden bg-neutral-100">
                         <img

@@ -11,6 +11,7 @@ import AdminAiTopBar from "@/components/AdminAiTopBar";
 import SmartThemeSuggestion from "@/components/SmartThemeSuggestion";
 import CinematicPageTransition from "@/components/CinematicPageTransition";
 import CookieConsentBanner from "@/components/CookieConsentBanner";
+import FestiveSeasonEffect from "@/components/FestiveSeasonEffect";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { SITE_URL } from "@/lib/siteConfig";
 
@@ -484,6 +485,7 @@ export default function RootLayout({
             <AdminAiTopBar isGlobalRoot={true} />
             <SmartThemeSuggestion />
             <CookieConsentBanner />
+            <FestiveSeasonEffect />
           </LanguageProvider>
           </CurrencyProvider>
         </ThemeProvider>

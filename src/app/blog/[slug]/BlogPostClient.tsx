@@ -286,12 +286,17 @@ export default function BlogPostClient({ initialPost, initialRelatedPosts = [] }
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-neutral-900 antialiased selection:bg-blue-100 selection:text-neutral-950">
+    <div className="min-h-screen overflow-x-hidden bg-slate-50 text-neutral-900 antialiased selection:bg-blue-100 selection:text-neutral-950">
       {/* Estilos isolados com garantia estrita de texto preto apenas dentro do Blog */}
       <style jsx global>{`
+        .blog-article-content {
+          overflow-wrap: break-word;
+          word-wrap: break-word;
+        }
         .blog-article-content,
         .blog-article-content * {
           color: #0f172a;
+          max-width: 100%;
         }
         .blog-article-content h1,
         .blog-article-content h2,
@@ -357,11 +362,49 @@ export default function BlogPostClient({ initialPost, initialRelatedPosts = [] }
           padding: 0.2rem 0.4rem !important;
           border-radius: 0.25rem !important;
           font-size: 0.9em !important;
+          word-break: break-word !important;
+        }
+        .blog-article-content pre {
+          max-width: 100% !important;
+          overflow-x: auto !important;
+          background-color: #f1f5f9 !important;
+          padding: 1rem !important;
+          border-radius: 0.5rem !important;
+          margin-bottom: 1.5rem !important;
+        }
+        .blog-article-content img,
+        .blog-article-content video {
+          max-width: 100% !important;
+          height: auto !important;
+          border-radius: 0.75rem !important;
+          margin: 1.25rem auto !important;
+          display: block !important;
+        }
+        .blog-article-content iframe {
+          max-width: 100% !important;
+          width: 100% !important;
+          aspect-ratio: 16 / 9;
+          height: auto !important;
+          border-radius: 0.75rem !important;
+          margin: 1.25rem 0 !important;
+        }
+        .blog-article-content table {
+          display: block !important;
+          width: 100% !important;
+          overflow-x: auto !important;
+          border-collapse: collapse !important;
+          margin-bottom: 1.5rem !important;
+        }
+        .blog-article-content th,
+        .blog-article-content td {
+          border: 1px solid #e2e8f0 !important;
+          padding: 0.5rem 0.75rem !important;
+          text-align: left !important;
         }
       `}</style>
 
       {/* Header Sticky com contraste nítido */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-neutral-200 shadow-xs">
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-neutral-200 shadow-sm">
         <div className="container mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between">
           <Link 
             href="/blog" 
@@ -388,7 +431,7 @@ export default function BlogPostClient({ initialPost, initialRelatedPosts = [] }
             <img
               src={post.coverImage}
               alt={post.title}
-              className="w-full h-auto object-contain max-h-[460px] mx-auto"
+              className="block w-full h-auto object-contain max-h-[460px] mx-auto"
             />
           </div>
         )}
@@ -406,7 +449,7 @@ export default function BlogPostClient({ initialPost, initialRelatedPosts = [] }
             )}
           </div>
 
-          <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black text-neutral-950 mb-5 tracking-tight leading-tight">
+          <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black text-neutral-950 mb-5 tracking-tight leading-tight break-words">
             {typedTitle}
             <span className="inline-block w-1 h-7 sm:h-9 bg-blue-600 ml-1.5 animate-pulse align-middle" />
           </h1>
@@ -450,10 +493,10 @@ export default function BlogPostClient({ initialPost, initialRelatedPosts = [] }
         </div>
 
         {/* Share Buttons */}
-        <div className="mb-8 flex flex-wrap items-center justify-end gap-2.5">
+        <div className="mb-8 flex flex-wrap items-center justify-start sm:justify-end gap-2 sm:gap-2.5">
           <button
             onClick={sharePost}
-            className="flex items-center gap-2 px-3.5 py-2 bg-white hover:bg-neutral-100 text-neutral-900 border border-neutral-300 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer shadow-2xs"
+            className="flex items-center gap-2 px-3.5 py-2 bg-white hover:bg-neutral-100 text-neutral-900 border border-neutral-300 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer shadow-sm"
             title="Copiar link"
           >
             <Share2 size={16} className="text-neutral-700" />
@@ -461,7 +504,7 @@ export default function BlogPostClient({ initialPost, initialRelatedPosts = [] }
           </button>
           <button
             onClick={shareToFacebook}
-            className="flex items-center gap-2 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer shadow-2xs"
+            className="flex items-center gap-2 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer shadow-sm"
             title="Compartilhar no Facebook"
           >
             <Facebook size={16} />
@@ -469,7 +512,7 @@ export default function BlogPostClient({ initialPost, initialRelatedPosts = [] }
           </button>
           <button
             onClick={shareToTwitter}
-            className="flex items-center gap-2 px-3.5 py-2 bg-sky-500 hover:bg-sky-600 text-white rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer shadow-2xs"
+            className="flex items-center gap-2 px-3.5 py-2 bg-sky-500 hover:bg-sky-600 text-white rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer shadow-sm"
             title="Compartilhar no Twitter"
           >
             <Twitter size={16} />
@@ -477,7 +520,7 @@ export default function BlogPostClient({ initialPost, initialRelatedPosts = [] }
           </button>
           <button
             onClick={shareToLinkedIn}
-            className="flex items-center gap-2 px-3.5 py-2 bg-blue-700 hover:bg-blue-800 text-white rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer shadow-2xs"
+            className="flex items-center gap-2 px-3.5 py-2 bg-blue-700 hover:bg-blue-800 text-white rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer shadow-sm"
             title="Compartilhar no LinkedIn"
           >
             <Linkedin size={16} />
@@ -485,7 +528,7 @@ export default function BlogPostClient({ initialPost, initialRelatedPosts = [] }
           </button>
           <button
             onClick={shareToWhatsApp}
-            className="flex items-center gap-2 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer shadow-2xs"
+            className="flex items-center gap-2 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer shadow-sm"
             title="Compartilhar no WhatsApp"
           >
             <MessageCircle size={16} />
@@ -493,7 +536,7 @@ export default function BlogPostClient({ initialPost, initialRelatedPosts = [] }
           </button>
           <button
             onClick={() => setScrollRevealEnabled(!scrollRevealEnabled)}
-            className="flex items-center gap-2 px-3.5 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer shadow-2xs"
+            className="flex items-center gap-2 px-3.5 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer shadow-sm"
             title={scrollRevealEnabled ? "Mostrar todo o conteúdo" : "Ativar efeito de scroll"}
           >
             {scrollRevealEnabled ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -502,7 +545,7 @@ export default function BlogPostClient({ initialPost, initialRelatedPosts = [] }
         </div>
 
         {/* Card do Artigo Principal com Fundo Branco e Texto Preto Garantido */}
-        <div className="bg-white p-6 sm:p-10 md:p-12 rounded-2xl shadow-sm border border-neutral-200 text-neutral-900 overflow-visible">
+        <div className="bg-white p-5 sm:p-10 md:p-12 rounded-2xl shadow-sm border border-neutral-200 text-neutral-900 overflow-hidden">
           {post.content ? (
             <div ref={contentRef} className="blog-article-content">
               {scrollRevealEnabled ? (
@@ -535,7 +578,7 @@ export default function BlogPostClient({ initialPost, initialRelatedPosts = [] }
 
         {/* Resumo com Cores Fortes e Legíveis */}
         {post.excerpt && (
-          <div className="mt-8 p-6 sm:p-7 bg-blue-50/80 rounded-2xl border border-blue-200 shadow-2xs">
+          <div className="mt-8 p-6 sm:p-7 bg-blue-50/80 rounded-2xl border border-blue-200 shadow-sm">
             <h3 className="font-bold text-blue-950 text-base sm:text-lg mb-2">Resumo Executivo</h3>
             <p className="text-neutral-900 leading-relaxed text-sm sm:text-base font-normal">{post.excerpt}</p>
           </div>
@@ -545,13 +588,13 @@ export default function BlogPostClient({ initialPost, initialRelatedPosts = [] }
         {relatedPosts.length > 0 && (
           <div className="mt-14">
             <h2 className="text-2xl sm:text-3xl font-black mb-6 text-neutral-950 tracking-tight">Posts Relacionados</h2>
-            <div className="grid md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {relatedPosts.map((relatedPost) => (
                 <Link 
                   key={relatedPost.id} 
                   href={`/blog/${relatedPost.slug}`}
                   onClick={() => incrementClick(relatedPost.slug)}
-                  className="bg-white rounded-xl shadow-xs border border-neutral-200 overflow-hidden hover:shadow-md hover:border-neutral-300 transition-all group flex flex-col"
+                  className="bg-white rounded-xl shadow-sm border border-neutral-200 overflow-hidden hover:shadow-md hover:border-neutral-300 transition-all group flex flex-col"
                 >
                   {relatedPost.coverImage && (
                     <div className="h-44 overflow-hidden bg-neutral-100">

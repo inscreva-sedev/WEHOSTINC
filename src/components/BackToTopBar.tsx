@@ -16,7 +16,7 @@ export default function BackToTopBar() {
   return (
     <aside 
       aria-label="Voltar ao Topo"
-      className="w-full bg-white border-t border-slate-200 py-3.5 sm:py-4 px-4 shadow-xs relative z-20"
+      className="w-full bg-white border-t border-slate-200 py-3.5 sm:py-4 px-4 shadow-sm relative z-20"
     >
       <div className="container mx-auto flex items-center justify-center">
         <button

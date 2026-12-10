@@ -50,10 +50,6 @@ const nextConfig = {
         source: '/api/:path((?!webmail/send/?$|webmail/external-accounts/?$|ai/email-assistant/?$|portfolio/?$|tools(?:/.*)?$|admin/tools/?$|cron/domain-monitors/?$).*)',
         destination: `${backendUrl}/api/:path`,
       },
-      {
-        source: '/blog/:slug',
-        destination: `${backendUrl}/blog/:slug`,
-      },
     ] : [];
 
     return {
