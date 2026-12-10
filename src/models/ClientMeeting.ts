@@ -16,6 +16,14 @@ export type MeetingOutcomeFeedback =
   | 'nao_compareceu'
   | 'parcial';
 
+export interface IRescheduleEntry {
+  fromDate: Date;
+  toDate: Date;
+  reason?: string;
+  changedAt: Date;
+  changedBy?: string;
+}
+
 export interface IClientMeeting extends Document {
   title: string;
   meetingCategory: MeetingCategory;
@@ -39,6 +47,8 @@ export interface IClientMeeting extends Document {
   notes?: string;
   outcomeNotes?: string;
   outcomeFeedback?: MeetingOutcomeFeedback;
+  rescheduleCount: number;
+  rescheduleHistory: IRescheduleEntry[];
   createdBy?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -86,6 +96,19 @@ const ClientMeetingSchema = new Schema<IClientMeeting>(
     outcomeFeedback: {
       type: String,
       enum: ['sucesso', 'atrasou_cliente', 'atrasou_admin', 'nao_compareceu', 'parcial'],
+    },
+    rescheduleCount: { type: Number, default: 0 },
+    rescheduleHistory: {
+      type: [
+        {
+          fromDate: { type: Date, required: true },
+          toDate: { type: Date, required: true },
+          reason: { type: String, trim: true },
+          changedAt: { type: Date, default: Date.now },
+          changedBy: { type: String, trim: true },
+        },
+      ],
+      default: [],
     },
     createdBy: { type: String, trim: true },
   },

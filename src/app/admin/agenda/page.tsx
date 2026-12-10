@@ -35,6 +35,7 @@ import {
   BarChart3,
   TrendingUp,
   Award,
+  CalendarClock,
 } from 'lucide-react';
 import BrandLogo from '@/components/BrandLogo';
 import PageLoader from '@/components/PageLoader';
@@ -87,6 +88,13 @@ interface ClientMeetingItem {
   notes?: string;
   outcomeNotes?: string;
   outcomeFeedback?: MeetingOutcomeFeedback;
+  rescheduleCount?: number;
+  rescheduleHistory?: Array<{
+    fromDate: string;
+    toDate: string;
+    reason?: string;
+    changedAt: string;
+  }>;
   reminders?: MeetingReminderItem[];
 }
 
@@ -348,6 +356,10 @@ export default function AdminAgendaPage() {
   const [showModal, setShowModal] = useState(false);
   const [expandedMeetingId, setExpandedMeetingId] = useState<string | null>(null);
   const [editingMeeting, setEditingMeeting] = useState<ClientMeetingItem | null>(null);
+  const [rescheduleTarget, setRescheduleTarget] = useState<ClientMeetingItem | null>(null);
+  const [rescheduleDate, setRescheduleDate] = useState('');
+  const [rescheduleReason, setRescheduleReason] = useState('');
+  const [rescheduling, setRescheduling] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ClientMeetingItem | null>(null);
   const [toast, setToast] = useState<{ show: boolean; message: string; type: 'success' | 'error' | 'info' }>({
     show: false,
@@ -499,6 +511,62 @@ export default function AdminAgendaPage() {
       outcomeFeedback: 'sucesso',
     });
     setShowModal(true);
+  };
+
+  const openRescheduleModal = (meeting: ClientMeetingItem) => {
+    setRescheduleTarget(meeting);
+    setRescheduleDate(toMaputoDateTimeInputValue(meeting.scheduledAt));
+    setRescheduleReason('');
+  };
+
+  const applyQuickOffset = (days: number) => {
+    const base = rescheduleDate
+      ? new Date(`${rescheduleDate.length === 16 ? `${rescheduleDate}:00` : rescheduleDate}+02:00`)
+      : new Date();
+    base.setDate(base.getDate() + days);
+    setRescheduleDate(toMaputoDateTimeInputValue(base));
+  };
+
+  const handleRescheduleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rescheduleTarget || !rescheduleDate) return;
+
+    setRescheduling(true);
+    try {
+      const scheduledWithTz =
+        rescheduleDate.length === 16 ? `${rescheduleDate}:00+02:00` : `${rescheduleDate}+02:00`;
+
+      const res = await fetch(`/api/admin/meetings/${rescheduleTarget.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scheduledAt: scheduledWithTz,
+          status: 'adiada',
+          timePending: false,
+          rescheduleReason: rescheduleReason.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Erro ao adiar reunião');
+      }
+
+      setToast({
+        show: true,
+        message: 'Reunião remarcada e 5 lembretes recalculados automaticamente!',
+        type: 'success',
+      });
+      setRescheduleTarget(null);
+      await loadMeetings(false);
+    } catch (err: any) {
+      setToast({
+        show: true,
+        message: err?.message || 'Erro ao adiar reunião',
+        type: 'error',
+      });
+    } finally {
+      setRescheduling(false);
+    }
   };
 
   const openEditModal = (meeting: ClientMeetingItem) => {
@@ -1500,6 +1568,13 @@ export default function AdminAgendaPage() {
                               {typeInfo.icon}
                               <span>{typeInfo.label}</span>
                             </div>
+                            {(meeting.rescheduleCount || 0) > 0 && (
+                              <div className="mt-1">
+                                <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                                  Adiada {meeting.rescheduleCount}x
+                                </span>
+                              </div>
+                            )}
                           </td>
 
                           {/* Lembretes */}
@@ -1555,6 +1630,17 @@ export default function AdminAgendaPage() {
                                   title="Confirmar presença"
                                 >
                                   Confirmar
+                                </button>
+                              )}
+                              {isActive && (
+                                <button
+                                  type="button"
+                                  onClick={() => openRescheduleModal(meeting)}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 cursor-pointer"
+                                  title="Adiar ou remarcar data/hora"
+                                >
+                                  <CalendarClock className="h-3 w-3" />
+                                  Adiar
                                 </button>
                               )}
                               {isActive && (
@@ -1663,6 +1749,20 @@ export default function AdminAgendaPage() {
                                   {meeting.outcomeNotes && (
                                     <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-emerald-900 whitespace-pre-line">
                                       <strong>Resultado:</strong> {meeting.outcomeNotes}
+                                    </div>
+                                  )}
+                                  {meeting.rescheduleHistory && meeting.rescheduleHistory.length > 0 && (
+                                    <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-2.5 text-amber-950 space-y-1">
+                                      <p className="font-bold">
+                                        Histórico de Adiamentos ({meeting.rescheduleCount || meeting.rescheduleHistory.length}x):
+                                      </p>
+                                      {meeting.rescheduleHistory.map((rh, idx) => (
+                                        <p key={idx} className="text-[11px]">
+                                          • De {formatShortTimeMaputo(rh.fromDate)} →{' '}
+                                          <strong>{formatShortTimeMaputo(rh.toDate)}</strong>
+                                          {rh.reason ? ` (${rh.reason})` : ''}
+                                        </p>
+                                      ))}
                                     </div>
                                   )}
                                 </div>
@@ -2062,6 +2162,111 @@ export default function AdminAgendaPage() {
         onConfirm={handleDelete}
         onCancel={() => setDeleteTarget(null)}
       />
+
+      {/* Modal Rápido de Adiamento / Remarcação */}
+      {rescheduleTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <CalendarClock className="h-5 w-5 text-amber-600" />
+                  Adiar / Remarcar Reunião
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5 truncate max-w-[300px]">
+                  {rescheduleTarget.title} • {rescheduleTarget.clientName}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRescheduleTarget(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleRescheduleSubmit} className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Atalhos Rápidos
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => applyQuickOffset(1)}
+                    className="px-3 py-2 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 cursor-pointer"
+                  >
+                    +1 Dia
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyQuickOffset(2)}
+                    className="px-3 py-2 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 cursor-pointer"
+                  >
+                    +2 Dias
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyQuickOffset(7)}
+                    className="px-3 py-2 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 cursor-pointer"
+                  >
+                    +1 Semana
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Nova Data e Hora (Africa/Maputo) *
+                </label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={rescheduleDate}
+                  onChange={(e) => setRescheduleDate(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Motivo do adiamento (opcional)
+                </label>
+                <input
+                  type="text"
+                  value={rescheduleReason}
+                  onChange={(e) => setRescheduleReason(e.target.value)}
+                  placeholder="Ex: Pedido do cliente, conflito de agenda..."
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+
+              <div className="text-[11px] text-slate-500 bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
+                Ao remarcar, o sistema regista o histórico de adiamentos e recalcula automaticamente os 5 lembretes (24h, 10h, 5h, 1h e 10min antes).
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setRescheduleTarget(null)}
+                  className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={rescheduling}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold bg-amber-600 hover:bg-amber-700 text-white disabled:opacity-60 cursor-pointer"
+                >
+                  {rescheduling && <Loader2 className="h-4 w-4 animate-spin" />}
+                  Confirmar Remarcação
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {toast.show && (
         <Toast

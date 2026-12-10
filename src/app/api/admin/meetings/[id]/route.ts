@@ -68,9 +68,21 @@ export async function PATCH(
         );
       }
       if (nextDate.getTime() !== new Date(existing.scheduledAt).getTime()) {
+        const previousDate = new Date(existing.scheduledAt);
         existing.scheduledAt = nextDate;
         existing.reminderSent = false;
         existing.dayReminderSent = false;
+        existing.rescheduleCount = (existing.rescheduleCount || 0) + 1;
+        existing.rescheduleHistory = [
+          ...(existing.rescheduleHistory || []),
+          {
+            fromDate: previousDate,
+            toDate: nextDate,
+            reason: body.rescheduleReason ? String(body.rescheduleReason).trim() : undefined,
+            changedAt: new Date(),
+            changedBy: auth.user.email,
+          },
+        ];
         rescheduled = true;
       }
     }
