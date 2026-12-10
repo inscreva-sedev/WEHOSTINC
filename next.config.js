@@ -47,7 +47,7 @@ const nextConfig = {
         // Portfólio (mantém seeds e painel admin instantâneos sem cold start)
         // e Domain Tools (RDAP/WHOIS porta 43/DNS/HTTP/SSL), para correrem diretamente na Vercel
         // sempre sincronizadas com o deploy do frontend e sem hibernação/restrição de rede do Render.
-        source: '/api/:path((?!webmail/send/?$|webmail/external-accounts/?$|ai/email-assistant/?$|portfolio/?$|tools(?:/.*)?$|admin/tools/?$|cron/domain-monitors/?$).*)',
+        source: '/api/:path((?!webmail/send/?$|webmail/external-accounts/?$|ai/email-assistant/?$|portfolio/?$|tools(?:/.*)?$|admin/tools/?$|admin/meetings(?:/.*)?$|cron/domain-monitors/?$|cron/meeting-reminders/?$).*)',
         destination: `${backendUrl}/api/:path`,
       },
     ] : [];
