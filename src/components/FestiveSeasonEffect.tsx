@@ -263,27 +263,27 @@ export default function FestiveSeasonEffect({
 
       {/* Cartão discreto com mensagem de Boas Festas e contador de dias */}
       <div
-        className={`pointer-events-auto fixed top-1/2 -translate-y-1/2 right-4 sm:right-6 max-w-[calc(100vw-2rem)] sm:max-w-xs bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-blue-200/80 dark:border-slate-700 shadow-xl shadow-blue-900/10 rounded-2xl p-3.5 sm:p-4 flex items-start gap-3 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`pointer-events-auto fixed top-1/2 -translate-y-1/2 right-3 sm:right-5 max-w-[240px] sm:max-w-[260px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-blue-200/80 dark:border-slate-700 shadow-lg shadow-blue-900/10 rounded-xl p-2.5 sm:p-3 flex items-center gap-2 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           entered && !fadingOut
             ? 'opacity-100 translate-x-0 scale-100'
             : 'opacity-0 translate-x-8 scale-95'
         }`}
       >
-        <div className="shrink-0 w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-sky-500 text-white flex items-center justify-center shadow-sm ring-4 ring-blue-500/15">
-          <Sparkles className="w-4 h-4 animate-pulse" />
+        <div className="shrink-0 w-7 h-7 rounded-lg bg-gradient-to-br from-blue-600 to-sky-500 text-white flex items-center justify-center shadow-sm ring-2 ring-blue-500/15">
+          <Sparkles className="w-3.5 h-3.5 animate-pulse" />
         </div>
 
         <div className="min-w-0 flex-1">
-          <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-snug min-h-[1.25rem]">
+          <p className="text-[11px] sm:text-xs font-bold text-slate-900 dark:text-white leading-tight min-h-[1rem]">
             {typedTitle}
             {!typingDone && typedSubtitle.length === 0 && (
-              <span className="inline-block w-0.5 h-3.5 bg-blue-600 dark:bg-sky-400 ml-0.5 align-middle animate-pulse" />
+              <span className="inline-block w-0.5 h-3 bg-blue-600 dark:bg-sky-400 ml-0.5 align-middle animate-pulse" />
             )}
           </p>
-          <p className="text-xs font-medium text-blue-700 dark:text-sky-300 mt-0.5 min-h-[1rem]">
+          <p className="text-[10px] sm:text-[11px] font-medium text-blue-700 dark:text-sky-300 mt-0.5 leading-tight min-h-[0.875rem]">
             {typedSubtitle}
             {!typingDone && typedSubtitle.length > 0 && (
-              <span className="inline-block w-0.5 h-3 bg-blue-600 dark:bg-sky-400 ml-0.5 align-middle animate-pulse" />
+              <span className="inline-block w-0.5 h-2.5 bg-blue-600 dark:bg-sky-400 ml-0.5 align-middle animate-pulse" />
             )}
           </p>
         </div>
@@ -292,9 +292,9 @@ export default function FestiveSeasonEffect({
           type="button"
           onClick={handleDismiss}
           aria-label="Fechar aviso festivo"
-          className="shrink-0 p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+          className="shrink-0 p-0.5 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
         >
-          <X className="w-3.5 h-3.5" />
+          <X className="w-3 h-3" />
         </button>
       </div>
     </div>
