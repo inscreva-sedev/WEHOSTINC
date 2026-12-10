@@ -396,7 +396,7 @@ export default function FestiveSeasonEffect({
 
       {/* Cartão discreto com mensagem de Boas Festas e contador de dias */}
       <div
-        className={`pointer-events-auto fixed top-1/2 -translate-y-1/2 right-3 sm:right-5 max-w-[240px] sm:max-w-[260px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-blue-200/80 dark:border-slate-700 shadow-lg shadow-blue-900/10 rounded-xl p-2.5 sm:p-3 flex items-center gap-2 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`pointer-events-auto fixed top-1/2 -translate-y-1/2 right-3 sm:right-5 max-w-[290px] sm:max-w-[320px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-blue-200/80 dark:border-slate-700 shadow-lg shadow-blue-900/10 rounded-xl p-2.5 sm:p-3 flex items-center gap-2 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           entered && !fadingOut
             ? 'opacity-100 translate-x-0 scale-100'
             : 'opacity-0 translate-x-8 scale-95'
@@ -413,7 +413,7 @@ export default function FestiveSeasonEffect({
               <span className="inline-block w-0.5 h-3 bg-blue-600 dark:bg-sky-400 ml-0.5 align-middle animate-pulse" />
             )}
           </p>
-          <p className="text-[10px] sm:text-[11px] font-medium text-blue-700 dark:text-sky-300 mt-0.5 leading-tight min-h-[0.875rem]">
+          <p className="text-[10px] sm:text-[11px] font-medium text-blue-700 dark:text-sky-300 mt-0.5 leading-tight min-h-[0.875rem] whitespace-nowrap">
             {typedSubtitle}
             {!typingDone && typedSubtitle.length > 0 && (
               <span className="inline-block w-0.5 h-2.5 bg-blue-600 dark:bg-sky-400 ml-0.5 align-middle animate-pulse" />
