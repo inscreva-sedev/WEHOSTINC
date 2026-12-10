@@ -44,7 +44,7 @@ import Toast from '@/components/Toast';
 
 type MeetingCategory = 'reuniao_empresarial' | 'alinhamento' | 'proposta' | 'suporte' | 'outro';
 type MeetingType = 'online' | 'presencial' | 'telefone' | 'whatsapp';
-type MeetingStatus = 'agendada' | 'confirmada' | 'concluida' | 'cancelada' | 'adiada';
+type MeetingStatus = 'agendada' | 'confirmada' | 'concluida' | 'cancelada' | 'adiada' | 'adiantada';
 type MeetingPriority = 'baixa' | 'normal' | 'alta' | 'urgente';
 type ReminderStatus = 'pending' | 'processing' | 'sent' | 'skipped' | 'cancelled' | 'failed';
 type MeetingOutcomeFeedback =
@@ -92,6 +92,7 @@ interface ClientMeetingItem {
   rescheduleHistory?: Array<{
     fromDate: string;
     toDate: string;
+    direction?: 'adiada' | 'adiantada';
     reason?: string;
     changedAt: string;
   }>;
@@ -173,6 +174,7 @@ const STATUS_CONFIG: Record<MeetingStatus, { label: string; badge: string }> = {
   agendada: { label: 'Agendada', badge: 'bg-blue-100 text-blue-800 border-blue-200' },
   confirmada: { label: 'Confirmada', badge: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
   adiada: { label: 'Adiada', badge: 'bg-amber-100 text-amber-800 border-amber-200' },
+  adiantada: { label: 'Adiantada', badge: 'bg-cyan-100 text-cyan-800 border-cyan-200' },
   concluida: { label: 'Concluída', badge: 'bg-slate-100 text-slate-700 border-slate-200' },
   cancelada: { label: 'Cancelada', badge: 'bg-red-100 text-red-700 border-red-200' },
 };
@@ -519,11 +521,12 @@ export default function AdminAgendaPage() {
     setRescheduleReason('');
   };
 
-  const applyQuickOffset = (days: number) => {
+  const applyQuickOffset = (days: number, hours = 0) => {
     const base = rescheduleDate
       ? new Date(`${rescheduleDate.length === 16 ? `${rescheduleDate}:00` : rescheduleDate}+02:00`)
       : new Date();
-    base.setDate(base.getDate() + days);
+    if (days !== 0) base.setDate(base.getDate() + days);
+    if (hours !== 0) base.setHours(base.getHours() + hours);
     setRescheduleDate(toMaputoDateTimeInputValue(base));
   };
 
@@ -535,25 +538,31 @@ export default function AdminAgendaPage() {
     try {
       const scheduledWithTz =
         rescheduleDate.length === 16 ? `${rescheduleDate}:00+02:00` : `${rescheduleDate}+02:00`;
+      const nextMs = new Date(scheduledWithTz).getTime();
+      const prevMs = new Date(rescheduleTarget.scheduledAt).getTime();
+      const nextStatus: MeetingStatus = nextMs < prevMs ? 'adiantada' : 'adiada';
 
       const res = await fetch(`/api/admin/meetings/${rescheduleTarget.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           scheduledAt: scheduledWithTz,
-          status: 'adiada',
+          status: nextStatus,
           timePending: false,
           rescheduleReason: rescheduleReason.trim() || undefined,
         }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Erro ao adiar reunião');
+        throw new Error(data.error || 'Erro ao remarcar reunião');
       }
 
       setToast({
         show: true,
-        message: 'Reunião remarcada e 5 lembretes recalculados automaticamente!',
+        message:
+          nextStatus === 'adiantada'
+            ? 'Reunião adiantada e 5 lembretes recalculados automaticamente!'
+            : 'Reunião adiada e 5 lembretes recalculados automaticamente!',
         type: 'success',
       });
       setRescheduleTarget(null);
@@ -561,7 +570,7 @@ export default function AdminAgendaPage() {
     } catch (err: any) {
       setToast({
         show: true,
-        message: err?.message || 'Erro ao adiar reunião',
+        message: err?.message || 'Erro ao remarcar reunião',
         type: 'error',
       });
     } finally {
@@ -724,7 +733,13 @@ export default function AdminAgendaPage() {
     const now = Date.now();
     const twoHours = now + 2 * 60 * 60 * 1000;
     return meetings.filter((m) => {
-      if (m.status !== 'agendada' && m.status !== 'confirmada' && m.status !== 'adiada') return false;
+      if (
+        m.status !== 'agendada' &&
+        m.status !== 'confirmada' &&
+        m.status !== 'adiada' &&
+        m.status !== 'adiantada'
+      )
+        return false;
       const t = new Date(m.scheduledAt).getTime();
       return t <= twoHours;
     });
@@ -922,6 +937,7 @@ export default function AdminAgendaPage() {
                 <option value="agendada">Agendada</option>
                 <option value="confirmada">Confirmada</option>
                 <option value="adiada">Adiada</option>
+                <option value="adiantada">Adiantada</option>
                 <option value="concluida">Concluída</option>
                 <option value="cancelada">Cancelada</option>
               </select>
@@ -1445,7 +1461,8 @@ export default function AdminAgendaPage() {
                     const isActive =
                       meeting.status === 'agendada' ||
                       meeting.status === 'confirmada' ||
-                      meeting.status === 'adiada';
+                      meeting.status === 'adiada' ||
+                      meeting.status === 'adiantada';
                     const isOverdue = isPast && isActive && !meeting.timePending;
                     const isExpanded = expandedMeetingId === meeting.id;
                     const hasUrl =
@@ -1571,7 +1588,7 @@ export default function AdminAgendaPage() {
                             {(meeting.rescheduleCount || 0) > 0 && (
                               <div className="mt-1">
                                 <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                                  Adiada {meeting.rescheduleCount}x
+                                  Remarcada {meeting.rescheduleCount}x
                                 </span>
                               </div>
                             )}
@@ -1637,10 +1654,10 @@ export default function AdminAgendaPage() {
                                   type="button"
                                   onClick={() => openRescheduleModal(meeting)}
                                   className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 cursor-pointer"
-                                  title="Adiar ou remarcar data/hora"
+                                  title="Adiar ou adiantar data/hora"
                                 >
                                   <CalendarClock className="h-3 w-3" />
-                                  Adiar
+                                  Remarcar
                                 </button>
                               )}
                               {isActive && (
@@ -1754,11 +1771,12 @@ export default function AdminAgendaPage() {
                                   {meeting.rescheduleHistory && meeting.rescheduleHistory.length > 0 && (
                                     <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-2.5 text-amber-950 space-y-1">
                                       <p className="font-bold">
-                                        Histórico de Adiamentos ({meeting.rescheduleCount || meeting.rescheduleHistory.length}x):
+                                        Histórico de Remarcações ({meeting.rescheduleCount || meeting.rescheduleHistory.length}x):
                                       </p>
                                       {meeting.rescheduleHistory.map((rh, idx) => (
                                         <p key={idx} className="text-[11px]">
-                                          • De {formatShortTimeMaputo(rh.fromDate)} →{' '}
+                                          • <span className="font-semibold uppercase">{rh.direction === 'adiantada' ? 'Adiantada' : 'Adiada'}:</span>{' '}
+                                          {formatShortTimeMaputo(rh.fromDate)} →{' '}
                                           <strong>{formatShortTimeMaputo(rh.toDate)}</strong>
                                           {rh.reason ? ` (${rh.reason})` : ''}
                                         </p>
@@ -2045,6 +2063,7 @@ export default function AdminAgendaPage() {
                       <option value="agendada">Agendada</option>
                       <option value="confirmada">Confirmada</option>
                       <option value="adiada">Adiada</option>
+                      <option value="adiantada">Adiantada</option>
                       <option value="concluida">Concluída</option>
                       <option value="cancelada">Cancelada</option>
                     </select>
@@ -2171,7 +2190,7 @@ export default function AdminAgendaPage() {
               <div>
                 <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
                   <CalendarClock className="h-5 w-5 text-amber-600" />
-                  Adiar / Remarcar Reunião
+                  Remarcar (Adiar / Adiantar)
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5 truncate max-w-[300px]">
                   {rescheduleTarget.title} • {rescheduleTarget.clientName}
@@ -2187,32 +2206,62 @@ export default function AdminAgendaPage() {
             </div>
 
             <form onSubmit={handleRescheduleSubmit} className="p-5 space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Atalhos Rápidos
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => applyQuickOffset(1)}
-                    className="px-3 py-2 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 cursor-pointer"
-                  >
-                    +1 Dia
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => applyQuickOffset(2)}
-                    className="px-3 py-2 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 cursor-pointer"
-                  >
-                    +2 Dias
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => applyQuickOffset(7)}
-                    className="px-3 py-2 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 cursor-pointer"
-                  >
-                    +1 Semana
-                  </button>
+              <div className="space-y-2">
+                <div>
+                  <label className="block text-[11px] font-bold text-cyan-800 mb-1">
+                    Adiantar (para mais cedo)
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => applyQuickOffset(-1)}
+                      className="px-3 py-1.5 rounded-xl text-xs font-bold bg-cyan-50 text-cyan-800 hover:bg-cyan-100 border border-cyan-200 cursor-pointer"
+                    >
+                      -1 Dia
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyQuickOffset(0, -2)}
+                      className="px-3 py-1.5 rounded-xl text-xs font-bold bg-cyan-50 text-cyan-800 hover:bg-cyan-100 border border-cyan-200 cursor-pointer"
+                    >
+                      -2 Horas
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyQuickOffset(0, -1)}
+                      className="px-3 py-1.5 rounded-xl text-xs font-bold bg-cyan-50 text-cyan-800 hover:bg-cyan-100 border border-cyan-200 cursor-pointer"
+                    >
+                      -1 Hora
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-amber-800 mb-1">
+                    Adiar (para mais tarde)
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => applyQuickOffset(1)}
+                      className="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 cursor-pointer"
+                    >
+                      +1 Dia
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyQuickOffset(2)}
+                      className="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 cursor-pointer"
+                    >
+                      +2 Dias
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyQuickOffset(7)}
+                      className="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 cursor-pointer"
+                    >
+                      +1 Semana
+                    </button>
+                  </div>
                 </div>
               </div>
 

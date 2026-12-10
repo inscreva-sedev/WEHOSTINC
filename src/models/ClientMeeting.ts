@@ -7,7 +7,13 @@ export type MeetingCategory =
   | 'suporte'
   | 'outro';
 export type MeetingType = 'online' | 'presencial' | 'telefone' | 'whatsapp';
-export type MeetingStatus = 'agendada' | 'confirmada' | 'concluida' | 'cancelada' | 'adiada';
+export type MeetingStatus =
+  | 'agendada'
+  | 'confirmada'
+  | 'concluida'
+  | 'cancelada'
+  | 'adiada'
+  | 'adiantada';
 export type MeetingPriority = 'baixa' | 'normal' | 'alta' | 'urgente';
 export type MeetingOutcomeFeedback =
   | 'sucesso'
@@ -19,6 +25,7 @@ export type MeetingOutcomeFeedback =
 export interface IRescheduleEntry {
   fromDate: Date;
   toDate: Date;
+  direction?: 'adiada' | 'adiantada';
   reason?: string;
   changedAt: Date;
   changedBy?: string;
@@ -80,7 +87,7 @@ const ClientMeetingSchema = new Schema<IClientMeeting>(
     locationOrLink: { type: String, trim: true },
     status: {
       type: String,
-      enum: ['agendada', 'confirmada', 'concluida', 'cancelada', 'adiada'],
+      enum: ['agendada', 'confirmada', 'concluida', 'cancelada', 'adiada', 'adiantada'],
       default: 'agendada',
     },
     priority: {
@@ -103,6 +110,7 @@ const ClientMeetingSchema = new Schema<IClientMeeting>(
         {
           fromDate: { type: Date, required: true },
           toDate: { type: Date, required: true },
+          direction: { type: String, enum: ['adiada', 'adiantada'] },
           reason: { type: String, trim: true },
           changedAt: { type: Date, default: Date.now },
           changedBy: { type: String, trim: true },

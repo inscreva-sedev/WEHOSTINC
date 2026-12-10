@@ -69,6 +69,7 @@ export async function PATCH(
       }
       if (nextDate.getTime() !== new Date(existing.scheduledAt).getTime()) {
         const previousDate = new Date(existing.scheduledAt);
+        const direction = nextDate.getTime() < previousDate.getTime() ? 'adiantada' : 'adiada';
         existing.scheduledAt = nextDate;
         existing.reminderSent = false;
         existing.dayReminderSent = false;
@@ -78,6 +79,7 @@ export async function PATCH(
           {
             fromDate: previousDate,
             toDate: nextDate,
+            direction,
             reason: body.rescheduleReason ? String(body.rescheduleReason).trim() : undefined,
             changedAt: new Date(),
             changedBy: auth.user.email,

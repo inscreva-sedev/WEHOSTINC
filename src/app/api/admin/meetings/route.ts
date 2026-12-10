@@ -111,6 +111,7 @@ export async function GET(req: NextRequest) {
     let completedCount = 0;
     let cancelledCount = 0;
     let postponedCount = 0;
+    let advancedCount = 0;
     let scheduledOrConfirmedCount = 0;
     let timePendingCount = 0;
 
@@ -143,7 +144,11 @@ export async function GET(req: NextRequest) {
 
     for (const m of allMeetings as any[]) {
       const d = new Date(m.scheduledAt);
-      const isActive = m.status === 'agendada' || m.status === 'confirmada' || m.status === 'adiada';
+      const isActive =
+        m.status === 'agendada' ||
+        m.status === 'confirmada' ||
+        m.status === 'adiada' ||
+        m.status === 'adiantada';
 
       if (m.timePending && isActive) {
         timePendingCount++;
@@ -189,6 +194,8 @@ export async function GET(req: NextRequest) {
 
       if (m.status === 'adiada') {
         postponedCount++;
+      } else if (m.status === 'adiantada') {
+        advancedCount++;
       }
     }
 
@@ -314,6 +321,7 @@ export async function GET(req: NextRequest) {
         completedCount,
         cancelledCount,
         postponedCount,
+        advancedCount,
         overdueCount,
         timePendingCount,
         activeCount: scheduledOrConfirmedCount,
