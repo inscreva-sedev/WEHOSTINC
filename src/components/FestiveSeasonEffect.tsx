@@ -13,6 +13,7 @@ interface FestiveSeasonEffectProps {
 interface SeasonStatus {
   isActive: boolean;
   isNewYearPeriod: boolean;
+  isNewYearsEve: boolean;
   daysLeftInYear: number;
   year: number;
 }
@@ -24,6 +25,7 @@ function getFestiveSeasonStatus(now: Date = new Date()): SeasonStatus {
 
   const isDecember = month === 11 && day >= 1;
   const isEarlyJanuary = month === 0 && day <= 5;
+  const isNewYearsEve = month === 11 && day === 31;
   const isActive = isDecember || isEarlyJanuary;
 
   let daysLeftInYear = 0;
@@ -39,6 +41,7 @@ function getFestiveSeasonStatus(now: Date = new Date()): SeasonStatus {
   return {
     isActive,
     isNewYearPeriod: isEarlyJanuary,
+    isNewYearsEve,
     daysLeftInYear,
     year,
   };
@@ -55,7 +58,28 @@ interface Particle {
   color: string;
 }
 
+interface FireworkRocket {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  targetY: number;
+  color: string;
+}
+
+interface FireworkSpark {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  alpha: number;
+  decay: number;
+  radius: number;
+  color: string;
+}
+
 const SPARKLE_COLORS = ['#38bdf8', '#fbbf24', '#ffffff', '#93c5fd'];
+const FIREWORK_COLORS = ['#fbbf24', '#38bdf8', '#f472b6', '#34d399', '#a78bfa', '#ffffff'];
 
 /**
  * Efeito sazonal independente de Natal e Fim de Ano.
@@ -98,7 +122,7 @@ export default function FestiveSeasonEffect({
   }, [durationMs, forceActive]);
 
   useEffect(() => {
-    if (!visible) return;
+    if (!visible || !season) return;
 
     const prefersReducedMotion =
       typeof window !== 'undefined' &&
@@ -119,6 +143,110 @@ export default function FestiveSeasonEffect({
     };
     resize();
     window.addEventListener('resize', resize);
+
+    // No dia 31 de dezembro: efeito de fogos de artifício
+    if (season.isNewYearsEve) {
+      const rockets: FireworkRocket[] = [];
+      const sparks: FireworkSpark[] = [];
+
+      const launchRocket = () => {
+        const startX = canvas.width * (0.15 + Math.random() * 0.7);
+        const color = FIREWORK_COLORS[Math.floor(Math.random() * FIREWORK_COLORS.length)];
+        rockets.push({
+          x: startX,
+          y: canvas.height + 10,
+          vx: (Math.random() - 0.5) * 2.2,
+          vy: -(8.5 + Math.random() * 4.5),
+          targetY: canvas.height * (0.16 + Math.random() * 0.34),
+          color,
+        });
+      };
+
+      const burstRocket = (rocket: FireworkRocket) => {
+        const count = 32 + Math.floor(Math.random() * 14);
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.25;
+          const speed = 1.8 + Math.random() * 4.8;
+          sparks.push({
+            x: rocket.x,
+            y: rocket.y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            alpha: 1,
+            decay: 0.013 + Math.random() * 0.014,
+            radius: 1.8 + Math.random() * 2,
+            color:
+              Math.random() > 0.25
+                ? rocket.color
+                : FIREWORK_COLORS[Math.floor(Math.random() * FIREWORK_COLORS.length)],
+          });
+        }
+      };
+
+      launchRocket();
+      setTimeout(launchRocket, 240);
+      const launcherInterval = setInterval(launchRocket, 550);
+
+      const renderFireworks = () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        for (let i = rockets.length - 1; i >= 0; i--) {
+          const r = rockets[i];
+          r.x += r.vx;
+          r.y += r.vy;
+          r.vy += 0.08;
+
+          ctx.save();
+          ctx.fillStyle = r.color;
+          ctx.shadowColor = r.color;
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          ctx.arc(r.x, r.y, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          if (r.y <= r.targetY || r.vy >= -0.5) {
+            burstRocket(r);
+            rockets.splice(i, 1);
+          }
+        }
+
+        for (let i = sparks.length - 1; i >= 0; i--) {
+          const s = sparks[i];
+          s.vx *= 0.97;
+          s.vy *= 0.97;
+          s.vy += 0.045;
+          s.x += s.vx;
+          s.y += s.vy;
+          s.alpha -= s.decay;
+
+          if (s.alpha <= 0) {
+            sparks.splice(i, 1);
+            continue;
+          }
+
+          ctx.save();
+          ctx.globalAlpha = s.alpha;
+          ctx.fillStyle = s.color;
+          ctx.shadowColor = s.color;
+          ctx.shadowBlur = 8;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        animationFrameId = window.requestAnimationFrame(renderFireworks);
+      };
+
+      animationFrameId = window.requestAnimationFrame(renderFireworks);
+
+      return () => {
+        clearInterval(launcherInterval);
+        window.cancelAnimationFrame(animationFrameId);
+        window.removeEventListener('resize', resize);
+      };
+    }
 
     const particleCount = Math.min(65, Math.max(28, Math.floor(window.innerWidth / 22)));
     const particles: Particle[] = Array.from({ length: particleCount }, () => {
@@ -175,7 +303,7 @@ export default function FestiveSeasonEffect({
       window.cancelAnimationFrame(animationFrameId);
       window.removeEventListener('resize', resize);
     };
-  }, [visible]);
+  }, [visible, season]);
 
   const getCountdownText = (s: SeasonStatus) => {
     if (s.isNewYearPeriod) {
@@ -193,7 +321,11 @@ export default function FestiveSeasonEffect({
   useEffect(() => {
     if (!visible || !season) return;
 
-    const fullTitle = season.isNewYearPeriod ? 'Feliz Ano Novo! 🎉' : 'Boas Festas! 🎄✨';
+    const fullTitle = season.isNewYearsEve
+      ? 'Feliz Virada de Ano! 🎆✨'
+      : season.isNewYearPeriod
+      ? 'Feliz Ano Novo! 🎉'
+      : 'Boas Festas! 🎄✨';
     const fullSubtitle = getCountdownText(season);
 
     const prefersReducedMotion =
