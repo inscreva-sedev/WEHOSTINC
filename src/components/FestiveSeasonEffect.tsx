@@ -212,10 +212,10 @@ export default function FestiveSeasonEffect({
 
       {/* Cartão discreto com mensagem de Boas Festas e contador de dias */}
       <div
-        className={`pointer-events-auto fixed bottom-20 sm:bottom-24 left-1/2 -translate-x-1/2 w-[calc(100vw-2rem)] sm:w-auto sm:min-w-[280px] max-w-sm bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-blue-200/80 dark:border-slate-700 shadow-xl shadow-blue-900/10 rounded-2xl p-3.5 sm:p-4 flex items-start gap-3 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`pointer-events-auto fixed top-1/2 -translate-y-1/2 right-4 sm:right-6 max-w-[calc(100vw-2rem)] sm:max-w-xs bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-blue-200/80 dark:border-slate-700 shadow-xl shadow-blue-900/10 rounded-2xl p-3.5 sm:p-4 flex items-start gap-3 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           entered && !fadingOut
-            ? 'opacity-100 translate-y-0 scale-100'
-            : 'opacity-0 translate-y-8 scale-95'
+            ? 'opacity-100 translate-x-0 scale-100'
+            : 'opacity-0 translate-x-8 scale-95'
         }`}
       >
         <div className="shrink-0 w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-sky-500 text-white flex items-center justify-center shadow-sm ring-4 ring-blue-500/15">
