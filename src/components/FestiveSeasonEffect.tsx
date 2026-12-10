@@ -69,6 +69,7 @@ export default function FestiveSeasonEffect({
 }: FestiveSeasonEffectProps) {
   const [season, setSeason] = useState<SeasonStatus | null>(null);
   const [visible, setVisible] = useState(false);
+  const [entered, setEntered] = useState(false);
   const [fadingOut, setFadingOut] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -81,11 +82,13 @@ export default function FestiveSeasonEffect({
     setSeason(status);
     setVisible(true);
 
+    const enterTimer = setTimeout(() => setEntered(true), 40);
     const fadeDelay = Math.max(1000, durationMs - 700);
     const fadeTimer = setTimeout(() => setFadingOut(true), fadeDelay);
     const hideTimer = setTimeout(() => setVisible(false), durationMs);
 
     return () => {
+      clearTimeout(enterTimer);
       clearTimeout(fadeTimer);
       clearTimeout(hideTimer);
     };
@@ -208,9 +211,15 @@ export default function FestiveSeasonEffect({
       />
 
       {/* Cartão discreto com mensagem de Boas Festas e contador de dias */}
-      <div className="pointer-events-auto fixed bottom-20 sm:bottom-24 left-1/2 -translate-x-1/2 w-[calc(100vw-2rem)] sm:w-auto sm:min-w-[280px] max-w-sm bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-blue-200/80 dark:border-slate-700 shadow-lg rounded-2xl p-3.5 sm:p-4 flex items-start gap-3">
-        <div className="shrink-0 w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-sky-500 text-white flex items-center justify-center shadow-sm">
-          <Sparkles className="w-4 h-4" />
+      <div
+        className={`pointer-events-auto fixed bottom-20 sm:bottom-24 left-1/2 -translate-x-1/2 w-[calc(100vw-2rem)] sm:w-auto sm:min-w-[280px] max-w-sm bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-blue-200/80 dark:border-slate-700 shadow-xl shadow-blue-900/10 rounded-2xl p-3.5 sm:p-4 flex items-start gap-3 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          entered && !fadingOut
+            ? 'opacity-100 translate-y-0 scale-100'
+            : 'opacity-0 translate-y-8 scale-95'
+        }`}
+      >
+        <div className="shrink-0 w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-sky-500 text-white flex items-center justify-center shadow-sm ring-4 ring-blue-500/15">
+          <Sparkles className="w-4 h-4 animate-pulse" />
         </div>
 
         <div className="min-w-0 flex-1">
