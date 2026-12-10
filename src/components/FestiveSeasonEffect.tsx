@@ -71,6 +71,9 @@ export default function FestiveSeasonEffect({
   const [visible, setVisible] = useState(false);
   const [entered, setEntered] = useState(false);
   const [fadingOut, setFadingOut] = useState(false);
+  const [typedTitle, setTypedTitle] = useState('');
+  const [typedSubtitle, setTypedSubtitle] = useState('');
+  const [typingDone, setTypingDone] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -174,6 +177,67 @@ export default function FestiveSeasonEffect({
     };
   }, [visible]);
 
+  const getCountdownText = (s: SeasonStatus) => {
+    if (s.isNewYearPeriod) {
+      return `Feliz ${s.year}! Boas Festas ✨`;
+    }
+    if (s.daysLeftInYear === 0) {
+      return 'Último dia do ano!';
+    }
+    if (s.daysLeftInYear === 1) {
+      return 'Falta 1 dia para o fim do ano';
+    }
+    return `Faltam ${s.daysLeftInYear} dias para o fim do ano`;
+  };
+
+  useEffect(() => {
+    if (!visible || !season) return;
+
+    const fullTitle = season.isNewYearPeriod ? 'Feliz Ano Novo! 🎉' : 'Boas Festas! 🎄✨';
+    const fullSubtitle = getCountdownText(season);
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReducedMotion) {
+      setTypedTitle(fullTitle);
+      setTypedSubtitle(fullSubtitle);
+      setTypingDone(true);
+      return;
+    }
+
+    const titleChars = Array.from(fullTitle);
+    const subtitleChars = Array.from(fullSubtitle);
+    let titleIdx = 0;
+    let subtitleIdx = 0;
+    let intervalId: ReturnType<typeof setInterval> | null = null;
+
+    setTypedTitle('');
+    setTypedSubtitle('');
+    setTypingDone(false);
+
+    const startTimer = setTimeout(() => {
+      intervalId = setInterval(() => {
+        if (titleIdx < titleChars.length) {
+          titleIdx += 1;
+          setTypedTitle(titleChars.slice(0, titleIdx).join(''));
+        } else if (subtitleIdx < subtitleChars.length) {
+          subtitleIdx += 1;
+          setTypedSubtitle(subtitleChars.slice(0, subtitleIdx).join(''));
+        } else {
+          if (intervalId) clearInterval(intervalId);
+          setTypingDone(true);
+        }
+      }, 32);
+    }, 280);
+
+    return () => {
+      clearTimeout(startTimer);
+      if (intervalId) clearInterval(intervalId);
+    };
+  }, [visible, season]);
+
   if (!visible || !season) {
     return null;
   }
@@ -181,19 +245,6 @@ export default function FestiveSeasonEffect({
   const handleDismiss = () => {
     setFadingOut(true);
     setTimeout(() => setVisible(false), 350);
-  };
-
-  const getCountdownText = () => {
-    if (season.isNewYearPeriod) {
-      return `Feliz ${season.year}! Boas Festas ✨`;
-    }
-    if (season.daysLeftInYear === 0) {
-      return 'Último dia do ano!';
-    }
-    if (season.daysLeftInYear === 1) {
-      return 'Falta 1 dia para o fim do ano';
-    }
-    return `Faltam ${season.daysLeftInYear} dias para o fim do ano`;
   };
 
   return (
@@ -223,11 +274,17 @@ export default function FestiveSeasonEffect({
         </div>
 
         <div className="min-w-0 flex-1">
-          <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-snug">
-            {season.isNewYearPeriod ? 'Feliz Ano Novo! 🎉' : 'Boas Festas! 🎄✨'}
+          <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-snug min-h-[1.25rem]">
+            {typedTitle}
+            {!typingDone && typedSubtitle.length === 0 && (
+              <span className="inline-block w-0.5 h-3.5 bg-blue-600 dark:bg-sky-400 ml-0.5 align-middle animate-pulse" />
+            )}
           </p>
-          <p className="text-xs font-medium text-blue-700 dark:text-sky-300 mt-0.5">
-            {getCountdownText()}
+          <p className="text-xs font-medium text-blue-700 dark:text-sky-300 mt-0.5 min-h-[1rem]">
+            {typedSubtitle}
+            {!typingDone && typedSubtitle.length > 0 && (
+              <span className="inline-block w-0.5 h-3 bg-blue-600 dark:bg-sky-400 ml-0.5 align-middle animate-pulse" />
+            )}
           </p>
         </div>
 
