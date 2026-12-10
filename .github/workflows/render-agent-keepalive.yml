@@ -25,3 +25,18 @@ jobs:
               "https://www.wehosthere.com/api/cron/ai-email-agent" || true
           fi
 
+      - name: Trigger Meeting Reminders (Render + Vercel fallback)
+        run: |
+          echo "Verificando lembretes de reuniões (Africa/Maputo)..."
+          MEETING_RES=$(curl -fsS -m 60 \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET || '1f68a2837fbfbc2452ecff2c845d1f28' }}" \
+            "https://wehostinc.onrender.com/api/cron/meeting-reminders" || true)
+          echo "Resposta Render (reuniões): $MEETING_RES"
+
+          if [ -z "$MEETING_RES" ] || echo "$MEETING_RES" | grep -q "error"; then
+            echo "Fallback para Vercel (reuniões)..."
+            curl -fsS -m 60 \
+              -H "Authorization: Bearer ${{ secrets.CRON_SECRET || '1f68a2837fbfbc2452ecff2c845d1f28' }}" \
+              "https://www.wehosthere.com/api/cron/meeting-reminders" || true
+          fi
+
