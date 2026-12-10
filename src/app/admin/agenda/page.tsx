@@ -32,6 +32,9 @@ import {
   Globe,
   Flag,
   Briefcase,
+  BarChart3,
+  TrendingUp,
+  Award,
 } from 'lucide-react';
 import BrandLogo from '@/components/BrandLogo';
 import PageLoader from '@/components/PageLoader';
@@ -43,6 +46,12 @@ type MeetingType = 'online' | 'presencial' | 'telefone' | 'whatsapp';
 type MeetingStatus = 'agendada' | 'confirmada' | 'concluida' | 'cancelada' | 'adiada';
 type MeetingPriority = 'baixa' | 'normal' | 'alta' | 'urgente';
 type ReminderStatus = 'pending' | 'processing' | 'sent' | 'skipped' | 'cancelled' | 'failed';
+type MeetingOutcomeFeedback =
+  | 'sucesso'
+  | 'atrasou_cliente'
+  | 'atrasou_admin'
+  | 'nao_compareceu'
+  | 'parcial';
 
 interface MeetingReminderItem {
   id: string;
@@ -77,7 +86,54 @@ interface ClientMeetingItem {
   reminderSent?: boolean;
   notes?: string;
   outcomeNotes?: string;
+  outcomeFeedback?: MeetingOutcomeFeedback;
   reminders?: MeetingReminderItem[];
+}
+
+interface ReportData {
+  totalMeetings: number;
+  completedCount: number;
+  cancelledCount: number;
+  postponedCount: number;
+  overdueCount: number;
+  timePendingCount: number;
+  activeCount: number;
+  successRate: number;
+  punctualityRate: number;
+  healthStatus: 'excelente' | 'bom' | 'atencao';
+  headline: string;
+  recommendations: string[];
+  feedbackCounts: {
+    sucesso: number;
+    atrasou_cliente: number;
+    atrasou_admin: number;
+    nao_compareceu: number;
+    parcial: number;
+    sem_feedback: number;
+  };
+  overdueMeetings: Array<{
+    id: string;
+    title: string;
+    clientName: string;
+    clientCompany?: string;
+    scheduledAt: string;
+    minutesOverdue: number;
+  }>;
+  delayedFeedbackMeetings: Array<{
+    id: string;
+    title: string;
+    clientName: string;
+    clientCompany?: string;
+    scheduledAt: string;
+    outcomeFeedback: string;
+  }>;
+  reminderStats: {
+    pending: number;
+    sent: number;
+    cancelled: number;
+    skipped: number;
+    failed: number;
+  };
 }
 
 interface ClientSuggestion {
@@ -134,6 +190,14 @@ const REMINDER_STATUS_BADGE: Record<ReminderStatus, { label: string; cls: string
   skipped: { label: 'Janela passada', cls: 'bg-slate-100 text-slate-500 border-slate-200' },
   cancelled: { label: 'Cancelado', cls: 'bg-red-50 text-red-600 border-red-200' },
   failed: { label: 'Falhou', cls: 'bg-red-100 text-red-800 border-red-300' },
+};
+
+const FEEDBACK_LABELS: Record<MeetingOutcomeFeedback, { label: string; cls: string }> = {
+  sucesso: { label: 'Sucesso no horário', cls: 'bg-emerald-100 text-emerald-800' },
+  atrasou_cliente: { label: 'Cliente atrasou', cls: 'bg-amber-100 text-amber-800' },
+  atrasou_admin: { label: 'Eu atrasei', cls: 'bg-orange-100 text-orange-800' },
+  nao_compareceu: { label: 'Não compareceu', cls: 'bg-red-100 text-red-800' },
+  parcial: { label: 'Realizada parcialmente', cls: 'bg-blue-100 text-blue-800' },
 };
 
 function toMaputoDateTimeInputValue(dateInput: Date | string): string {
@@ -267,13 +331,14 @@ export default function AdminAgendaPage() {
     completedCount: 0,
     totalActive: 0,
   });
+  const [report, setReport] = useState<ReportData | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [rangeFilter, setRangeFilter] = useState<'all' | 'today' | 'upcoming' | 'past'>('all');
-  const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');
+  const [viewMode, setViewMode] = useState<'list' | 'calendar' | 'reports'>('list');
   const [calendarMonth, setCalendarMonth] = useState(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
@@ -310,6 +375,7 @@ export default function AdminAgendaPage() {
     priority: 'normal' as MeetingPriority,
     notes: '',
     outcomeNotes: '',
+    outcomeFeedback: 'sucesso' as MeetingOutcomeFeedback,
   });
 
   useEffect(() => {
@@ -337,6 +403,7 @@ export default function AdminAgendaPage() {
       }
       setMeetings(data.meetings || []);
       if (data.summary) setSummary(data.summary);
+      if (data.report) setReport(data.report);
       if (data.clients) setClients(data.clients);
     } catch (err: any) {
       setToast({
@@ -428,6 +495,7 @@ export default function AdminAgendaPage() {
       priority: 'normal',
       notes: '',
       outcomeNotes: '',
+      outcomeFeedback: 'sucesso',
     });
     setShowModal(true);
   };
@@ -452,6 +520,7 @@ export default function AdminAgendaPage() {
       priority: meeting.priority || 'normal',
       notes: meeting.notes || '',
       outcomeNotes: meeting.outcomeNotes || '',
+      outcomeFeedback: meeting.outcomeFeedback || 'sucesso',
     });
     setShowModal(true);
   };
@@ -812,6 +881,16 @@ export default function AdminAgendaPage() {
                   <CalendarIcon className="h-3.5 w-3.5" />
                   Calendário
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('reports')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                    viewMode === 'reports' ? 'bg-white text-blue-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <BarChart3 className="h-3.5 w-3.5" />
+                  Relatórios
+                </button>
               </div>
             </div>
           </div>
@@ -840,6 +919,288 @@ export default function AdminAgendaPage() {
             ))}
           </div>
         </div>
+
+        {/* Vista Relatórios & Feedback */}
+        {viewMode === 'reports' && report && (
+          <div className="space-y-4">
+            {/* Diagnóstico Geral */}
+            <div
+              className={`rounded-2xl border p-5 shadow-2xs ${
+                report.healthStatus === 'excelente'
+                  ? 'bg-gradient-to-r from-emerald-50 to-teal-50 border-emerald-200'
+                  : report.healthStatus === 'bom'
+                  ? 'bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200'
+                  : 'bg-gradient-to-r from-amber-50 to-red-50 border-amber-200'
+              }`}
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <div
+                    className={`p-2.5 rounded-xl shrink-0 ${
+                      report.healthStatus === 'excelente'
+                        ? 'bg-emerald-100 text-emerald-700'
+                        : report.healthStatus === 'bom'
+                        ? 'bg-blue-100 text-blue-700'
+                        : 'bg-amber-100 text-amber-700'
+                    }`}
+                  >
+                    <Award className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                        Diagnóstico da Agenda
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                          report.healthStatus === 'excelente'
+                            ? 'bg-emerald-600 text-white'
+                            : report.healthStatus === 'bom'
+                            ? 'bg-blue-600 text-white'
+                            : 'bg-amber-600 text-white'
+                        }`}
+                      >
+                        {report.healthStatus === 'excelente'
+                          ? 'Excelente'
+                          : report.healthStatus === 'bom'
+                          ? 'Bom Ritmo'
+                          : 'Atenção Necessária'}
+                      </span>
+                    </div>
+                    <h2 className="text-base sm:text-lg font-bold text-slate-900 mt-1">
+                      {report.headline}
+                    </h2>
+                    <ul className="mt-2 space-y-1 text-xs sm:text-sm text-slate-700">
+                      {report.recommendations.map((rec, i) => (
+                        <li key={i} className="flex items-start gap-1.5">
+                          <span className="text-blue-600 font-bold">•</span>
+                          <span>{rec}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const headers = [
+                      'Titulo',
+                      'Participante',
+                      'Empresa',
+                      'Data_Hora_Maputo',
+                      'Estado',
+                      'Feedback',
+                      'Notas_Resultado',
+                    ];
+                    const rows = meetings.map((m) => [
+                      `"${(m.title || '').replace(/"/g, '""')}"`,
+                      `"${(m.clientName || '').replace(/"/g, '""')}"`,
+                      `"${(m.clientCompany || '').replace(/"/g, '""')}"`,
+                      `"${m.timePending ? 'Hora por marcar' : formatDateTimePT(m.scheduledAt)}"`,
+                      `"${m.status}"`,
+                      `"${m.outcomeFeedback ? FEEDBACK_LABELS[m.outcomeFeedback]?.label || m.outcomeFeedback : '-'}"`,
+                      `"${(m.outcomeNotes || '').replace(/"/g, '""')}"`,
+                    ]);
+                    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+                    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `relatorio-agenda-${new Date().toISOString().slice(0, 10)}.csv`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-2xs shrink-0 cursor-pointer"
+                >
+                  <Download className="h-4 w-4" />
+                  Exportar CSV
+                </button>
+              </div>
+            </div>
+
+            {/* Indicadores de Sucesso e Pontualidade */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-bold text-slate-800 flex items-center gap-2">
+                    <TrendingUp className="h-4 w-4 text-emerald-600" />
+                    Taxa de Sucesso (Conclusão)
+                  </span>
+                  <span className="text-xl font-extrabold text-emerald-600">
+                    {report.successRate}%
+                  </span>
+                </div>
+                <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-500 rounded-full transition-all"
+                    style={{ width: `${report.successRate}%` }}
+                  />
+                </div>
+                <div className="grid grid-cols-3 gap-2 pt-1 text-center text-xs">
+                  <div className="bg-slate-50 rounded-xl p-2">
+                    <p className="text-slate-500">Concluídas</p>
+                    <p className="font-bold text-emerald-700 text-sm">{report.completedCount}</p>
+                  </div>
+                  <div className="bg-slate-50 rounded-xl p-2">
+                    <p className="text-slate-500">Adiadas</p>
+                    <p className="font-bold text-amber-700 text-sm">{report.postponedCount}</p>
+                  </div>
+                  <div className="bg-slate-50 rounded-xl p-2">
+                    <p className="text-slate-500">Canceladas</p>
+                    <p className="font-bold text-red-700 text-sm">{report.cancelledCount}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-bold text-slate-800 flex items-center gap-2">
+                    <Clock className="h-4 w-4 text-blue-600" />
+                    Índice de Pontualidade
+                  </span>
+                  <span className="text-xl font-extrabold text-blue-600">
+                    {report.punctualityRate}%
+                  </span>
+                </div>
+                <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-blue-600 rounded-full transition-all"
+                    style={{ width: `${report.punctualityRate}%` }}
+                  />
+                </div>
+                <div className="grid grid-cols-3 gap-2 pt-1 text-center text-xs">
+                  <div className="bg-slate-50 rounded-xl p-2">
+                    <p className="text-slate-500">Atrasadas</p>
+                    <p className="font-bold text-red-700 text-sm">{report.overdueCount}</p>
+                  </div>
+                  <div className="bg-slate-50 rounded-xl p-2">
+                    <p className="text-slate-500">Hora p/ marcar</p>
+                    <p className="font-bold text-amber-700 text-sm">{report.timePendingCount}</p>
+                  </div>
+                  <div className="bg-slate-50 rounded-xl p-2">
+                    <p className="text-slate-500">Ativas</p>
+                    <p className="font-bold text-blue-700 text-sm">{report.activeCount}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Feedback Pós-Reunião & Lembretes */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-3">
+                <h3 className="text-sm font-bold text-slate-900">
+                  Feedback das Reuniões Realizadas
+                </h3>
+                <div className="space-y-2 text-xs">
+                  <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+                    <span className="text-slate-700">Sucesso no horário</span>
+                    <span className="font-bold text-emerald-700">
+                      {report.feedbackCounts.sucesso + report.feedbackCounts.sem_feedback}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+                    <span className="text-slate-700">Cliente atrasou</span>
+                    <span className="font-bold text-amber-700">
+                      {report.feedbackCounts.atrasou_cliente}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+                    <span className="text-slate-700">Eu atrasei</span>
+                    <span className="font-bold text-orange-700">
+                      {report.feedbackCounts.atrasou_admin}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+                    <span className="text-slate-700">Não compareceu</span>
+                    <span className="font-bold text-red-700">
+                      {report.feedbackCounts.nao_compareceu}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between py-1.5">
+                    <span className="text-slate-700">Realizada parcialmente</span>
+                    <span className="font-bold text-blue-700">
+                      {report.feedbackCounts.parcial}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-3">
+                <h3 className="text-sm font-bold text-slate-900">
+                  Histórico do Sistema de Lembretes
+                </h3>
+                <div className="grid grid-cols-2 gap-2.5 text-xs">
+                  <div className="p-3 rounded-xl bg-blue-50 border border-blue-100">
+                    <p className="text-blue-700 font-medium">Programados</p>
+                    <p className="text-xl font-extrabold text-blue-900 mt-0.5">
+                      {report.reminderStats.pending}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-100">
+                    <p className="text-emerald-700 font-medium">Enviados</p>
+                    <p className="text-xl font-extrabold text-emerald-900 mt-0.5">
+                      {report.reminderStats.sent}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                    <p className="text-slate-600 font-medium">Cancelados</p>
+                    <p className="text-xl font-extrabold text-slate-800 mt-0.5">
+                      {report.reminderStats.cancelled}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-red-50 border border-red-100">
+                    <p className="text-red-700 font-medium">Falhas</p>
+                    <p className="text-xl font-extrabold text-red-900 mt-0.5">
+                      {report.reminderStats.failed}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Lista de atrasos sem fecho */}
+            {report.overdueMeetings.length > 0 && (
+              <div className="bg-white rounded-2xl border border-red-200 p-5 shadow-2xs space-y-3">
+                <h3 className="text-sm font-bold text-red-800 flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4" />
+                  Compromissos Atrasados / Sem Fecho ({report.overdueMeetings.length})
+                </h3>
+                <div className="space-y-2">
+                  {report.overdueMeetings.map((om) => (
+                    <div
+                      key={om.id}
+                      className="flex flex-wrap items-center justify-between gap-2 text-xs bg-red-50/50 border border-red-100 rounded-xl px-3 py-2"
+                    >
+                      <div>
+                        <span className="font-bold text-slate-900">{om.title}</span>{' '}
+                        <span className="text-slate-600">
+                          • {om.clientName}
+                          {om.clientCompany ? ` (${om.clientCompany})` : ''}
+                        </span>
+                        <span className="ml-2 text-red-700 font-semibold">
+                          ({formatDateTimePT(om.scheduledAt)})
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const found = meetings.find((m) => m.id === om.id);
+                          if (found) openEditModal(found);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-white border border-red-200 text-red-700 font-semibold hover:bg-red-50 cursor-pointer"
+                      >
+                        Atualizar / Registar Feedback
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Vista Calendário */}
         {viewMode === 'calendar' && (
@@ -972,7 +1333,7 @@ export default function AdminAgendaPage() {
         )}
 
         {/* Lista de compromissos */}
-        {visibleMeetings.length === 0 ? (
+        {viewMode !== 'reports' && visibleMeetings.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center">
             <CalendarIcon className="h-10 w-10 text-slate-300 mx-auto mb-3" />
             <h3 className="text-base font-bold text-slate-800">Nenhum compromisso encontrado</h3>
@@ -988,7 +1349,7 @@ export default function AdminAgendaPage() {
               Novo Compromisso
             </button>
           </div>
-        ) : (
+        ) : viewMode !== 'reports' ? (
           <div className="space-y-3">
             {visibleMeetings.map((meeting) => {
               const statusInfo = STATUS_CONFIG[meeting.status] || STATUS_CONFIG.agendada;
@@ -1250,7 +1611,7 @@ export default function AdminAgendaPage() {
               );
             })}
           </div>
-        )}
+        ) : null}
       </main>
 
       {/* Modal Criar / Editar Compromisso */}
@@ -1541,17 +1902,40 @@ export default function AdminAgendaPage() {
               </div>
 
               {editingMeeting && (
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Resumo Pós-Reunião / Próximos Passos
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={formData.outcomeNotes}
-                    onChange={(e) => setFormData({ ...formData, outcomeNotes: e.target.value })}
-                    placeholder="O que ficou decidido e qual é o próximo passo..."
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Feedback de Pontualidade / Sucesso
+                    </label>
+                    <select
+                      value={formData.outcomeFeedback}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          outcomeFeedback: e.target.value as MeetingOutcomeFeedback,
+                        })
+                      }
+                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="sucesso">Sucesso no horário</option>
+                      <option value="atrasou_cliente">Cliente atrasou</option>
+                      <option value="atrasou_admin">Eu atrasei</option>
+                      <option value="nao_compareceu">Não compareceu</option>
+                      <option value="parcial">Realizada parcialmente</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Resumo Pós-Reunião / Próximos Passos
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={formData.outcomeNotes}
+                      onChange={(e) => setFormData({ ...formData, outcomeNotes: e.target.value })}
+                      placeholder="O que ficou decidido e qual é o próximo passo..."
+                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
                 </div>
               )}
 

@@ -93,26 +93,176 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    // Resumo geral
-    const allActive = await ClientMeeting.find({
-      status: { $in: ['agendada', 'confirmada', 'adiada'] },
-    })
-      .select('scheduledAt status')
-      .lean();
+    // Resumo geral e Relatório de Desempenho
+    const [allMeetings, reminderStatsRaw] = await Promise.all([
+      ClientMeeting.find({})
+        .select('title clientName clientCompany scheduledAt timePending status outcomeFeedback outcomeNotes')
+        .sort({ scheduledAt: -1 })
+        .lean(),
+      MeetingReminder.aggregate([
+        { $group: { _id: '$status', count: { $sum: 1 } } },
+      ]),
+    ]);
 
     const in24Hours = new Date(now.getTime() + 24 * 60 * 60 * 1000);
     let todayCount = 0;
     let upcoming24hCount = 0;
     let overdueCount = 0;
+    let completedCount = 0;
+    let cancelledCount = 0;
+    let postponedCount = 0;
+    let scheduledOrConfirmedCount = 0;
+    let timePendingCount = 0;
 
-    for (const m of allActive) {
+    const feedbackCounts = {
+      sucesso: 0,
+      atrasou_cliente: 0,
+      atrasou_admin: 0,
+      nao_compareceu: 0,
+      parcial: 0,
+      sem_feedback: 0,
+    };
+
+    const overdueMeetings: Array<{
+      id: string;
+      title: string;
+      clientName: string;
+      clientCompany?: string;
+      scheduledAt: string;
+      minutesOverdue: number;
+    }> = [];
+
+    const delayedFeedbackMeetings: Array<{
+      id: string;
+      title: string;
+      clientName: string;
+      clientCompany?: string;
+      scheduledAt: string;
+      outcomeFeedback: string;
+    }> = [];
+
+    for (const m of allMeetings as any[]) {
       const d = new Date(m.scheduledAt);
-      if (d >= startOfToday && d <= endOfToday) todayCount++;
-      if (d >= now && d <= in24Hours) upcoming24hCount++;
-      if (d < now) overdueCount++;
+      const isActive = m.status === 'agendada' || m.status === 'confirmada' || m.status === 'adiada';
+
+      if (m.timePending && isActive) {
+        timePendingCount++;
+      }
+
+      if (isActive) {
+        scheduledOrConfirmedCount++;
+        if (d >= startOfToday && d <= endOfToday) todayCount++;
+        if (d >= now && d <= in24Hours) upcoming24hCount++;
+        if (d < now && !m.timePending) {
+          overdueCount++;
+          overdueMeetings.push({
+            id: String(m._id),
+            title: m.title,
+            clientName: m.clientName,
+            clientCompany: m.clientCompany,
+            scheduledAt: m.scheduledAt,
+            minutesOverdue: Math.max(1, Math.round((now.getTime() - d.getTime()) / 60000)),
+          });
+        }
+      } else if (m.status === 'concluida') {
+        completedCount++;
+        const fb = m.outcomeFeedback as keyof typeof feedbackCounts | undefined;
+        if (fb && fb in feedbackCounts) {
+          feedbackCounts[fb]++;
+          if (fb === 'atrasou_cliente' || fb === 'atrasou_admin' || fb === 'nao_compareceu') {
+            delayedFeedbackMeetings.push({
+              id: String(m._id),
+              title: m.title,
+              clientName: m.clientName,
+              clientCompany: m.clientCompany,
+              scheduledAt: m.scheduledAt,
+              outcomeFeedback: fb,
+            });
+          }
+        } else {
+          // Concluída sem feedback explícito conta como sucesso padrão
+          feedbackCounts.sem_feedback++;
+        }
+      } else if (m.status === 'cancelada') {
+        cancelledCount++;
+      }
+
+      if (m.status === 'adiada') {
+        postponedCount++;
+      }
     }
 
-    const completedCount = await ClientMeeting.countDocuments({ status: 'concluida' });
+    const totalFinishedOrDue = completedCount + cancelledCount + overdueCount;
+    const successRate =
+      totalFinishedOrDue > 0 ? Math.round((completedCount / totalFinishedOrDue) * 100) : 100;
+
+    const totalWithOutcomeOrOverdue = completedCount + overdueCount;
+    const delayedTotal =
+      overdueCount +
+      feedbackCounts.atrasou_admin +
+      feedbackCounts.atrasou_cliente +
+      feedbackCounts.nao_compareceu;
+    const punctualityRate =
+      totalWithOutcomeOrOverdue > 0
+        ? Math.max(
+            0,
+            Math.round(((totalWithOutcomeOrOverdue - delayedTotal) / totalWithOutcomeOrOverdue) * 100)
+          )
+        : 100;
+
+    const reminderStats = {
+      pending: 0,
+      sent: 0,
+      cancelled: 0,
+      skipped: 0,
+      failed: 0,
+    };
+    for (const row of reminderStatsRaw as Array<{ _id: string; count: number }>) {
+      if (row._id in reminderStats) {
+        (reminderStats as any)[row._id] = row.count;
+      }
+    }
+
+    let healthStatus: 'excelente' | 'bom' | 'atencao' = 'excelente';
+    let headline = 'A sua agenda está em excelente ritmo e sem atrasos!';
+    const recommendations: string[] = [];
+
+    if (overdueCount > 0 || punctualityRate < 70 || successRate < 65) {
+      healthStatus = 'atencao';
+      headline =
+        overdueCount > 0
+          ? `Atenção: tem ${overdueCount} compromisso(s) atrasado(s) ou sem fecho.`
+          : 'Há atrasos ou cancelamentos que merecem atenção.';
+    } else if (postponedCount > 0 || timePendingCount > 0 || successRate < 85) {
+      healthStatus = 'bom';
+      headline = 'Bom desempenho geral, com alguns pontos para alinhar.';
+    }
+
+    if (overdueCount > 0) {
+      recommendations.push(
+        `Conclua ou reagende os ${overdueCount} compromisso(s) que já passaram da hora.`
+      );
+    }
+    if (timePendingCount > 0) {
+      recommendations.push(
+        `Defina a hora exata de ${timePendingCount} reunião(ões) marcada(s) como "Hora por marcar".`
+      );
+    }
+    if (feedbackCounts.atrasou_admin > 0) {
+      recommendations.push(
+        `Registou ${feedbackCounts.atrasou_admin} atraso(s) seu(s). Considere usar o lembrete de 1 hora antes para preparação.`
+      );
+    }
+    if (feedbackCounts.atrasou_cliente > 0) {
+      recommendations.push(
+        `Houve ${feedbackCounts.atrasou_cliente} atraso(s) de cliente(s). Envie confirmação rápida pelo botão WhatsApp antes da reunião.`
+      );
+    }
+    if (recommendations.length === 0) {
+      recommendations.push(
+        'Excelente consistência! Continue a registar o feedback pós-reunião para manter o histórico preciso.'
+      );
+    }
 
     let clients: Array<{ name: string; email?: string; phone?: string; source: string }> = [];
     if (includeClients) {
@@ -157,7 +307,25 @@ export async function GET(req: NextRequest) {
         upcoming24hCount,
         overdueCount,
         completedCount,
-        totalActive: allActive.length,
+        totalActive: scheduledOrConfirmedCount,
+      },
+      report: {
+        totalMeetings: allMeetings.length,
+        completedCount,
+        cancelledCount,
+        postponedCount,
+        overdueCount,
+        timePendingCount,
+        activeCount: scheduledOrConfirmedCount,
+        successRate,
+        punctualityRate,
+        healthStatus,
+        headline,
+        recommendations,
+        feedbackCounts,
+        overdueMeetings,
+        delayedFeedbackMeetings,
+        reminderStats,
       },
       ...(includeClients ? { clients } : {}),
     });

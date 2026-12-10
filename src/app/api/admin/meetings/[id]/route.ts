@@ -49,6 +49,7 @@ export async function PATCH(
       'timePending',
       'notes',
       'outcomeNotes',
+      'outcomeFeedback',
     ] as const;
 
     for (const field of allowedFields) {

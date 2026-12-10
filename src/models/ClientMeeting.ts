@@ -9,6 +9,12 @@ export type MeetingCategory =
 export type MeetingType = 'online' | 'presencial' | 'telefone' | 'whatsapp';
 export type MeetingStatus = 'agendada' | 'confirmada' | 'concluida' | 'cancelada' | 'adiada';
 export type MeetingPriority = 'baixa' | 'normal' | 'alta' | 'urgente';
+export type MeetingOutcomeFeedback =
+  | 'sucesso'
+  | 'atrasou_cliente'
+  | 'atrasou_admin'
+  | 'nao_compareceu'
+  | 'parcial';
 
 export interface IClientMeeting extends Document {
   title: string;
@@ -32,6 +38,7 @@ export interface IClientMeeting extends Document {
   dayReminderSent: boolean;
   notes?: string;
   outcomeNotes?: string;
+  outcomeFeedback?: MeetingOutcomeFeedback;
   createdBy?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -76,6 +83,10 @@ const ClientMeetingSchema = new Schema<IClientMeeting>(
     dayReminderSent: { type: Boolean, default: false },
     notes: { type: String, trim: true },
     outcomeNotes: { type: String, trim: true },
+    outcomeFeedback: {
+      type: String,
+      enum: ['sucesso', 'atrasou_cliente', 'atrasou_admin', 'nao_compareceu', 'parcial'],
+    },
     createdBy: { type: String, trim: true },
   },
   { timestamps: true }
