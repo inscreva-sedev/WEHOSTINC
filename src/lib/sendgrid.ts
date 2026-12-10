@@ -1501,6 +1501,131 @@ export async function sendBirthdayEmail(opts: BirthdayEmailOptions): Promise<{ s
   });
 }
 
+export type SeasonalGreetingOccasion = 'family-day' | 'new-years-eve' | 'new-year';
+
+export interface SeasonalGreetingEmailOptions {
+  toEmail: string;
+  userName: string;
+  occasion: SeasonalGreetingOccasion;
+  year: number;
+  customMessage?: string;
+}
+
+/**
+ * Envia e-mail automático de felicitações sazonais:
+ * - 25 de Dezembro (Dia da Família)
+ * - 31 de Dezembro (Véspera de Ano Novo)
+ * - 01 de Janeiro (Dia de Ano Novo)
+ */
+export async function sendSeasonalGreetingEmail(
+  opts: SeasonalGreetingEmailOptions
+): Promise<{ success: boolean; error?: string }> {
+  const firstName = (opts.userName || 'Cliente').trim().split(' ')[0] || 'Cliente';
+  const fullName = (opts.userName || 'Cliente').trim();
+  const dashboardUrl = `${SITE_URL}/dashboard`;
+
+  const templates: Record<
+    SeasonalGreetingOccasion,
+    {
+      badge: string;
+      subject: string;
+      heading: string;
+      intro: string;
+      highlightTitle: string;
+      highlightBody: string;
+    }
+  > = {
+    'family-day': {
+      badge: '25 DE DEZEMBRO · DIA DA FAMÍLIA',
+      subject: `Feliz Dia da Família, ${firstName}! 🎄 | WEHOSTHERE`,
+      heading: `Feliz Dia da Família, ${fullName}! 🎄✨`,
+      intro:
+        'Neste <strong>25 de Dezembro, Dia da Família</strong>, toda a equipa da <strong>WEHOSTHERE</strong> deseja-lhe momentos de muita paz, união, saúde e alegria junto das pessoas que mais ama.',
+      highlightTitle: 'Obrigado por fazer parte da nossa família:',
+      highlightBody:
+        'É um privilégio caminhar ao seu lado durante todo o ano. Que esta quadra festiva renove as suas energias para grandes conquistas pessoais e digitais!',
+    },
+    'new-years-eve': {
+      badge: `31 DE DEZEMBRO · FIM DE ANO ${opts.year}`,
+      subject: `Boas Entradas e Feliz Virada de Ano, ${firstName}! 🎆 | WEHOSTHERE`,
+      heading: `Feliz Virada de Ano, ${fullName}! 🎆✨`,
+      intro:
+        `Chegámos ao último dia de <strong>${opts.year}</strong>! A equipa da <strong>WEHOSTHERE</strong> agradece a sua confiança ao longo deste ano e deseja-lhe uma passagem de ano memorável, segura e cheia de esperança.`,
+      highlightTitle: `Prontos para um ${opts.year + 1} extraordinário:`,
+      highlightBody:
+        'Que o novo ciclo traga novos projetos, crescimento contínuo e muitas vitórias. Conte sempre com a nossa infraestrutura e suporte ao seu dispor!',
+    },
+    'new-year': {
+      badge: `01 DE JANEIRO · FELIZ ANO NOVO ${opts.year}`,
+      subject: `Feliz Ano Novo ${opts.year}, ${firstName}! 🎉 | WEHOSTHERE`,
+      heading: `Feliz Ano Novo, ${fullName}! 🎉✨`,
+      intro:
+        `Bem-vindo a <strong>${opts.year}</strong>! Em nome de toda a família <strong>WEHOSTHERE</strong>, desejamos-lhe um Ano Novo repleto de saúde, prosperidade, inovação e sucesso em cada meta traçada.`,
+      highlightTitle: `Os nossos votos para ${opts.year}:`,
+      highlightBody:
+        'Que este novo ano seja marcado por grandes realizações e novos horizontes para si e para o seu negócio. Estamos juntos para impulsionar a sua presença digital!',
+    },
+  };
+
+  const tpl = templates[opts.occasion];
+
+  return sendEmail({
+    to: opts.toEmail,
+    subject: tpl.subject,
+    html: `
+      <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:620px;margin:0 auto;color:#111827;background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #e5e7eb;box-shadow:0 8px 30px rgba(0,0,0,0.08);">
+
+        ${WEHOSTHERE_EMAIL_BANNER}
+        <div style="${WEHOSTHERE_MESH_HEADER_BG}padding:34px 28px 26px;text-align:center;">
+          <div style="display:inline-block;background:#f9fafb;backdrop-filter:blur(10px);border:1px solid rgba(15,23,42,0.12);padding:6px 18px;border-radius:30px;">
+            <span style="color:#111827;font-size:12px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;">${tpl.badge}</span>
+          </div>
+        </div>
+
+        <div style="padding:32px 28px;background:#ffffff;">
+          <h1 style="color:#111827;font-size:24px;font-weight:900;margin:0 0 14px;text-align:center;line-height:1.3;">
+            ${tpl.heading}
+          </h1>
+
+          <p style="color:#4b5563;font-size:15px;line-height:1.7;margin:0 0 24px;text-align:center;">
+            ${tpl.intro}
+          </p>
+
+          <div style="background:#f8fafc;border:1px solid #dbeafe;border-radius:14px;padding:20px 22px;margin-bottom:28px;">
+            <p style="margin:0 0 8px;font-weight:800;color:#1d4ed8;font-size:14px;text-transform:uppercase;letter-spacing:0.5px;">
+              ${tpl.highlightTitle}
+            </p>
+            <p style="margin:0;color:#334155;font-size:14px;line-height:1.7;">
+              ${opts.customMessage || tpl.highlightBody}
+            </p>
+          </div>
+
+          <div style="text-align:center;margin:28px 0 14px;">
+            <a 
+              href="${dashboardUrl}" 
+              style="display:block;width:100%;padding:14px 24px;background:#0a0a0a;color:#ffffff;border:1px solid rgba(59,130,246,0.35);border-radius:9999px;font-size:14px;font-weight:700;text-decoration:none;text-align:center;box-sizing:border-box;box-shadow:0 2px 10px rgba(0,0,0,0.12);"
+            >
+              Aceder ao meu Painel WEHOSTHERE →
+            </a>
+          </div>
+        </div>
+
+        <div style="background:#f9fafb;padding:22px 28px;border-top:1px solid #e5e7eb;text-align:center;">
+          <p style="color:#111827;font-weight:700;font-size:13px;margin:0 0 4px;">
+            Equipa WEHOSTHERE &mdash; Moçambique
+          </p>
+          <p style="color:#6b7280;font-size:12px;margin:0 0 12px;">
+            A apoiar a sua presença digital e os seus projetos todos os dias do ano.
+          </p>
+          <p style="color:#cbd5e1;font-size:11px;margin:0;">
+            info@wehosthere.com &bull; +258 84 833 5618 &bull; www.wehosthere.com
+          </p>
+        </div>
+
+      </div>`,
+  });
+}
+
 // --------------------------------------
 // Revista "Codando Histórias" - Submissões da Comunidade
 // --------------------------------------
