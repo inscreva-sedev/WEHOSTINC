@@ -207,6 +207,7 @@ export async function POST(req: NextRequest) {
       clientCompany: body.clientCompany ? String(body.clientCompany).trim() : undefined,
       clientWebsite: body.clientWebsite ? String(body.clientWebsite).trim() : undefined,
       scheduledAt,
+      timePending: Boolean(body.timePending),
       timezone: MAPUTO_TIMEZONE,
       durationMinutes: Number(body.durationMinutes) || 30,
       meetingType: body.meetingType || 'online',

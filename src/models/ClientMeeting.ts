@@ -20,6 +20,7 @@ export interface IClientMeeting extends Document {
   clientCompany?: string;
   clientWebsite?: string;
   scheduledAt: Date;
+  timePending?: boolean;
   timezone: string;
   durationMinutes: number;
   meetingType: MeetingType;
@@ -51,6 +52,7 @@ const ClientMeetingSchema = new Schema<IClientMeeting>(
     clientCompany: { type: String, trim: true },
     clientWebsite: { type: String, trim: true },
     scheduledAt: { type: Date, required: true },
+    timePending: { type: Boolean, default: false },
     timezone: { type: String, default: 'Africa/Maputo', trim: true },
     durationMinutes: { type: Number, default: 30, min: 5, max: 480 },
     meetingType: {

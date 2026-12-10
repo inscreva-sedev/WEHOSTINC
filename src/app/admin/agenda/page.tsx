@@ -66,6 +66,7 @@ interface ClientMeetingItem {
   clientCompany?: string;
   clientWebsite?: string;
   scheduledAt: string;
+  timePending?: boolean;
   timezone?: string;
   durationMinutes: number;
   meetingType: MeetingType;
@@ -301,6 +302,7 @@ export default function AdminAgendaPage() {
     clientCompany: '',
     clientWebsite: '',
     scheduledAt: '',
+    timePending: false,
     durationMinutes: 30,
     meetingType: 'online' as MeetingType,
     locationOrLink: '',
@@ -418,6 +420,7 @@ export default function AdminAgendaPage() {
       clientCompany: '',
       clientWebsite: '',
       scheduledAt: toMaputoDateTimeInputValue(baseDate),
+      timePending: false,
       durationMinutes: 30,
       meetingType: 'online',
       locationOrLink: '',
@@ -441,6 +444,7 @@ export default function AdminAgendaPage() {
       clientCompany: meeting.clientCompany || '',
       clientWebsite: meeting.clientWebsite || '',
       scheduledAt: toMaputoDateTimeInputValue(meeting.scheduledAt),
+      timePending: Boolean(meeting.timePending),
       durationMinutes: meeting.durationMinutes || 30,
       meetingType: meeting.meetingType || 'online',
       locationOrLink: meeting.locationOrLink || '',
@@ -1064,7 +1068,15 @@ export default function AdminAgendaPage() {
                         )}
                         <span className="inline-flex items-center gap-1.5 font-medium text-indigo-700">
                           <Clock className="h-4 w-4" />
-                          {formatDateTimePT(meeting.scheduledAt)} (Maputo • {meeting.durationMinutes} min)
+                          {meeting.timePending
+                            ? `${new Date(meeting.scheduledAt).toLocaleDateString('pt-PT', {
+                                timeZone: MAPUTO_TZ,
+                                weekday: 'short',
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                              })} • Hora por marcar`
+                            : `${formatDateTimePT(meeting.scheduledAt)} (Maputo • ${meeting.durationMinutes} min)`}
                         </span>
                         {meeting.clientPhone && (
                           <span className="inline-flex items-center gap-1 text-slate-600">
@@ -1402,6 +1414,15 @@ export default function AdminAgendaPage() {
                     onChange={(e) => setFormData({ ...formData, scheduledAt: e.target.value })}
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
+                  <label className="mt-1.5 inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={formData.timePending}
+                      onChange={(e) => setFormData({ ...formData, timePending: e.target.checked })}
+                      className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                    />
+                    <span>Hora ainda por marcar</span>
+                  </label>
                 </div>
 
                 <div>

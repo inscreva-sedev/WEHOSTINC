@@ -46,6 +46,7 @@ export async function PATCH(
       'status',
       'priority',
       'reminderMinutesBefore',
+      'timePending',
       'notes',
       'outcomeNotes',
     ] as const;
