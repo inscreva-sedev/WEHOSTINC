@@ -346,6 +346,7 @@ export default function AdminAgendaPage() {
   const [selectedDayKey, setSelectedDayKey] = useState<string | null>(null);
 
   const [showModal, setShowModal] = useState(false);
+  const [expandedMeetingId, setExpandedMeetingId] = useState<string | null>(null);
   const [editingMeeting, setEditingMeeting] = useState<ClientMeetingItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ClientMeetingItem | null>(null);
   const [toast, setToast] = useState<{ show: boolean; message: string; type: 'success' | 'error' | 'info' }>({
@@ -1350,266 +1351,357 @@ export default function AdminAgendaPage() {
             </button>
           </div>
         ) : viewMode !== 'reports' ? (
-          <div className="space-y-3">
-            {visibleMeetings.map((meeting) => {
-              const statusInfo = STATUS_CONFIG[meeting.status] || STATUS_CONFIG.agendada;
-              const priorityInfo = PRIORITY_CONFIG[meeting.priority] || PRIORITY_CONFIG.normal;
-              const typeInfo = TYPE_CONFIG[meeting.meetingType] || TYPE_CONFIG.online;
-              const categoryLabel =
-                CATEGORY_CONFIG[meeting.meetingCategory || 'reuniao_empresarial'] ||
-                'Reunião Empresarial';
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[980px] text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <th className="py-3 px-4">Data &amp; Hora (Maputo)</th>
+                    <th className="py-3 px-4">Compromisso</th>
+                    <th className="py-3 px-4">Participante / Empresa</th>
+                    <th className="py-3 px-4">Formato &amp; Estado</th>
+                    <th className="py-3 px-4">Lembretes (24h · 10h · 5h · 1h · 10m)</th>
+                    <th className="py-3 px-4 text-right">Ações</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
+                  {visibleMeetings.map((meeting) => {
+                    const statusInfo = STATUS_CONFIG[meeting.status] || STATUS_CONFIG.agendada;
+                    const priorityInfo = PRIORITY_CONFIG[meeting.priority] || PRIORITY_CONFIG.normal;
+                    const typeInfo = TYPE_CONFIG[meeting.meetingType] || TYPE_CONFIG.online;
+                    const categoryLabel =
+                      CATEGORY_CONFIG[meeting.meetingCategory || 'reuniao_empresarial'] ||
+                      'Reunião Empresarial';
 
-              const isPast = new Date(meeting.scheduledAt).getTime() < Date.now();
-              const isActive =
-                meeting.status === 'agendada' ||
-                meeting.status === 'confirmada' ||
-                meeting.status === 'adiada';
-              const isOverdue = isPast && isActive;
-              const hasUrl =
-                meeting.locationOrLink &&
-                (meeting.locationOrLink.startsWith('http://') ||
-                  meeting.locationOrLink.startsWith('https://'));
+                    const isPast = new Date(meeting.scheduledAt).getTime() < Date.now();
+                    const isActive =
+                      meeting.status === 'agendada' ||
+                      meeting.status === 'confirmada' ||
+                      meeting.status === 'adiada';
+                    const isOverdue = isPast && isActive && !meeting.timePending;
+                    const isExpanded = expandedMeetingId === meeting.id;
+                    const hasUrl =
+                      meeting.locationOrLink &&
+                      (meeting.locationOrLink.startsWith('http://') ||
+                        meeting.locationOrLink.startsWith('https://'));
 
-              return (
-                <div
-                  key={meeting.id}
-                  className={`bg-white rounded-2xl border p-4 shadow-2xs transition ${
-                    isOverdue ? 'border-red-300 bg-red-50/20' : 'border-slate-200'
-                  }`}
-                >
-                  <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
-                    <div className="space-y-2.5 flex-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${statusInfo.badge}`}
+                    const shortOffset = (m: number) =>
+                      m >= 60 ? `${Math.round(m / 60)}h` : `${m}m`;
+
+                    return (
+                      <React.Fragment key={meeting.id}>
+                        <tr
+                          onClick={() =>
+                            setExpandedMeetingId(isExpanded ? null : meeting.id)
+                          }
+                          className={`transition cursor-pointer ${
+                            isOverdue
+                              ? 'bg-red-50/40 hover:bg-red-50/70'
+                              : isExpanded
+                              ? 'bg-blue-50/30'
+                              : 'hover:bg-slate-50/80'
+                          }`}
                         >
-                          {statusInfo.label}
-                        </span>
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-purple-50 text-purple-800 border border-purple-200">
-                          <Briefcase className="h-3 w-3" />
-                          {categoryLabel}
-                        </span>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${priorityInfo.badge}`}
-                        >
-                          {priorityInfo.label}
-                        </span>
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700">
-                          {typeInfo.icon}
-                          {typeInfo.label}
-                        </span>
-                        {isOverdue && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-700">
-                            <AlertTriangle className="h-3 w-3" />
-                            Atrasada
-                          </span>
-                        )}
-                      </div>
-
-                      <h3 className="text-base sm:text-lg font-bold text-slate-900">
-                        {meeting.title}
-                      </h3>
-
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs sm:text-sm text-slate-600">
-                        <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
-                          <UserIcon className="h-4 w-4 text-blue-600" />
-                          {meeting.clientName}
-                        </span>
-                        {meeting.clientNationality && (
-                          <span className="inline-flex items-center gap-1 text-slate-600">
-                            <Flag className="h-3.5 w-3.5 text-slate-400" />
-                            {meeting.clientNationality}
-                          </span>
-                        )}
-                        {meeting.clientCompany && (
-                          <span className="inline-flex items-center gap-1 text-slate-600 font-medium">
-                            <Building2 className="h-3.5 w-3.5 text-slate-400" />
-                            {meeting.clientCompany}
-                          </span>
-                        )}
-                        <span className="inline-flex items-center gap-1.5 font-medium text-indigo-700">
-                          <Clock className="h-4 w-4" />
-                          {meeting.timePending
-                            ? `${new Date(meeting.scheduledAt).toLocaleDateString('pt-PT', {
+                          {/* Data & Hora */}
+                          <td className="py-3.5 px-4 align-top whitespace-nowrap">
+                            <div className="font-bold text-slate-900">
+                              {new Date(meeting.scheduledAt).toLocaleDateString('pt-PT', {
                                 timeZone: MAPUTO_TZ,
                                 weekday: 'short',
                                 day: '2-digit',
-                                month: 'short',
+                                month: '2-digit',
                                 year: 'numeric',
-                              })} • Hora por marcar`
-                            : `${formatDateTimePT(meeting.scheduledAt)} (Maputo • ${meeting.durationMinutes} min)`}
-                        </span>
-                        {meeting.clientPhone && (
-                          <span className="inline-flex items-center gap-1 text-slate-600">
-                            <Phone className="h-3.5 w-3.5 text-slate-400" />
-                            {meeting.clientPhone}
-                          </span>
-                        )}
-                        {meeting.clientEmail && (
-                          <span className="inline-flex items-center gap-1 text-slate-600">
-                            <Mail className="h-3.5 w-3.5 text-slate-400" />
-                            {meeting.clientEmail}
-                          </span>
-                        )}
-                      </div>
-
-                      {meeting.clientWebsite && (
-                        <div className="text-xs text-slate-600 flex items-center gap-1.5">
-                          <Globe className="h-3.5 w-3.5 text-blue-500 shrink-0" />
-                          <a
-                            href={meeting.clientWebsite}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-blue-600 hover:underline inline-flex items-center gap-1 truncate"
-                          >
-                            {meeting.clientWebsite}
-                            <ExternalLink className="h-3 w-3 shrink-0" />
-                          </a>
-                        </div>
-                      )}
-
-                      {meeting.locationOrLink && (
-                        <div className="text-xs text-slate-600 flex items-center gap-1.5">
-                          <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                          {hasUrl ? (
-                            <a
-                              href={meeting.locationOrLink}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-blue-600 hover:underline inline-flex items-center gap-1 truncate"
-                            >
-                              {meeting.locationOrLink}
-                              <ExternalLink className="h-3 w-3 shrink-0" />
-                            </a>
-                          ) : (
-                            <span>{meeting.locationOrLink}</span>
-                          )}
-                        </div>
-                      )}
-
-                      {meeting.notes && (
-                        <p className="text-xs sm:text-sm text-slate-600 bg-slate-50 border border-slate-200/70 rounded-xl p-2.5 whitespace-pre-line">
-                          {meeting.notes}
-                        </p>
-                      )}
-
-                      {meeting.outcomeNotes && (
-                        <p className="text-xs sm:text-sm text-emerald-900 bg-emerald-50 border border-emerald-200/70 rounded-xl p-2.5 whitespace-pre-line">
-                          <strong>Resultado / Próximos passos:</strong> {meeting.outcomeNotes}
-                        </p>
-                      )}
-
-                      {/* Histórico e programação dos 5 lembretes persistentes */}
-                      {meeting.reminders && meeting.reminders.length > 0 && (
-                        <div className="pt-1">
-                          <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wide mb-1.5 flex items-center gap-1">
-                            <Bell className="h-3 w-3 text-blue-500" />
-                            Lembretes Automáticos (Africa/Maputo)
-                          </p>
-                          <div className="flex flex-wrap gap-1.5">
-                            {meeting.reminders.map((rem) => {
-                              const badge =
-                                REMINDER_STATUS_BADGE[rem.status] || REMINDER_STATUS_BADGE.pending;
-                              return (
-                                <span
-                                  key={rem.id}
-                                  title={`Programado para: ${formatShortTimeMaputo(rem.scheduledFor)}${
-                                    rem.sentAt ? ` • Enviado em: ${formatShortTimeMaputo(rem.sentAt)}` : ''
-                                  }`}
-                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-semibold border ${badge.cls}`}
-                                >
-                                  <span>{rem.label}:</span>
-                                  <span>{badge.label}</span>
-                                  <span className="opacity-75">
-                                    ({formatShortTimeMaputo(rem.scheduledFor)})
-                                  </span>
+                              })}
+                            </div>
+                            {meeting.timePending ? (
+                              <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-100 text-amber-800">
+                                <Clock className="h-3 w-3" />
+                                Hora por marcar
+                              </span>
+                            ) : (
+                              <div className="text-xs font-semibold text-indigo-700 mt-0.5 flex items-center gap-1">
+                                <Clock className="h-3 w-3" />
+                                {toMaputoDateTimeInputValue(meeting.scheduledAt).slice(11, 16)}{' '}
+                                <span className="text-slate-400 font-normal">
+                                  ({meeting.durationMinutes}m)
                                 </span>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
-                    </div>
+                              </div>
+                            )}
+                          </td>
 
-                    {/* Ações */}
-                    <div className="flex flex-wrap lg:flex-col items-center lg:items-end gap-2 shrink-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {isActive && meeting.status !== 'confirmada' && (
-                          <button
-                            type="button"
-                            onClick={() => handleQuickStatus(meeting, 'confirmada')}
-                            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 cursor-pointer"
-                          >
-                            Confirmar
-                          </button>
-                        )}
-                        {isActive && (
-                          <button
-                            type="button"
-                            onClick={() => handleQuickStatus(meeting, 'concluida')}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
-                          >
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                            Concluir
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(meeting)}
-                          className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer"
-                          title="Editar"
-                        >
-                          <Edit className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTarget(meeting)}
-                          className="p-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer"
-                          title="Eliminar"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
+                          {/* Compromisso */}
+                          <td className="py-3.5 px-4 align-top max-w-[260px]">
+                            <div className="font-bold text-slate-900 leading-snug">
+                              {meeting.title}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-purple-50 text-purple-800 border border-purple-200/70">
+                                <Briefcase className="h-2.5 w-2.5" />
+                                {categoryLabel}
+                              </span>
+                              <span
+                                className={`text-[10px] px-2 py-0.5 rounded-md font-semibold ${priorityInfo.badge}`}
+                              >
+                                {priorityInfo.label}
+                              </span>
+                            </div>
+                          </td>
 
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {meeting.clientPhone && (
-                          <a
-                            href={`https://wa.me/${sanitizePhoneForWhatsApp(meeting.clientPhone)}?text=${encodeURIComponent(
-                              `Olá ${meeting.clientName}, confirmando o nosso compromisso "${meeting.title}" marcado para ${formatDateTimePT(meeting.scheduledAt)} (hora de Maputo).`
-                            )}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200"
+                          {/* Participante & Empresa */}
+                          <td className="py-3.5 px-4 align-top max-w-[240px]">
+                            <div className="font-semibold text-slate-900 flex items-center gap-1.5">
+                              <UserIcon className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                              <span className="truncate">{meeting.clientName}</span>
+                            </div>
+                            <div className="text-xs text-slate-600 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                              {meeting.clientCompany && (
+                                <span className="inline-flex items-center gap-1 font-medium text-slate-700">
+                                  <Building2 className="h-3 w-3 text-slate-400" />
+                                  {meeting.clientCompany}
+                                </span>
+                              )}
+                              {meeting.clientNationality && (
+                                <span className="inline-flex items-center gap-1 text-slate-500">
+                                  <Flag className="h-3 w-3 text-slate-400" />
+                                  {meeting.clientNationality}
+                                </span>
+                              )}
+                            </div>
+                            {meeting.clientWebsite && (
+                              <a
+                                href={meeting.clientWebsite}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                className="inline-flex items-center gap-1 text-[11px] text-blue-600 hover:underline mt-0.5 max-w-[220px] truncate"
+                              >
+                                <Globe className="h-3 w-3 shrink-0" />
+                                <span className="truncate">{meeting.clientWebsite}</span>
+                              </a>
+                            )}
+                          </td>
+
+                          {/* Formato & Estado */}
+                          <td className="py-3.5 px-4 align-top whitespace-nowrap">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${statusInfo.badge}`}
+                              >
+                                {statusInfo.label}
+                              </span>
+                              {isOverdue && (
+                                <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700">
+                                  <AlertTriangle className="h-3 w-3" />
+                                  Atrasada
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-slate-600">
+                              {typeInfo.icon}
+                              <span>{typeInfo.label}</span>
+                            </div>
+                          </td>
+
+                          {/* Lembretes */}
+                          <td className="py-3.5 px-4 align-top">
+                            {meeting.reminders && meeting.reminders.length > 0 ? (
+                              <div className="flex flex-wrap gap-1 max-w-[220px]">
+                                {meeting.reminders.map((rem) => {
+                                  const badge =
+                                    REMINDER_STATUS_BADGE[rem.status] ||
+                                    REMINDER_STATUS_BADGE.pending;
+                                  return (
+                                    <span
+                                      key={rem.id}
+                                      title={`${rem.label} • ${badge.label} (${formatShortTimeMaputo(
+                                        rem.scheduledFor
+                                      )})`}
+                                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${badge.cls}`}
+                                    >
+                                      {shortOffset(rem.offsetMinutes)}
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                            ) : (
+                              <span className="text-[11px] text-slate-400">—</span>
+                            )}
+                            {meeting.outcomeFeedback && meeting.status === 'concluida' && (
+                              <div className="mt-1">
+                                <span
+                                  className={`inline-block px-2 py-0.5 rounded text-[10px] font-semibold ${
+                                    FEEDBACK_LABELS[meeting.outcomeFeedback]?.cls ||
+                                    'bg-slate-100 text-slate-700'
+                                  }`}
+                                >
+                                  {FEEDBACK_LABELS[meeting.outcomeFeedback]?.label ||
+                                    meeting.outcomeFeedback}
+                                </span>
+                              </div>
+                            )}
+                          </td>
+
+                          {/* Ações */}
+                          <td
+                            className="py-3.5 px-4 align-top text-right whitespace-nowrap"
+                            onClick={(e) => e.stopPropagation()}
                           >
-                            <MessageCircle className="h-3.5 w-3.5" />
-                            WhatsApp
-                          </a>
+                            <div className="inline-flex items-center justify-end gap-1">
+                              {isActive && meeting.status !== 'confirmada' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleQuickStatus(meeting, 'confirmada')}
+                                  className="px-2 py-1 rounded-lg text-[11px] font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 cursor-pointer"
+                                  title="Confirmar presença"
+                                >
+                                  Confirmar
+                                </button>
+                              )}
+                              {isActive && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleQuickStatus(meeting, 'concluida')}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
+                                  title="Marcar como concluída"
+                                >
+                                  <CheckCircle2 className="h-3 w-3" />
+                                  Concluir
+                                </button>
+                              )}
+                              {meeting.clientPhone && (
+                                <a
+                                  href={`https://wa.me/${sanitizePhoneForWhatsApp(
+                                    meeting.clientPhone
+                                  )}?text=${encodeURIComponent(
+                                    `Olá ${meeting.clientName}, confirmando o nosso compromisso "${meeting.title}" marcado para ${formatDateTimePT(
+                                      meeting.scheduledAt
+                                    )} (hora de Maputo).`
+                                  )}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200"
+                                  title="Enviar WhatsApp"
+                                >
+                                  <MessageCircle className="h-3.5 w-3.5" />
+                                </a>
+                              )}
+                              <a
+                                href={buildGoogleCalendarUrl(meeting)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="p-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200"
+                                title="Adicionar ao Google Calendar"
+                              >
+                                <CalendarPlus className="h-3.5 w-3.5" />
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => downloadIcsFile(meeting)}
+                                className="p-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer"
+                                title="Baixar .ICS"
+                              >
+                                <Download className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openEditModal(meeting)}
+                                className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer"
+                                title="Editar"
+                              >
+                                <Edit className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeleteTarget(meeting)}
+                                className="p-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer"
+                                title="Eliminar"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+
+                        {/* Linha expandida com detalhes completos */}
+                        {isExpanded && (
+                          <tr className="bg-slate-50/70">
+                            <td colSpan={6} className="px-4 py-3 border-t border-slate-200/70">
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                                <div className="space-y-1.5">
+                                  {meeting.clientPhone && (
+                                    <p className="text-slate-700">
+                                      <strong>Telefone:</strong> {meeting.clientPhone}
+                                    </p>
+                                  )}
+                                  {meeting.clientEmail && (
+                                    <p className="text-slate-700">
+                                      <strong>Email:</strong> {meeting.clientEmail}
+                                    </p>
+                                  )}
+                                  {meeting.locationOrLink && (
+                                    <p className="text-slate-700">
+                                      <strong>Link / Local:</strong>{' '}
+                                      {hasUrl ? (
+                                        <a
+                                          href={meeting.locationOrLink}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="text-blue-600 hover:underline"
+                                        >
+                                          {meeting.locationOrLink}
+                                        </a>
+                                      ) : (
+                                        meeting.locationOrLink
+                                      )}
+                                    </p>
+                                  )}
+                                  {meeting.notes && (
+                                    <div className="bg-white border border-slate-200 rounded-xl p-2.5 text-slate-700 whitespace-pre-line">
+                                      <strong>Pauta / Notas:</strong> {meeting.notes}
+                                    </div>
+                                  )}
+                                  {meeting.outcomeNotes && (
+                                    <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-emerald-900 whitespace-pre-line">
+                                      <strong>Resultado:</strong> {meeting.outcomeNotes}
+                                    </div>
+                                  )}
+                                </div>
+
+                                <div>
+                                  <p className="font-bold text-slate-600 mb-1.5">
+                                    Detalhe dos Lembretes (Africa/Maputo):
+                                  </p>
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {(meeting.reminders || []).map((rem) => {
+                                      const badge =
+                                        REMINDER_STATUS_BADGE[rem.status] ||
+                                        REMINDER_STATUS_BADGE.pending;
+                                      return (
+                                        <span
+                                          key={rem.id}
+                                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border ${badge.cls}`}
+                                        >
+                                          {rem.label}: {badge.label} (
+                                          {formatShortTimeMaputo(rem.scheduledFor)})
+                                        </span>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
                         )}
-                        <a
-                          href={buildGoogleCalendarUrl(meeting)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200"
-                          title="Adicionar ao Google Calendar"
-                        >
-                          <CalendarPlus className="h-3.5 w-3.5" />
-                          Google Cal
-                        </a>
-                        <button
-                          type="button"
-                          onClick={() => downloadIcsFile(meeting)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer"
-                          title="Baixar arquivo .ics para calendário"
-                        >
-                          <Download className="h-3.5 w-3.5" />
-                          .ICS
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+                      </React.Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-500 flex items-center justify-between">
+              <span>Clique em qualquer linha para expandir pauta, contactos e horários exatos dos lembretes.</span>
+              <span>{visibleMeetings.length} compromisso(s) exibido(s)</span>
+            </div>
           </div>
         ) : null}
       </main>
