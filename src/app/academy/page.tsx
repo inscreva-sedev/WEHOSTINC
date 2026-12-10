@@ -296,10 +296,16 @@ export default function PublicAcademyPage() {
 
                       {/* Instructor info */}
                       <div className="mt-4 pt-3 border-t border-gray-100 flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-full bg-white border border-gray-200 p-0.5 overflow-hidden flex items-center justify-center shrink-0 shadow-xs">
+                        <div className="w-8 h-8 rounded-full bg-white border border-gray-200 p-0.5 overflow-hidden flex items-center justify-center shrink-0 shadow-sm">
                           <img
                             src={course.instructorAvatar || "/icon-192.png"}
-                            alt="WEHOSTHERE"
+                            alt={course.instructorName || "WEHOSTHERE"}
+                            onError={(e) => {
+                              if (!e.currentTarget.dataset.fallback) {
+                                e.currentTarget.dataset.fallback = "1";
+                                e.currentTarget.src = "/icon-192.png";
+                              }
+                            }}
                             className="w-full h-full object-cover rounded-full"
                           />
                         </div>

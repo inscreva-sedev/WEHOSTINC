@@ -384,6 +384,12 @@ export default function CourseDetailsPage() {
                   <img
                     src={course.instructorAvatar || "/icon-192.png"}
                     alt={course.instructorName || "WEHOSTHERE"}
+                    onError={(e) => {
+                      if (!e.currentTarget.dataset.fallback) {
+                        e.currentTarget.dataset.fallback = "1";
+                        e.currentTarget.src = "/icon-192.png";
+                      }
+                    }}
                     className="w-full h-full object-cover rounded-lg"
                   />
                 </div>
@@ -798,6 +804,12 @@ export default function CourseDetailsPage() {
                       <img
                         src={course.instructorAvatar || "/icon-192.png"}
                         alt={course.instructorName || "Formador"}
+                        onError={(e) => {
+                          if (!e.currentTarget.dataset.fallback) {
+                            e.currentTarget.dataset.fallback = "1";
+                            e.currentTarget.src = "/icon-192.png";
+                          }
+                        }}
                         className="w-full h-full object-cover rounded-xl group-hover:scale-105 transition"
                       />
                       <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition rounded-xl flex items-center justify-center text-white">
