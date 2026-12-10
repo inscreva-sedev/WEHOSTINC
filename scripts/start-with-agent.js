@@ -69,6 +69,36 @@ function callAgentCron() {
   req.end();
 }
 
+function callMeetingRemindersCron() {
+  const url = `http://127.0.0.1:${PORT}/api/cron/meeting-reminders`;
+  const req = http.request(
+    url,
+    {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${CRON_SECRET}`,
+        'User-Agent': 'Render-Internal-Cron/1.0',
+      },
+      timeout: 30000,
+    },
+    (res) => {
+      let data = '';
+      res.on('data', (chunk) => (data += chunk));
+      res.on('end', () => {
+        try {
+          const parsed = JSON.parse(data);
+          if (parsed?.sentCount > 0) {
+            console.log(`[Render Meeting Worker] ${parsed.sentCount} lembrete(s) de reunião enviado(s).`);
+          }
+        } catch { /* ignore */ }
+      });
+    }
+  );
+  req.on('error', () => {});
+  req.on('timeout', () => req.destroy());
+  req.end();
+}
+
 function waitForServerReady(retries = 30) {
   if (retries <= 0) {
     console.warn('[Render Runner] Servidor demorou a responder, iniciando timer de contingência...');
@@ -81,6 +111,8 @@ function waitForServerReady(retries = 30) {
       console.log(`[Render Runner] Next.js pronto na porta ${PORT}! Ativando Agente de E-mail automático a cada ${CHECK_INTERVAL_MS / 60000} minutos.`);
       setTimeout(callAgentCron, 25000);
       setInterval(callAgentCron, CHECK_INTERVAL_MS);
+      setTimeout(callMeetingRemindersCron, 30000);
+      setInterval(callMeetingRemindersCron, CHECK_INTERVAL_MS);
     } else {
       setTimeout(() => waitForServerReady(retries - 1), 2000);
     }

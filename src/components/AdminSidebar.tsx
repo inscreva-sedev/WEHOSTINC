@@ -7,7 +7,7 @@ import {
   ShoppingBag, Mail, LifeBuoy, Globe, ShieldCheck, Tag, ArrowUp, 
   ChevronLeft, ChevronRight, Menu, X, RefreshCw, Eye, EyeOff, 
   Wallet, Handshake, FileText, GraduationCap, MessageSquare, 
-  BookOpen, Settings, Compass, Search, Bot, Layers, Wrench
+  BookOpen, Settings, Compass, Search, Bot, Layers, Wrench, CalendarClock
 } from 'lucide-react';
 
 export interface AdminSidebarProps {
@@ -241,6 +241,7 @@ export default function AdminSidebar({
   ];
 
   const adminModules = [
+    { label: 'Agenda de Reuniões', href: '/admin/agenda', icon: CalendarClock, color: 'text-blue-600' },
     { label: 'Cashvibe (Crédito)', href: '/admin/cashvibe', icon: Wallet, color: 'text-emerald-600' },
     { label: 'Afiliados & Ganhos', href: '/admin/affiliates', icon: Handshake, color: 'text-blue-600' },
     { label: 'Faturas Emitidas', href: '/admin/faturas', icon: FileText, color: 'text-orange-600' },

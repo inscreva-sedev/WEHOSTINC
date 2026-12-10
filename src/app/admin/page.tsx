@@ -11,7 +11,7 @@ import {
   ShoppingBag, MessageSquare, ExternalLink, Trash2, LifeBuoy, Send, ShieldCheck, CheckCircle2, AlertCircle,
   Paperclip, FileText, Image as ImageIcon, Download, File, X, Loader2, Tag, Shield, AlertTriangle,
   Activity, Eye, EyeOff, Globe, Wifi, WifiOff, BarChart2, RefreshCw, UserPlus, Star, Plus, Edit, BookOpen, Bell, CreditCard, GraduationCap,
-  Handshake, MessageSquareHeart, Key, Wallet, Layers
+  Handshake, MessageSquareHeart, Key, Wallet, Layers, CalendarClock
 } from 'lucide-react';
 import { auth, User } from '@/lib/auth';
 import { dataManager, ServiceOrder, SupportTicket, TicketMessage, TicketAttachment, SecurityLog, SystemForRent, RentalRequest, SystemAccess, SocialProof } from '@/lib/data';
@@ -1774,6 +1774,15 @@ return (
             >
               <Home className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-gray-500" />
               <span className="hidden md:inline">Ver Site</span>
+            </Link>
+
+            <Link
+              href="/admin/agenda"
+              className="flex items-center space-x-1.5 text-blue-800 hover:text-blue-700 font-bold transition text-[10px] sm:text-xs sm:text-sm shrink-0 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-blue-50 border border-blue-200/80 shadow-2xs hover:bg-blue-100/70"
+              title="Agenda de Reuniões com Clientes"
+            >
+              <CalendarClock className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-blue-600" />
+              <span>Agenda</span>
             </Link>
 
             <Link
