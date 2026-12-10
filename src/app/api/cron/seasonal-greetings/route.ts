@@ -6,6 +6,7 @@ import {
   sendSeasonalGreetingEmail,
   SeasonalGreetingOccasion,
 } from '@/lib/sendgrid';
+import { sendPushToUser } from '@/lib/pushService';
 import { requireCronSecret } from '@/lib/serverAuth';
 
 export const dynamic = 'force-dynamic';
@@ -119,8 +120,24 @@ export async function GET(request: Request) {
       .lean();
 
     let sentCount = 0;
+    let pushSentCount = 0;
     let skippedAlreadySent = 0;
     const errors: Array<{ email: string; error: string }> = [];
+
+    const pushMessages: Record<SeasonalGreetingOccasion, { title: string; message: string }> = {
+      'family-day': {
+        title: 'Feliz Dia da Família! 🎄✨',
+        message: 'A equipa WEHOSTHERE deseja-lhe um Feliz Dia da Família com muita paz e alegria.',
+      },
+      'new-years-eve': {
+        title: `Feliz Virada de Ano! 🎆✨`,
+        message: `Obrigado por estar connosco em ${currentYear}. Desejamos-lhe uma excelente passagem de ano!`,
+      },
+      'new-year': {
+        title: `Feliz Ano Novo ${currentYear}! 🎉`,
+        message: `Que ${currentYear} seja um ano de grandes conquistas e sucesso para os seus projetos!`,
+      },
+    };
 
     for (const user of users as any[]) {
       const email = (user.email || '').trim().toLowerCase();
@@ -160,6 +177,18 @@ export async function GET(request: Request) {
         if (result.success) {
           alreadySentEmails.add(email);
           sentCount++;
+          // Enviar também notificação push se o utilizador tiver subscrição ativa
+          try {
+            const pushRes = await sendPushToUser(user._id?.toString() || email, {
+              title: pushMessages[occasion].title,
+              message: pushMessages[occasion].message,
+              url: '/dashboard',
+              tag: eventType,
+            });
+            if (pushRes.success && (pushRes.sentCount || 0) > 0) {
+              pushSentCount += pushRes.sentCount || 0;
+            }
+          } catch (_) {}
         } else {
           errors.push({ email, error: result.error || 'Falha ao enviar' });
         }
@@ -175,6 +204,7 @@ export async function GET(request: Request) {
       eventType,
       totalActiveUsers: users.length,
       sentCount,
+      pushSentCount,
       skippedAlreadySent,
       errorsCount: errors.length,
       errors: errors.slice(0, 20),

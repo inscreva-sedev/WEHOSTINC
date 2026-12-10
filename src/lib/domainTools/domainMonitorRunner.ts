@@ -112,7 +112,7 @@ export async function runDomainMonitorCheck(monitor: IDomainMonitor): Promise<ID
         link: '/tools?tool=monitoring',
         userEmail: monitor.ownerEmail,
       });
-    } catch {}
+    } catch { }
   }
 
   await monitor.save();

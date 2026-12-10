@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { Sparkles, X } from 'lucide-react';
 
 interface FestiveSeasonEffectProps {
@@ -418,6 +419,13 @@ export default function FestiveSeasonEffect({
               <span className="inline-block w-0.5 h-2.5 bg-blue-600 dark:bg-sky-400 ml-0.5 align-middle animate-pulse" />
             )}
           </p>
+          <Link
+            href="/#planos"
+            onClick={() => setVisible(false)}
+            className="inline-block mt-1 text-[10px] font-bold text-blue-600 hover:text-blue-800 dark:text-sky-400 dark:hover:text-sky-300 transition-colors"
+          >
+            Ver planos de fim de ano →
+          </Link>
         </div>
 
         <button
