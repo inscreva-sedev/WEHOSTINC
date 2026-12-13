@@ -3,6 +3,7 @@ import { connectDB } from '@/lib/mongodb';
 import { DnsZoneModel, DnsRecordModel } from '@/lib/models/DnsZone';
 import { canAccessDomain } from '@/lib/serverAuth';
 import { validateDnsRecord, displayName } from '@/lib/dnsZone';
+import { syncDnsZone } from '@/lib/dnsSync';
 
 function cleanDomain(raw: string): string {
   return String(raw || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '');
@@ -58,9 +59,12 @@ export async function POST(req: NextRequest, { params }: { params: { domain: str
       updatedAt: now,
     });
 
+    const sync = await syncDnsZone(domain);
+
     return NextResponse.json({
       success: true,
       record: { ...record.toObject(), fqdn: displayName(r.name, domain) },
+      dnsSync: sync,
     }, { status: 201 });
   } catch (error) {
     console.error('[DnsRecord POST] Erro:', error);

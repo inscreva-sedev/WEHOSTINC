@@ -3,6 +3,7 @@ import { connectDB } from '@/lib/mongodb';
 import { DnsRecordModel } from '@/lib/models/DnsZone';
 import { canAccessDomain } from '@/lib/serverAuth';
 import { validateDnsRecord, displayName } from '@/lib/dnsZone';
+import { syncDnsZone } from '@/lib/dnsSync';
 
 function cleanDomain(raw: string): string {
   return String(raw || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '');
@@ -47,9 +48,12 @@ export async function PATCH(req: NextRequest, { params }: { params: { domain: st
     ctx.record!.updatedAt = new Date().toISOString();
     await ctx.record!.save();
 
+    const sync = await syncDnsZone(domain);
+
     return NextResponse.json({
       success: true,
       record: { ...ctx.record!.toObject(), fqdn: displayName(r.name, domain) },
+      dnsSync: sync,
     });
   } catch (error) {
     console.error('[DnsRecord PATCH] Erro:', error);
@@ -66,7 +70,8 @@ export async function DELETE(req: NextRequest, { params }: { params: { domain: s
     if ('error' in ctx) return ctx.error;
 
     await DnsRecordModel.deleteOne({ id: params.recordId, domain });
-    return NextResponse.json({ success: true });
+    const sync = await syncDnsZone(domain);
+    return NextResponse.json({ success: true, dnsSync: sync });
   } catch (error) {
     console.error('[DnsRecord DELETE] Erro:', error);
     return NextResponse.json({ error: 'Erro ao eliminar registo DNS' }, { status: 500 });

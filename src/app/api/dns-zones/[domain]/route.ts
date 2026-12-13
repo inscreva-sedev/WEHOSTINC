@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import { DnsZoneModel, DnsRecordModel } from '@/lib/models/DnsZone';
 import { canAccessDomain } from '@/lib/serverAuth';
+import { getConfiguredDnsProvider } from '@/lib/dnsProviders/base';
+import { syncDnsZone } from '@/lib/dnsSync';
 
 function cleanDomain(raw: string): string {
   return String(raw || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '');
@@ -24,6 +26,7 @@ export async function GET(req: NextRequest, { params }: { params: { domain: stri
 
     // Auto-provisionar zona na primeira visita
     let zone: any = await DnsZoneModel.findOne({ domain }).lean();
+    let created = false;
     if (!zone) {
       await DnsZoneModel.create({
         id: `ZONE-${Date.now().toString(36).toUpperCase()}`,
@@ -31,14 +34,27 @@ export async function GET(req: NextRequest, { params }: { params: { domain: stri
         customerEmail: access.user.email.toLowerCase(),
       });
       zone = await DnsZoneModel.findOne({ domain }).lean();
+      created = true;
     }
 
     const records = await DnsRecordModel.find({ domain }).sort({ type: 1, name: 1 }).lean();
+
+    // Na primeira criação, publicar a zona (vazia) no provider configurado
+    if (created) {
+      syncDnsZone(domain).catch(() => {});
+    }
+
+    const provider = getConfiguredDnsProvider();
+    const nameservers = provider
+      ? provider.getNameservers()
+      : ['ns1.wehosthere.com', 'ns2.wehosthere.com'];
 
     return NextResponse.json({
       success: true,
       zone: { domain: zone.domain, status: zone.status, createdAt: zone.createdAt },
       records,
+      nameservers,
+      dnsProvider: provider ? provider.getProviderType() : null,
     });
   } catch (error) {
     console.error('[DnsZone GET] Erro:', error);

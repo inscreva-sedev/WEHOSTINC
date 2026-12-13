@@ -58,6 +58,9 @@ export default function DnsZonePage() {
   const [loading, setLoading] = useState(true);
   const [records, setRecords] = useState<DnsRecord[]>([]);
   const [zoneStatus, setZoneStatus] = useState<string>('active');
+  const [nameservers, setNameservers] = useState<string[]>(['ns1.wehosthere.com', 'ns2.wehosthere.com']);
+  const [dnsProvider, setDnsProvider] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
   const [toast, setToast] = useState<{ title?: string; message: string; type: 'success' | 'error' } | null>(null);
 
   const [showForm, setShowForm] = useState(false);
@@ -75,6 +78,8 @@ export default function DnsZonePage() {
       if (res.ok && data.success) {
         setRecords(data.records || []);
         setZoneStatus(data.zone?.status || 'active');
+        if (Array.isArray(data.nameservers) && data.nameservers.length > 0) setNameservers(data.nameservers);
+        setDnsProvider(data.dnsProvider || null);
       } else {
         setToast({ title: 'Erro', message: data.error || 'Não foi possível carregar a zona DNS.', type: 'error' });
       }
@@ -166,6 +171,25 @@ export default function DnsZonePage() {
       await load();
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleSync = async () => {
+    if (syncing) return;
+    setSyncing(true);
+    try {
+      const res = await fetch(`/api/dns-zones/${encodeURIComponent(domain)}/sync`, { method: 'POST' });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        soundEffects.playSuccessSound();
+        setToast({ title: 'Sincronizado', message: `Zona publicada em ${data.provider}.`, type: 'success' });
+      } else {
+        setToast({ title: 'Sync falhou', message: data.error || 'Não foi possível sincronizar.', type: 'error' });
+      }
+    } catch {
+      setToast({ title: 'Erro', message: 'Falha de comunicação.', type: 'error' });
+    } finally {
+      setSyncing(false);
     }
   };
 
@@ -276,13 +300,27 @@ export default function DnsZonePage() {
                 <h2 className="text-sm font-bold text-gray-900 flex items-center gap-2">
                   <Globe className="h-4 w-4 text-primary-600" /> Registos DNS ({records.length})
                 </h2>
-                {!showForm && zoneStatus === 'active' && (
-                  <button
-                    onClick={() => { setShowForm(true); setEditing(null); }}
-                    className="inline-flex items-center gap-1.5 bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold px-3 py-2 rounded-lg transition"
-                  >
-                    <Plus className="h-3.5 w-3.5" /> Adicionar
-                  </button>
+                {zoneStatus === 'active' && (
+                  <div className="flex items-center gap-2">
+                    {dnsProvider && (
+                      <button
+                        onClick={handleSync}
+                        disabled={syncing}
+                        className="inline-flex items-center gap-1.5 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-bold px-3 py-2 rounded-lg transition disabled:opacity-60"
+                        title={`Publicar zona em ${dnsProvider}`}
+                      >
+                        <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} /> {syncing ? 'A sincronizar...' : 'Sincronizar'}
+                      </button>
+                    )}
+                    {!showForm && (
+                      <button
+                        onClick={() => { setShowForm(true); setEditing(null); }}
+                        className="inline-flex items-center gap-1.5 bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold px-3 py-2 rounded-lg transition"
+                      >
+                        <Plus className="h-3.5 w-3.5" /> Adicionar
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
 
@@ -338,8 +376,14 @@ export default function DnsZonePage() {
 
             {/* Info nameservers */}
             <div className="bg-blue-50 border border-blue-200 rounded-2xl p-4 text-xs text-blue-900">
-              <p className="font-bold mb-1">Nameservers da zona</p>
-              <p>Esta zona será servida pelos nameservers da WEHOSTHERE. Se o domínio ainda aponta para outro provedor, configure no registador: <code className="bg-blue-100 px-1 rounded">ns1.wehosthere.com</code> e <code className="bg-blue-100 px-1 rounded">ns2.wehosthere.com</code>.</p>
+              <p className="font-bold mb-1">Nameservers da zona{dnsProvider ? ` (${dnsProvider})` : ''}</p>
+              <p className="mb-2">Configure estes nameservers no registador do domínio:</p>
+              <div className="flex flex-wrap gap-2">
+                {nameservers.map(ns => (
+                  <code key={ns} className="bg-blue-100 px-2 py-1 rounded font-mono">{ns}</code>
+                ))}
+              </div>
+              <p className="mt-2 text-blue-700">A propagação pode demorar até 48h. Enquanto o domínio não apontar para estes nameservers, os registos não têm efeito público.</p>
             </div>
           </div>
         </div>
