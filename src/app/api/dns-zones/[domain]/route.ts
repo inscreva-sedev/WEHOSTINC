@@ -47,7 +47,7 @@ export async function GET(req: NextRequest, { params }: { params: { domain: stri
     const provider = getConfiguredDnsProvider();
     const nameservers = provider
       ? provider.getNameservers()
-      : ['ns1.wehosthere.com', 'ns2.wehosthere.com'];
+      : ['ns1.desec.io', 'ns2.desec.org'];
 
     return NextResponse.json({
       success: true,

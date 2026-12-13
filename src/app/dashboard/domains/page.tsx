@@ -22,8 +22,8 @@ import Toast from '@/components/Toast';
 import DomainSearch from '@/components/DomainSearch';
 import { soundEffects } from '@/lib/soundEffects';
 
-const NS1 = 'ns1.wehosthere.com';
-const NS2 = 'ns2.wehosthere.com';
+// Fallback caso o provider DNS não esteja configurado
+const FALLBACK_NS = ['ns1.desec.io', 'ns2.desec.org'];
 
 export default function DomainsPage() {
   const router = useRouter();
@@ -32,6 +32,7 @@ export default function DomainsPage() {
   const [sites, setSites] = useState<Site[]>([]);
   const [loading, setLoading] = useState(true);
   const [copiedText, setCopiedText] = useState<string | null>(null);
+  const [dnsNameservers, setDnsNameservers] = useState<string[]>(FALLBACK_NS);
 
   // Celebration state (when admin approves domain/site)
   const [celebration, setCelebration] = useState<{ show: boolean; name: string } | null>(null);
@@ -91,6 +92,16 @@ export default function DomainsPage() {
 
     refreshSites(dataManager.getSites(currentUser.email));
     setLoading(false);
+
+    // Buscar nameservers reais do provider DNS configurado
+    fetch('/api/dns-config')
+      .then(r => r.json())
+      .then(d => {
+        if (d?.success && Array.isArray(d.nameservers) && d.nameservers.length > 0) {
+          setDnsNameservers(d.nameservers);
+        }
+      })
+      .catch(() => {});
 
     dataManager.fetchSitesAsync(currentUser.email).then(sites => refreshSites(sites));
 
@@ -336,7 +347,7 @@ export default function DomainsPage() {
                         )}
                       </div>
                       <div className="grid sm:grid-cols-2 gap-2">
-                        {[NS1, NS2].map((ns, i) => (
+                        {dnsNameservers.map((ns, i) => (
                           <div key={ns} className="flex items-center justify-between bg-white border border-gray-200 rounded-xl px-3 py-2">
                             <div>
                               <span className="text-[10px] text-gray-400 font-semibold block">NS{i + 1}</span>
@@ -390,7 +401,9 @@ export default function DomainsPage() {
               <ol className="space-y-1.5 text-xs text-blue-800 list-decimal list-inside">
                 <li>Aceda ao painel do seu registador de domínio (ex: GoDaddy, Namecheap, Joker.com)</li>
                 <li>Vá a <strong>DNS / Nameservers</strong> e escolha <strong>&quot;Usar nameservers personalizados&quot;</strong></li>
-                <li>Substitua pelos nossos: <code className="bg-blue-100 px-1 rounded font-mono">ns1.wehosthere.com</code> e <code className="bg-blue-100 px-1 rounded font-mono">ns2.wehosthere.com</code></li>
+                <li>Substitua pelos nossos:{' '}{dnsNameservers.map((ns, i) => (
+                  <span key={ns}>{i > 0 && ' e '}<code className="bg-blue-100 px-1 rounded font-mono">{ns}</code></span>
+                ))}</li>
                 <li>Guarde e aguarde até <strong>48 horas</strong> para a propagação completa</li>
               </ol>
             </div>

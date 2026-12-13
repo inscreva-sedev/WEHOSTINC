@@ -58,7 +58,7 @@ export default function DnsZonePage() {
   const [loading, setLoading] = useState(true);
   const [records, setRecords] = useState<DnsRecord[]>([]);
   const [zoneStatus, setZoneStatus] = useState<string>('active');
-  const [nameservers, setNameservers] = useState<string[]>(['ns1.wehosthere.com', 'ns2.wehosthere.com']);
+  const [nameservers, setNameservers] = useState<string[]>(['ns1.desec.io', 'ns2.desec.org']);
   const [dnsProvider, setDnsProvider] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [toast, setToast] = useState<{ title?: string; message: string; type: 'success' | 'error' } | null>(null);

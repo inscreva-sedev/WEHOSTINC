@@ -94,7 +94,8 @@ export class PowerDnsProvider implements DnsProvider {
     }
 
     // Criar zona nativa com SOA + NS
-    const soaContent = `ns1.wehosthere.com. hostmaster.wehosthere.com. 1 10800 3600 604800 3600`;
+    const mname = this.fqdn(this.defaultNs[0] || 'ns1.wehosthere.com');
+    const soaContent = `${mname} hostmaster.${zoneName} 1 10800 3600 604800 3600`;
     const nsRecords = this.defaultNs.map(ns => ({
       content: this.fqdn(ns),
       disabled: false,

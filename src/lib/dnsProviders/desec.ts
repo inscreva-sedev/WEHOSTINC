@@ -3,7 +3,7 @@
 
 import { CanonicalDnsRecord, DnsProvider, DnsProviderError } from './types';
 
-const DEFAULT_NS = ['ns1.desec.io', 'ns2.desec.io'];
+const DEFAULT_NS = ['ns1.desec.io', 'ns2.desec.org'];
 
 export class DeSecDnsProvider implements DnsProvider {
   private readonly baseUrl = 'https://desec.io/api/v1';

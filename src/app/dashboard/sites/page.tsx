@@ -349,23 +349,23 @@ export default function SitesPage() {
                         </div>
                         <div className="grid sm:grid-cols-2 gap-2">
                           <div className="flex items-center justify-between bg-white px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-mono">
-                            <span className="text-gray-800 font-bold">ns1.wehosthere.com</span>
+                            <span className="text-gray-800 font-bold">ns1.desec.io</span>
                             <button
                               type="button"
-                              onClick={() => copyToClipboard('ns1.wehosthere.com')}
+                              onClick={() => copyToClipboard('ns1.desec.io')}
                               className="text-primary-600 hover:text-primary-700 font-sans text-[11px] font-bold px-2 py-0.5 rounded bg-primary-50 hover:bg-primary-100 transition cursor-pointer"
                             >
-                              {copiedNS === 'ns1.wehosthere.com' ? 'Copiado ✓' : 'Copiar'}
+                              {copiedNS === 'ns1.desec.io' ? 'Copiado ✓' : 'Copiar'}
                             </button>
                           </div>
                           <div className="flex items-center justify-between bg-white px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-mono">
-                            <span className="text-gray-800 font-bold">ns2.wehosthere.com</span>
+                            <span className="text-gray-800 font-bold">ns2.desec.org</span>
                             <button
                               type="button"
-                              onClick={() => copyToClipboard('ns2.wehosthere.com')}
+                              onClick={() => copyToClipboard('ns2.desec.org')}
                               className="text-primary-600 hover:text-primary-700 font-sans text-[11px] font-bold px-2 py-0.5 rounded bg-primary-50 hover:bg-primary-100 transition cursor-pointer"
                             >
-                              {copiedNS === 'ns2.wehosthere.com' ? 'Copiado ✓' : 'Copiar'}
+                              {copiedNS === 'ns2.desec.org' ? 'Copiado ✓' : 'Copiar'}
                             </button>
                           </div>
                         </div>
@@ -414,7 +414,7 @@ export default function SitesPage() {
             <form onSubmit={handleAddSite} className="space-y-4">
               <div className="p-3 bg-gray-50 border border-gray-200 rounded-2xl">
                 <span className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-1">Apontar Domínio Existente</span>
-                <p className="text-[11px] text-gray-500">Se já comprou o seu domínio noutro fornecedor, insira-o abaixo e aponte os NameServers para <code className="bg-gray-200 px-1 py-0.5 rounded text-gray-900 font-bold">ns1.wehosthere.com</code> e <code className="bg-gray-200 px-1 py-0.5 rounded text-gray-900 font-bold">ns2.wehosthere.com</code>.</p>
+                <p className="text-[11px] text-gray-500">Se já comprou o seu domínio noutro fornecedor, insira-o abaixo e aponte os NameServers para <code className="bg-gray-200 px-1 py-0.5 rounded text-gray-900 font-bold">ns1.desec.io</code> e <code className="bg-gray-200 px-1 py-0.5 rounded text-gray-900 font-bold">ns2.desec.org</code>.</p>
               </div>
 
               <div>

@@ -33,7 +33,7 @@ import { useCurrency } from '@/context/CurrencyContext';
 const ADMIN_CANNED_RESPONSES = [
   {
     label: '✅ DNS Propagado',
-    text: 'Olá! Confirmamos que o seu domínio já se encontra devidamente apontado e propagado para os nossos NameServers oficiais (ns1.wehosthere.com e ns2.wehosthere.com). O seu serviço está 100% ativo.',
+    text: 'Olá! Confirmamos que o seu domínio já se encontra devidamente apontado e propagado para os nossos NameServers oficiais (ns1.desec.io e ns2.desec.org). O seu serviço está 100% ativo.',
     suggestedStatus: 'answered' as const
   },
   {
@@ -4119,9 +4119,9 @@ return (
                   <span className="text-blue-700">Use ao registrar domínios:</span>
                 </div>
                 <div className="flex items-center space-x-1.5 sm:space-x-2 font-mono font-bold text-blue-900 bg-white px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg border border-blue-200 text-[9px] sm:text-xs">
-                  <span>ns1.wehosthere.com</span>
+                  <span>ns1.desec.io</span>
                   <span className="text-gray-300">|</span>
-                  <span>ns2.wehosthere.com</span>
+                  <span>ns2.desec.org</span>
                 </div>
               </div>
 

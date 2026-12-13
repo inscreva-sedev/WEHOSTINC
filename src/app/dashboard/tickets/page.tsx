@@ -23,7 +23,7 @@ const CLIENT_TICKET_TEMPLATES = [
     subject: 'Apontamento de DNS e Propagação de NameServers',
     category: 'domain' as const,
     priority: 'medium' as const,
-    message: 'Olá, configurei o meu domínio na plataforma mas gostaria de confirmar se os NameServers ns1.wehosthere.com e ns2.wehosthere.com já propagaram corretamente.'
+    message: 'Olá, configurei o meu domínio na plataforma mas gostaria de confirmar se os NameServers ns1.desec.io e ns2.desec.org já propagaram corretamente.'
   },
   {
     title: '💳 Confirmação M-Pesa',

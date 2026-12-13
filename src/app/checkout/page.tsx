@@ -1900,26 +1900,26 @@ function CheckoutContent() {
                 <div className="flex items-center justify-between">
                   <span className="text-neutral-400">NS1</span>
                   <div className="flex items-center gap-2">
-                    <span className="text-neutral-900 font-semibold">ns1.wehosthere.com</span>
+                    <span className="text-neutral-900 font-semibold">ns1.desec.io</span>
                     <button
                       type="button"
-                      onClick={() => copyToClipboard('ns1.wehosthere.com')}
+                      onClick={() => copyToClipboard('ns1.desec.io')}
                       className="text-[10px] bg-neutral-100 hover:bg-neutral-200 text-neutral-800 px-2 py-0.5 rounded-md cursor-pointer transition font-sans font-semibold"
                     >
-                      {copiedNs === 'ns1.wehosthere.com' ? '✓' : 'Copiar'}
+                      {copiedNs === 'ns1.desec.io' ? '✓' : 'Copiar'}
                     </button>
                   </div>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-neutral-400">NS2</span>
                   <div className="flex items-center gap-2">
-                    <span className="text-neutral-900 font-semibold">ns2.wehosthere.com</span>
+                    <span className="text-neutral-900 font-semibold">ns2.desec.org</span>
                     <button
                       type="button"
-                      onClick={() => copyToClipboard('ns2.wehosthere.com')}
+                      onClick={() => copyToClipboard('ns2.desec.org')}
                       className="text-[10px] bg-neutral-100 hover:bg-neutral-200 text-neutral-800 px-2 py-0.5 rounded-md cursor-pointer transition font-sans font-semibold"
                     >
-                      {copiedNs === 'ns2.wehosthere.com' ? '✓' : 'Copiar'}
+                      {copiedNs === 'ns2.desec.org' ? '✓' : 'Copiar'}
                     </button>
                   </div>
                 </div>
