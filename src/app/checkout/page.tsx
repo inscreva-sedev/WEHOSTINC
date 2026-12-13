@@ -990,16 +990,20 @@ function CheckoutContent() {
       });
 
       const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || 'info@wehosthere.com';
-      const subject = `🛒 Novo Pedido: ${name} - ${serviceName}`;
-      const message = `Olá Administrador,\n\nNovo pedido recebido:\n\n• Cliente: ${name} (${email})\n• Telefone: ${ddi} ${phonePayment || whatsapp}\n• Serviço: ${serviceName}\n• Valor: ${grandTotal.toLocaleString('pt-MZ')} MZN\n• Método: ${paymentMethod}\n• Status: ${orderStatus}\n• Referência: ${paymentReference}\n• Data: ${new Date().toLocaleString('pt-MZ')}\n\nVerifique o pedido no painel admin.\nEquipe WEHOSTHERE`;
-
       fetch(apiEndpoint('/api/send-email'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          type: 'admin-notification',
           to: adminEmail,
-          subject,
-          text: message
+          userName: name,
+          clientEmail: email,
+          clientPhone: `${ddi} ${phonePayment || whatsapp}`,
+          serviceName,
+          amount: grandTotal,
+          paymentMethod,
+          status: orderStatus,
+          orderRef: paymentReference
         })
       }).catch(err => console.error('[Checkout] Erro ao notificar admin:', err));
 

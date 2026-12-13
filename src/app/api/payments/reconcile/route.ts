@@ -3,6 +3,7 @@ import { connectDB } from '@/lib/mongodb';
 import OrderModel from '@/lib/models/Order';
 import { kivora } from '@/lib/kivora';
 import { requireAdmin, requireCronSecret } from '@/lib/serverAuth';
+import { sendEmail } from '@/lib/sendgrid';
 
 // Sistema de reconciliação de pagamentos
 // Verifica pagamentos M-Pesa/eMola pendentes e reconcilia via Kivora
@@ -132,11 +133,7 @@ async function sendReconciliationNotification(
     const subject = 'Pagamento Confirmado - WEHOSTHERE (Reconciliação Automática)';
     const message = `Olá ${clientName},\n\nO seu pagamento de ${amount} MZN para "${serviceName}" foi confirmado automaticamente pelo nosso sistema.\n\nReferência: ${reference}\n\nO seu pedido está sendo processado.\n\nObrigado pela preferência!\nEquipe WEHOSTHERE`;
 
-    await fetch(`${process.env.NEXT_PUBLIC_SITE_URL || ''}/api/send-email`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ to: email, subject, text: message })
-    });
+    await sendEmail({ to: email, subject, text: message });
 
     console.log(`[PAYMENT RECONCILIATION] Notificação enviada para ${email}`);
   } catch (error) {
