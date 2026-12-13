@@ -110,6 +110,21 @@ const nextConfig = {
   },
   async headers() {
     return [
+      // Verificação Universal Links (iOS) e Digital Asset Links (Android)
+      {
+        source: '/.well-known/apple-app-site-association',
+        headers: [
+          { key: 'Content-Type', value: 'application/json' },
+          { key: 'Cache-Control', value: 'public, max-age=3600' },
+        ],
+      },
+      {
+        source: '/.well-known/assetlinks.json',
+        headers: [
+          { key: 'Content-Type', value: 'application/json' },
+          { key: 'Cache-Control', value: 'public, max-age=3600' },
+        ],
+      },
       // CORS para APIs
       {
         source: '/api/:path*',

@@ -21,6 +21,7 @@ import ScrollRevealHeading from '@/components/ScrollRevealHeading';
 import BackToTopBar from '@/components/BackToTopBar';
 import AffiliateFloatingPromo from '@/components/AffiliateFloatingPromo';
 import AnimatedMeshGradient from '@/components/AnimatedMeshGradient';
+import Toast from '@/components/Toast';
 import { soundEffects } from '@/lib/soundEffects';
 
 export default function Home() {
@@ -37,6 +38,7 @@ export default function Home() {
   const [isPaused, setIsPaused] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const [appComingSoonMsg, setAppComingSoonMsg] = useState<string | null>(null);
 
   // Alternância dinâmica automática de períodos e cartões de planos (Opção 3 Combo)
   useEffect(() => {
@@ -559,6 +561,11 @@ export default function Home() {
                 </button>
               </div>
             </div>
+            {appComingSoonMsg && (
+              <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-600/20 border border-blue-400/40 text-blue-200 text-xs font-semibold animate-pulse">
+                <span>⏳ {appComingSoonMsg}</span>
+              </div>
+            )}
           </div>
 
           <div className="grid md:grid-cols-3 gap-4 sm:gap-8 items-stretch">
@@ -871,6 +878,11 @@ export default function Home() {
                 </Link>
               </div>
             </div>
+            {appComingSoonMsg && (
+              <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-600/20 border border-blue-400/40 text-blue-200 text-xs font-semibold animate-pulse">
+                <span>⏳ {appComingSoonMsg}</span>
+              </div>
+            )}
           </div>
         </div>
       </section>
@@ -1418,7 +1430,11 @@ export default function Home() {
                   onClick={(e) => {
                     if (!process.env.NEXT_PUBLIC_APP_STORE_URL) {
                       e.preventDefault();
-                      window.dispatchEvent(new CustomEvent('wehost:pwa-install'));
+                      setAppComingSoonMsg(
+                        language === 'en'
+                          ? 'Coming soon on the App Store!'
+                          : 'Brevemente disponível na App Store!'
+                      );
                     }
                   }}
                   aria-label="Download on the App Store"
@@ -1440,7 +1456,11 @@ export default function Home() {
                   onClick={(e) => {
                     if (!process.env.NEXT_PUBLIC_PLAY_STORE_URL) {
                       e.preventDefault();
-                      window.dispatchEvent(new CustomEvent('wehost:pwa-install'));
+                      setAppComingSoonMsg(
+                        language === 'en'
+                          ? 'Coming soon on Google Play!'
+                          : 'Brevemente disponível no Google Play!'
+                      );
                     }
                   }}
                   aria-label="Get it on Google Play"
@@ -1459,6 +1479,11 @@ export default function Home() {
                 </a>
               </div>
             </div>
+            {appComingSoonMsg && (
+              <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-600/20 border border-blue-400/40 text-blue-200 text-xs font-semibold animate-pulse">
+                <span>⏳ {appComingSoonMsg}</span>
+              </div>
+            )}
           </div>
 
           <div className="border-t border-slate-800/80 mt-6 sm:mt-8 pt-6 sm:pt-8 text-center text-slate-400 text-[11.5px] lg:text-[12px] font-medium">
@@ -1469,6 +1494,15 @@ export default function Home() {
 
       {/* Barra Branca no Final da Página Inspirada em Voltar ao Topo */}
       <BackToTopBar />
+
+      {appComingSoonMsg && (
+        <Toast
+          type="info"
+          message={appComingSoonMsg}
+          duration={3500}
+          onClose={() => setAppComingSoonMsg(null)}
+        />
+      )}
 
       {/* Virtual Assistant */}
       <VirtualAssistant />

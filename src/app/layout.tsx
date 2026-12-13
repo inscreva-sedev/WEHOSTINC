@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Poppins } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
@@ -119,6 +119,13 @@ export const metadata: Metadata = {
     'msvalidate.01': 'D4BB59AFE8DE80471DF0E7FC4E0A9B87',
   },
   category: 'technology',
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#2563eb',
 };
 
 import { LanguageProvider } from "@/context/LanguageContext";

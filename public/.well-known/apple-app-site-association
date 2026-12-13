@@ -1,0 +1,14 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "SUBSTITUIR_TEAM_ID.com.wehosthere.app",
+        "paths": ["*"]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": ["SUBSTITUIR_TEAM_ID.com.wehosthere.app"]
+  }
+}

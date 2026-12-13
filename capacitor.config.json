@@ -1,0 +1,35 @@
+{
+  "appId": "com.wehosthere.app",
+  "appName": "WEHOSTHERE",
+  "webDir": "public",
+  "server": {
+    "url": "https://www.wehosthere.com",
+    "cleartext": false,
+    "allowNavigation": [
+      "www.wehosthere.com",
+      "wehosthere.com",
+      "accounts.google.com"
+    ]
+  },
+  "ios": {
+    "contentInset": "automatic",
+    "allowsLinkPreview": false,
+    "scheme": "WEHOSTHERE"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1800,
+      "backgroundColor": "#2563eb",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "style": "LIGHT",
+      "backgroundColor": "#2563eb"
+    }
+  }
+}

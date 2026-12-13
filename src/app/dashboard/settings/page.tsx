@@ -569,7 +569,7 @@ export default function SettingsPage() {
             </div>
 
             {/* Danger Zone */}
-            <div className="bg-red-50 border border-red-200 rounded-xl p-6">
+            <div id="excluir-conta" className="bg-red-50 border border-red-200 rounded-xl p-6 scroll-mt-24">
               <div className="flex items-center space-x-4 mb-4">
                 <div className="bg-red-100 p-3 rounded-lg">
                   <Key className="h-6 w-6 text-red-600" />
