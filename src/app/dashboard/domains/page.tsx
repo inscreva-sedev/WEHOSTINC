@@ -7,7 +7,7 @@ import { useSession } from 'next-auth/react';
 import {
   Globe, Plus, Copy, CheckCircle, Clock, XCircle,
   ExternalLink, ShieldCheck, AlertTriangle, RefreshCw,
-  Server, ArrowRight, Info, Trash2, Search, Sparkles
+  Server, ArrowRight, ArrowRightLeft, Info, Trash2, Search, Sparkles, Network
 } from 'lucide-react';
 import { auth, User } from '@/lib/auth';
 import { dataManager, Site } from '@/lib/data';
@@ -223,14 +223,24 @@ export default function DomainsPage() {
                   Lista de domínios activos, NameServers e estado de aprovação
                 </p>
               </div>
-              <Link
-                href="/dashboard/sites"
-                className="inline-flex items-center justify-center space-x-1.5 bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs px-3 sm:px-4 py-2.5 rounded-xl transition shadow-sm whitespace-nowrap"
-              >
-                <Plus className="h-4 w-4 shrink-0" />
-                <span className="hidden sm:inline">+ Apontar Domínio Existente</span>
-                <span className="inline sm:hidden">+ Apontar Domínio</span>
-              </Link>
+              <div className="flex items-center space-x-2 shrink-0">
+                <Link
+                  href="/dashboard/domains/transfer"
+                  className="inline-flex items-center justify-center space-x-1.5 bg-white border border-primary-200 text-primary-700 hover:bg-primary-50 font-bold text-xs px-3 sm:px-4 py-2.5 rounded-xl transition shadow-sm whitespace-nowrap"
+                >
+                  <ArrowRightLeft className="h-4 w-4 shrink-0" />
+                  <span className="hidden sm:inline">Transferir Domínio</span>
+                  <span className="inline sm:hidden">Transferir</span>
+                </Link>
+                <Link
+                  href="/dashboard/sites"
+                  className="inline-flex items-center justify-center space-x-1.5 bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs px-3 sm:px-4 py-2.5 rounded-xl transition shadow-sm whitespace-nowrap"
+                >
+                  <Plus className="h-4 w-4 shrink-0" />
+                  <span className="hidden sm:inline">+ Apontar Domínio Existente</span>
+                  <span className="inline sm:hidden">+ Apontar Domínio</span>
+                </Link>
+              </div>
             </div>
 
             {/* Lista de Domínios */}
@@ -274,6 +284,13 @@ export default function DomainsPage() {
                           <ExternalLink className="h-3.5 w-3.5" />
                           <span>Visitar</span>
                         </a>
+                        <Link
+                          href={`/dashboard/domains/${encodeURIComponent(site.domain)}/dns`}
+                          className="inline-flex items-center space-x-1 text-xs font-semibold text-gray-600 hover:text-primary-600 bg-gray-50 px-3 py-1.5 rounded-lg border border-gray-200 transition"
+                        >
+                          <Network className="h-3.5 w-3.5" />
+                          <span>DNS</span>
+                        </Link>
                         <Link
                           href="/dashboard/email"
                           className="inline-flex items-center space-x-1 text-xs font-semibold text-gray-600 hover:text-primary-600 bg-gray-50 px-3 py-1.5 rounded-lg border border-gray-200 transition"
