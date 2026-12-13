@@ -2,6 +2,8 @@
 // DNS_PROVIDER=desec | powerdns | none (default: none - registos ficam só na MongoDB)
 
 import { DnsProvider } from './types';
+import { DeSecDnsProvider } from './desec';
+import { PowerDnsProvider } from './powerdns';
 
 let cached: DnsProvider | null | undefined;
 
@@ -9,19 +11,20 @@ export function getDnsProvider(): DnsProvider | null {
   if (cached !== undefined) return cached;
 
   const type = (process.env.DNS_PROVIDER || 'none').trim().toLowerCase();
-  switch (type) {
-    case 'desec': {
-      const { DeSecDnsProvider } = require('./desec');
-      cached = new DeSecDnsProvider();
-      break;
+  try {
+    switch (type) {
+      case 'desec':
+        cached = new DeSecDnsProvider();
+        break;
+      case 'powerdns':
+        cached = new PowerDnsProvider();
+        break;
+      default:
+        cached = null;
     }
-    case 'powerdns': {
-      const { PowerDnsProvider } = require('./powerdns');
-      cached = new PowerDnsProvider();
-      break;
-    }
-    default:
-      cached = null;
+  } catch (err) {
+    console.error('[DnsProvider] Falha ao instanciar provider:', err);
+    cached = null;
   }
   return cached || null;
 }

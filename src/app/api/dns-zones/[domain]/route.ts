@@ -28,13 +28,21 @@ export async function GET(req: NextRequest, { params }: { params: { domain: stri
     let zone: any = await DnsZoneModel.findOne({ domain }).lean();
     let created = false;
     if (!zone) {
-      await DnsZoneModel.create({
-        id: `ZONE-${Date.now().toString(36).toUpperCase()}`,
-        domain,
-        customerEmail: access.user.email.toLowerCase(),
-      });
+      try {
+        await DnsZoneModel.create({
+          id: `ZONE-${Date.now().toString(36).toUpperCase()}`,
+          domain,
+          customerEmail: access.user.email.toLowerCase(),
+        });
+        created = true;
+      } catch (err: any) {
+        // E11000 = zona já existe (criação concorrente) - continuar com a existente
+        if (err?.code !== 11000) throw err;
+      }
       zone = await DnsZoneModel.findOne({ domain }).lean();
-      created = true;
+    }
+    if (!zone) {
+      return NextResponse.json({ error: 'Falha ao provisionar zona DNS' }, { status: 500 });
     }
 
     const records = await DnsRecordModel.find({ domain }).sort({ type: 1, name: 1 }).lean();
