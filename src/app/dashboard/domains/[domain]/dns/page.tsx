@@ -6,7 +6,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import {
   ArrowLeft, Globe, Plus, RefreshCw, Trash2, Edit3, Check, X,
-  Network, AlertTriangle, Clock, Copy, CheckCircle
+  Network, AlertTriangle, Clock, Copy, CheckCircle, Download, ExternalLink, ShieldCheck
 } from 'lucide-react';
 import { auth, User } from '@/lib/auth';
 import DashboardNav from '@/components/DashboardNav';
@@ -26,6 +26,75 @@ interface DnsRecord {
   fqdn?: string;
 }
 
+interface PublicDnsRecord {
+  host: string;
+  type: string;
+  value: string;
+  ttl: number | null;
+  priority?: number | null;
+}
+
+const IMPORTABLE_TYPES = new Set(['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'SRV', 'CAA']);
+
+function normalizeNs(ns: string): string {
+  return String(ns || '').trim().toLowerCase().replace(/\.+$/, '');
+}
+
+function toImportPayload(
+  r: PublicDnsRecord,
+  zoneDomain: string
+): { type: string; name: string; content: string; ttl: number } | null {
+  const type = String(r.type || '').toUpperCase();
+  if (!IMPORTABLE_TYPES.has(type)) return null;
+
+  const host = normalizeNs(r.host || zoneDomain);
+  let name = '@';
+  if (host && host !== zoneDomain && host.endsWith(`.${zoneDomain}`)) {
+    name = host.slice(0, -(zoneDomain.length + 1));
+  }
+
+  let content = String(r.value || '').trim();
+  if (!content) return null;
+
+  switch (type) {
+    case 'A':
+    case 'AAAA':
+    case 'TXT':
+      break;
+    case 'CNAME':
+      content = normalizeNs(content);
+      break;
+    case 'MX': {
+      const hostVal = normalizeNs(content);
+      const prio = typeof r.priority === 'number' && r.priority >= 0 ? r.priority : 10;
+      content = `${prio} ${hostVal}`;
+      break;
+    }
+    case 'SRV': {
+      const match = content.match(/^([^:\s]+):(\d+)\s*\(weight\s+(\d+)\)$/i);
+      if (!match) return null;
+      const prio = typeof r.priority === 'number' && r.priority >= 0 ? r.priority : 0;
+      content = `${prio} ${match[3]} ${match[2]} ${normalizeNs(match[1])}`;
+      break;
+    }
+    case 'CAA': {
+      const match = content.match(/^(0|128)\s+(issue|issuewild|iodef)\s+(.+)$/i);
+      if (!match) return null;
+      content = `${match[2].toLowerCase()} ${match[1]} ${match[3].trim()}`;
+      break;
+    }
+    default:
+      return null;
+  }
+
+  const ttl = Math.min(Math.max(Number(r.ttl) || 3600, 60), 86400);
+  return { type, name, content, ttl };
+}
+
+function recordDedupKey(r: { type: string; name: string; content: string }): string {
+  return `${r.type.toUpperCase()}|${(r.name || '@').toLowerCase()}|${r.content.trim().toLowerCase()}`;
+}
+
 const TYPE_COLORS: Record<string, string> = {
   A: 'bg-blue-100 text-blue-700',
   AAAA: 'bg-cyan-100 text-cyan-700',
@@ -33,6 +102,7 @@ const TYPE_COLORS: Record<string, string> = {
   MX: 'bg-amber-100 text-amber-800',
   TXT: 'bg-gray-100 text-gray-700',
   NS: 'bg-emerald-100 text-emerald-700',
+  SOA: 'bg-slate-100 text-slate-700',
   SRV: 'bg-pink-100 text-pink-700',
   CAA: 'bg-orange-100 text-orange-700',
 };
@@ -70,6 +140,34 @@ export default function DnsZonePage() {
   const [deleteTarget, setDeleteTarget] = useState<DnsRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const [publicRecords, setPublicRecords] = useState<PublicDnsRecord[]>([]);
+  const [publicProvider, setPublicProvider] = useState<string | null>(null);
+  const [publicLoading, setPublicLoading] = useState(false);
+  const [publicError, setPublicError] = useState<string | null>(null);
+  const [publicCheckedAt, setPublicCheckedAt] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+
+  const loadPublicDns = useCallback(async () => {
+    if (!domain) return;
+    setPublicLoading(true);
+    setPublicError(null);
+    try {
+      const res = await fetch(`/api/tools/dns?domain=${encodeURIComponent(domain)}&type=ALL`);
+      const json = await res.json();
+      if (res.ok && json.success && json.data) {
+        setPublicRecords(Array.isArray(json.data.records) ? json.data.records : []);
+        setPublicProvider(json.data.provider || null);
+        setPublicCheckedAt(json.data.checkedAt || new Date().toISOString());
+      } else {
+        setPublicError(json.error || 'Não foi possível consultar o DNS público.');
+      }
+    } catch {
+      setPublicError('Falha ao consultar o DNS público.');
+    } finally {
+      setPublicLoading(false);
+    }
+  }, [domain]);
 
   const load = useCallback(async () => {
     try {
@@ -110,7 +208,8 @@ export default function DnsZonePage() {
     if (auth.isAdminUser(currentUser) && !auth.isClientViewActive()) { router.push('/admin'); return; }
     setUser(currentUser);
     load();
-  }, [router, session, status, load]);
+    loadPublicDns();
+  }, [router, session, status, load, loadPublicDns]);
 
   const resetForm = () => {
     setForm({ type: 'A', name: '@', content: '', ttl: '3600' });
@@ -193,6 +292,71 @@ export default function DnsZonePage() {
     }
   };
 
+  const handleImportPublic = async () => {
+    if (importing || zoneStatus !== 'active') return;
+    const existingKeys = new Set(records.map(r => recordDedupKey(r)));
+    const candidates = publicRecords
+      .map(r => toImportPayload(r, domain))
+      .filter((p): p is { type: string; name: string; content: string; ttl: number } => p !== null);
+
+    const seenBatch = new Set<string>();
+    const toCreate = candidates.filter(p => {
+      const key = recordDedupKey(p);
+      if (existingKeys.has(key) || seenBatch.has(key)) return false;
+      seenBatch.add(key);
+      return true;
+    });
+
+    if (toCreate.length === 0) {
+      setToast({
+        title: 'Nada para importar',
+        message: 'Todos os registos públicos compatíveis já existem nesta zona.',
+        type: 'success',
+      });
+      return;
+    }
+
+    setImporting(true);
+    let imported = 0;
+    let failed = 0;
+    try {
+      for (const rec of toCreate) {
+        try {
+          const res = await fetch(`/api/dns-zones/${encodeURIComponent(domain)}/records`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(rec),
+          });
+          const data = await res.json();
+          if (res.ok && data.success) imported += 1;
+          else failed += 1;
+        } catch {
+          failed += 1;
+        }
+      }
+
+      if (imported > 0) {
+        soundEffects.playSuccessSound();
+        await load();
+      } else {
+        soundEffects.playErrorSound();
+      }
+
+      const skipped = candidates.length - toCreate.length;
+      const parts = [`${imported} importado${imported === 1 ? '' : 's'}`];
+      if (skipped > 0) parts.push(`${skipped} já existiam`);
+      if (failed > 0) parts.push(`${failed} falharam`);
+
+      setToast({
+        title: imported > 0 ? 'Importação concluída' : 'Falha na importação',
+        message: parts.join(', ') + '.',
+        type: imported > 0 ? 'success' : 'error',
+      });
+    } finally {
+      setImporting(false);
+    }
+  };
+
   const copyText = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
     soundEffects.playCopySound();
@@ -204,6 +368,34 @@ export default function DnsZonePage() {
   if (!user) return null;
 
   const needsPriority = form.type === 'MX' || form.type === 'SRV';
+
+  const publicNs = Array.from(
+    new Set(
+      publicRecords
+        .filter(r => r.type === 'NS')
+        .map(r => normalizeNs(r.value))
+        .filter(Boolean)
+    )
+  );
+  const targetNs = nameservers.map(normalizeNs).filter(Boolean);
+  const matchedNsCount = publicNs.filter(ns => targetNs.includes(ns)).length;
+  const delegationStatus: 'loading' | 'delegated' | 'partial' | 'external' | 'unknown' =
+    publicLoading && publicNs.length === 0
+      ? 'loading'
+      : publicNs.length === 0
+        ? 'unknown'
+        : matchedNsCount === publicNs.length && matchedNsCount > 0
+          ? 'delegated'
+          : matchedNsCount > 0
+            ? 'partial'
+            : 'external';
+
+  const existingRecordKeys = new Set(records.map(r => recordDedupKey(r)));
+  const importableCount = publicRecords
+    .map(r => toImportPayload(r, domain))
+    .filter((p): p is { type: string; name: string; content: string; ttl: number } => {
+      return p !== null && !existingRecordKeys.has(recordDedupKey(p));
+    }).length;
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -230,6 +422,74 @@ export default function DnsZonePage() {
               </p>
             </div>
 
+            {/* Delegation status banner */}
+            <div className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+              delegationStatus === 'delegated'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                : delegationStatus === 'partial' || delegationStatus === 'external'
+                  ? 'bg-amber-50 border-amber-200 text-amber-900'
+                  : 'bg-gray-50 border-gray-200 text-gray-700'
+            }`}>
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  {delegationStatus === 'delegated' ? (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full">
+                      <ShieldCheck className="h-3.5 w-3.5" /> Delegado à WeHostHere
+                    </span>
+                  ) : delegationStatus === 'partial' ? (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full">
+                      <AlertTriangle className="h-3.5 w-3.5" /> Delegação parcial
+                    </span>
+                  ) : delegationStatus === 'external' ? (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full">
+                      <ExternalLink className="h-3.5 w-3.5" /> Gerido noutro provedor
+                    </span>
+                  ) : delegationStatus === 'loading' ? (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold bg-gray-200 text-gray-700 px-2.5 py-1 rounded-full">
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin" /> A verificar nameservers atuais...
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold bg-gray-200 text-gray-700 px-2.5 py-1 rounded-full">
+                      <Globe className="h-3.5 w-3.5" /> Nameservers não detetados
+                    </span>
+                  )}
+                  {publicCheckedAt && (
+                    <span className="text-[11px] opacity-75">
+                      Verificado às {new Date(publicCheckedAt).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  )}
+                </div>
+                {publicNs.length > 0 ? (
+                  <p className="text-xs">
+                    <span className="font-semibold">NS ativos agora:</span>{' '}
+                    {publicNs.map(ns => (
+                      <code key={ns} className="inline-block bg-white/70 border border-current/15 px-1.5 py-0.5 rounded font-mono text-[11px] mr-1 mt-0.5">
+                        {ns}
+                      </code>
+                    ))}
+                  </p>
+                ) : !publicLoading ? (
+                  <p className="text-xs opacity-80">
+                    {publicError || 'Não foi possível detetar os nameservers públicos deste domínio neste momento.'}
+                  </p>
+                ) : null}
+                {delegationStatus === 'external' && (
+                  <p className="text-[11px] opacity-90">
+                    Os registos abaixo na tabela &quot;Registos DNS&quot; só ficam ativos na internet quando mudar os nameservers no registador para os NS da zona. Pode importar os registos públicos atuais antes da migração.
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={loadPublicDns}
+                disabled={publicLoading}
+                className="self-start sm:self-center inline-flex items-center gap-1.5 bg-white hover:bg-gray-50 border border-gray-300 text-gray-700 text-xs font-bold px-3 py-2 rounded-lg transition disabled:opacity-60 shrink-0"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${publicLoading ? 'animate-spin' : ''}`} />
+                Verificar DNS
+              </button>
+            </div>
+
             {zoneStatus === 'suspended' && (
               <div className="bg-red-50 border border-red-200 rounded-2xl p-4 flex items-start gap-3">
                 <AlertTriangle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
@@ -249,7 +509,7 @@ export default function DnsZonePage() {
                       onChange={e => setForm(f => ({ ...f, type: e.target.value }))}
                       className="w-full border border-gray-300 rounded-lg px-2.5 py-2 text-sm bg-white"
                     >
-                      {Object.keys(TYPE_COLORS).map(t => <option key={t} value={t}>{t}</option>)}
+                      {Object.keys(TYPE_COLORS).filter(t => t !== 'SOA').map(t => <option key={t} value={t}>{t}</option>)}
                     </select>
                   </div>
                   <div>
@@ -371,6 +631,107 @@ export default function DnsZonePage() {
                     </tbody>
                   </table>
                 </div>
+              )}
+            </div>
+
+            {/* Public live DNS records (read-only) */}
+            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-4 border-b border-gray-100">
+                <div>
+                  <h2 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                    <ExternalLink className="h-4 w-4 text-gray-500" />
+                    DNS Público Atual ({publicRecords.length})
+                    <span className="text-[10px] font-semibold bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">
+                      Somente leitura
+                    </span>
+                  </h2>
+                  <p className="text-[11px] text-gray-500 mt-0.5">
+                    Registos ativos neste momento na internet{publicProvider ? ` (via ${publicProvider})` : ''}, mesmo que o domínio esteja noutro provedor.
+                  </p>
+                </div>
+                {zoneStatus === 'active' && publicRecords.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleImportPublic}
+                    disabled={importing || importableCount === 0}
+                    className="self-start sm:self-center inline-flex items-center gap-1.5 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white text-xs font-bold px-3 py-2 rounded-lg transition shrink-0"
+                    title="Copiar registos públicos compatíveis (A, AAAA, CNAME, MX, TXT, SRV, CAA) para esta zona"
+                  >
+                    {importing ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                    {importing
+                      ? 'A importar...'
+                      : importableCount > 0
+                        ? `Importar (${importableCount})`
+                        : 'Já importado'}
+                  </button>
+                )}
+              </div>
+
+              {publicLoading && publicRecords.length === 0 ? (
+                <div className="p-8 text-center text-xs text-gray-500 flex items-center justify-center gap-2">
+                  <RefreshCw className="h-4 w-4 animate-spin text-gray-400" /> A consultar DNS público de {domain}...
+                </div>
+              ) : publicError && publicRecords.length === 0 ? (
+                <div className="p-6 text-center text-xs text-red-600">{publicError}</div>
+              ) : publicRecords.length === 0 ? (
+                <div className="p-6 text-center text-xs text-gray-400">
+                  Nenhum registo DNS público encontrado para {domain}.
+                </div>
+              ) : (
+                <>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs min-w-[640px]">
+                      <thead className="bg-gray-50 text-gray-500 uppercase text-[10px]">
+                        <tr>
+                          <th className="text-left px-4 py-2.5 font-bold">Tipo</th>
+                          <th className="text-left px-4 py-2.5 font-bold">Host</th>
+                          <th className="text-left px-4 py-2.5 font-bold">Valor</th>
+                          <th className="text-left px-4 py-2.5 font-bold">TTL</th>
+                          <th className="text-right px-4 py-2.5 font-bold">Importação</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {publicRecords.map((r, idx) => {
+                          const payload = toImportPayload(r, domain);
+                          const alreadyAdded = payload ? existingRecordKeys.has(recordDedupKey(payload)) : false;
+                          return (
+                            <tr key={`${r.type}-${r.host}-${idx}`} className="hover:bg-gray-50/60">
+                              <td className="px-4 py-2.5">
+                                <span className={`inline-block px-2 py-0.5 rounded font-bold text-[10px] ${TYPE_COLORS[r.type] || 'bg-gray-100 text-gray-600'}`}>
+                                  {r.type}
+                                </span>
+                              </td>
+                              <td className="px-4 py-2.5 font-mono text-gray-700">{r.host}</td>
+                              <td className="px-4 py-2.5 font-mono text-gray-700 max-w-[300px] truncate" title={r.priority != null ? `${r.priority} ${r.value}` : r.value}>
+                                {r.type === 'MX' && r.priority != null ? `${r.priority} ${r.value}` : r.value}
+                              </td>
+                              <td className="px-4 py-2.5 text-gray-500 whitespace-nowrap">
+                                {r.ttl != null ? `${r.ttl}s` : '-'}
+                              </td>
+                              <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                                {!payload ? (
+                                  <span className="text-[10px] text-gray-400">Gerido pela zona</span>
+                                ) : alreadyAdded ? (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700">
+                                    <CheckCircle className="h-3 w-3" /> Na zona
+                                  </span>
+                                ) : (
+                                  <span className="text-[10px] font-semibold text-primary-600">Pronto a importar</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="px-4 py-2.5 bg-gray-50 border-t border-gray-100 text-[11px] text-gray-500 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                    <span>A consulta pública lista registos do domínio raiz (@). Subdomínios específicos (ex.: www, mail, sub.dominio) devem ser adicionados manualmente se não aparecerem.</span>
+                    <Link href={`/tools/dns-lookup?domain=${encodeURIComponent(domain)}`} className="text-primary-600 hover:underline font-semibold shrink-0">
+                      Abrir DNS Lookup completo
+                    </Link>
+                  </div>
+                </>
               )}
             </div>
 
