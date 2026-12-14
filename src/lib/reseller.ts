@@ -48,19 +48,32 @@ export async function registerDomainWithProvider(
   if (config.apiKey && config.apiUser) {
     try {
       if (config.provider === 'namecheap') {
-        // Exemplo de chamada Namecheap API
+        const nameservers = (process.env.DNS_NAMESERVERS || 'ns1.desec.io,ns2.desec.org')
+          .split(',')
+          .map(s => s.trim())
+          .filter(Boolean)
+          .join(',');
+        const clientIp = (process.env.RESELLER_CLIENT_IP || '127.0.0.1').trim();
+
         const params = new URLSearchParams({
           ApiUser: config.apiUser,
           ApiKey: config.apiKey,
           UserName: config.apiUser,
           Command: 'namecheap.domains.create',
-          ClientIp: '127.0.0.1',
+          ClientIp: clientIp,
           DomainName: req.domain,
           Years: String(years),
+          Nameservers: nameservers,
         });
 
         const res = await fetch(`https://api.namecheap.com/xml.response?${params.toString()}`);
         const text = await res.text();
+        const isApiError = !res.ok || /<ApiResponse[^>]*Status=["']ERROR["']/i.test(text);
+
+        if (isApiError) {
+          console.error('[Reseller] Namecheap devolveu erro:', text.slice(0, 500));
+          throw new Error(`Namecheap API error (HTTP ${res.status})`);
+        }
 
         return {
           success: true,

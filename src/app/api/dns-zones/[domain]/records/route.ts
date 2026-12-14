@@ -14,11 +14,20 @@ async function ensureZone(req: NextRequest, domain: string) {
   if (!access) return { error: NextResponse.json({ error: 'Não autorizado para gerir este domínio' }, { status: 403 }) };
   let zone = await DnsZoneModel.findOne({ domain });
   if (!zone) {
-    zone = await DnsZoneModel.create({
-      id: `ZONE-${Date.now().toString(36).toUpperCase()}`,
-      domain,
-      customerEmail: access.user.email.toLowerCase(),
-    });
+    try {
+      zone = await DnsZoneModel.create({
+        id: `ZONE-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+        domain,
+        customerEmail: access.user.email.toLowerCase(),
+      });
+    } catch (err: any) {
+      // E11000 = zona já existe (criação concorrente) - continuar com a existente
+      if (err?.code !== 11000) throw err;
+      zone = await DnsZoneModel.findOne({ domain });
+    }
+  }
+  if (!zone) {
+    return { error: NextResponse.json({ error: 'Falha ao provisionar zona DNS' }, { status: 500 }) };
   }
   return { zone, access };
 }

@@ -40,3 +40,17 @@ services:
         sync: false
       - key: CRON_SECRET
         sync: false
+      - key: DNS_PROVIDER
+        sync: false
+      - key: DESEC_API_TOKEN
+        sync: false
+      - key: DNS_NAMESERVERS
+        sync: false
+      - key: RESELLER_PROVIDER
+        sync: false
+      - key: RESELLER_API_USER
+        sync: false
+      - key: RESELLER_API_KEY
+        sync: false
+      - key: RESELLER_CLIENT_IP
+        sync: false

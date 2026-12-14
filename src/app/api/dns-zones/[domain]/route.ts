@@ -30,7 +30,7 @@ export async function GET(req: NextRequest, { params }: { params: { domain: stri
     if (!zone) {
       try {
         await DnsZoneModel.create({
-          id: `ZONE-${Date.now().toString(36).toUpperCase()}`,
+          id: `ZONE-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
           domain,
           customerEmail: access.user.email.toLowerCase(),
         });
