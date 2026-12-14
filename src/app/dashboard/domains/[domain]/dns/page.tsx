@@ -223,7 +223,7 @@ export default function DnsZonePage() {
               </Link>
               <h1 className="text-xl sm:text-2xl font-black text-gray-900 flex items-center gap-2">
                 <Network className="h-6 w-6 text-primary-600" />
-                Zona DNS — {domain}
+                Zona DNS - {domain}
               </h1>
               <p className="text-xs sm:text-sm text-gray-500 mt-1">
                 Gerir registos DNS do domínio. As alterações aplicam-se quando a zona estiver ativa nos nameservers da WEHOSTHERE.
