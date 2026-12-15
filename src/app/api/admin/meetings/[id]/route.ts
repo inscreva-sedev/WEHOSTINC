@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import mongoose from 'mongoose';
 import { connectDB } from '@/lib/mongodb';
 import { requireAdmin } from '@/lib/serverAuth';
 import ClientMeeting from '@/models/ClientMeeting';
@@ -21,6 +22,12 @@ export async function PATCH(
   try {
     await connectDB();
     const { id } = params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return NextResponse.json(
+        { success: false, error: 'ID de reunião inválido.' },
+        { status: 400 }
+      );
+    }
     const body = await req.json();
 
     const existing = await ClientMeeting.findById(id);
@@ -130,6 +137,12 @@ export async function DELETE(
 
   try {
     await connectDB();
+    if (!mongoose.Types.ObjectId.isValid(params.id)) {
+      return NextResponse.json(
+        { success: false, error: 'ID de reunião inválido.' },
+        { status: 400 }
+      );
+    }
     const deleted = await ClientMeeting.findByIdAndDelete(params.id);
     if (!deleted) {
       return NextResponse.json(

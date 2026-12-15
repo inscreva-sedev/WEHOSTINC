@@ -104,6 +104,7 @@ interface ReportData {
   completedCount: number;
   cancelledCount: number;
   postponedCount: number;
+  advancedCount: number;
   overdueCount: number;
   timePendingCount: number;
   activeCount: number;
@@ -220,7 +221,7 @@ function toMaputoDateTimeInputValue(dateInput: Date | string): string {
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
-    hour12: false,
+    hourCycle: 'h23',
   }).formatToParts(d);
   const get = (t: string) => parts.find((p) => p.type === t)?.value || '00';
   return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;
@@ -371,6 +372,7 @@ export default function AdminAgendaPage() {
 
   const [notifPermission, setNotifPermission] = useState<NotificationPermission | 'unsupported'>('default');
   const alertedIdsRef = useRef<Set<string>>(new Set());
+  const didMountRef = useRef(false);
 
   const [formData, setFormData] = useState({
     title: '',
@@ -436,6 +438,10 @@ export default function AdminAgendaPage() {
   }, []);
 
   useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      return;
+    }
     const timer = setTimeout(() => {
       loadMeetings(false);
     }, 220);
@@ -450,7 +456,14 @@ export default function AdminAgendaPage() {
 
       const now = Date.now();
       for (const m of meetings) {
-        if (m.status !== 'agendada' && m.status !== 'confirmada') continue;
+        if (
+          m.status !== 'agendada' &&
+          m.status !== 'confirmada' &&
+          m.status !== 'adiada' &&
+          m.status !== 'adiantada'
+        )
+          continue;
+        if (m.timePending) continue;
         if (alertedIdsRef.current.has(m.id)) continue;
 
         const diffMin = (new Date(m.scheduledAt).getTime() - now) / 60000;
@@ -740,6 +753,7 @@ export default function AdminAgendaPage() {
         m.status !== 'adiantada'
       )
         return false;
+      if (m.timePending) return false;
       const t = new Date(m.scheduledAt).getTime();
       return t <= twoHours;
     });
@@ -1124,7 +1138,7 @@ export default function AdminAgendaPage() {
                     style={{ width: `${report.successRate}%` }}
                   />
                 </div>
-                <div className="grid grid-cols-3 gap-2 pt-1 text-center text-xs">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-center text-xs">
                   <div className="bg-slate-50 rounded-xl p-2">
                     <p className="text-slate-500">Concluídas</p>
                     <p className="font-bold text-emerald-700 text-sm">{report.completedCount}</p>
@@ -1132,6 +1146,10 @@ export default function AdminAgendaPage() {
                   <div className="bg-slate-50 rounded-xl p-2">
                     <p className="text-slate-500">Adiadas</p>
                     <p className="font-bold text-amber-700 text-sm">{report.postponedCount}</p>
+                  </div>
+                  <div className="bg-slate-50 rounded-xl p-2">
+                    <p className="text-slate-500">Adiantadas</p>
+                    <p className="font-bold text-cyan-700 text-sm">{report.advancedCount ?? 0}</p>
                   </div>
                   <div className="bg-slate-50 rounded-xl p-2">
                     <p className="text-slate-500">Canceladas</p>
@@ -1273,7 +1291,19 @@ export default function AdminAgendaPage() {
                         type="button"
                         onClick={() => {
                           const found = meetings.find((m) => m.id === om.id);
-                          if (found) openEditModal(found);
+                          if (found) {
+                            openEditModal(found);
+                          } else {
+                            setStatusFilter('all');
+                            setRangeFilter('all');
+                            setSearch(om.title);
+                            setViewMode('list');
+                            setToast({
+                              show: true,
+                              message: 'Filtros limpos para mostrar o compromisso atrasado.',
+                              type: 'info',
+                            });
+                          }
                         }}
                         className="px-2.5 py-1 rounded-lg bg-white border border-red-200 text-red-700 font-semibold hover:bg-red-50 cursor-pointer"
                       >
@@ -1351,7 +1381,7 @@ export default function AdminAgendaPage() {
                   <div
                     key={cell.key}
                     onClick={() => setSelectedDayKey(isSelected ? null : cell.key)}
-                    className={`min-h-[76px] p-1.5 rounded-xl border text-left transition cursor-pointer ${
+                    className={`group min-h-[76px] p-1.5 rounded-xl border text-left transition cursor-pointer ${
                       isSelected
                         ? 'border-blue-500 bg-blue-50/60 ring-1 ring-blue-500'
                         : isToday
@@ -1374,7 +1404,7 @@ export default function AdminAgendaPage() {
                           e.stopPropagation();
                           openCreateModal(cell.date!);
                         }}
-                        className="opacity-0 hover:opacity-100 focus:opacity-100 p-0.5 rounded bg-blue-100 text-blue-700 cursor-pointer"
+                        className="opacity-70 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 p-0.5 rounded bg-blue-100 text-blue-700 cursor-pointer"
                       >
                         <Plus className="h-3 w-3" />
                       </button>
