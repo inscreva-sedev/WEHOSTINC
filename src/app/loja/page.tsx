@@ -1033,30 +1033,30 @@ export default function LojaPage() {
               Nenhum equipamento encontrado para a sua pesquisa.
             </div>
           ) : (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5">
               {filteredProducts.map((product) => (
                 <article
                   key={product.id}
-                  className="bg-white dark:bg-neutral-900 rounded-2xl border border-gray-200/90 dark:border-white/10 p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition"
+                  className="bg-white dark:bg-neutral-900 rounded-2xl border border-gray-200/90 dark:border-white/10 p-3 sm:p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition"
                 >
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-primary-600">
+                  <div className="space-y-2 sm:space-y-3">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-primary-600 truncate">
                         {product.category}
                       </span>
                       {product.isFeatured ? (
-                        <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[10px] font-extrabold">
+                        <span className="px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[9px] sm:text-[10px] font-extrabold shrink-0">
                           Destaque
                         </span>
                       ) : product.logisticsReady ? (
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
+                        <span className="px-1.5 sm:px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-[9px] sm:text-[10px] font-bold shrink-0">
                           Pronto
                         </span>
                       ) : null}
                     </div>
 
                     {product.imageUrl && (
-                      <div className="w-full h-36 bg-white rounded-xl border border-gray-100 flex items-center justify-center p-2 overflow-hidden">
+                      <div className="w-full h-24 sm:h-36 bg-white rounded-xl border border-gray-100 flex items-center justify-center p-1.5 sm:p-2 overflow-hidden">
                         <img
                           src={product.imageUrl}
                           alt={product.name}
@@ -1065,20 +1065,20 @@ export default function LojaPage() {
                       </div>
                     )}
 
-                    <h3 className="text-base font-bold leading-snug">{product.name}</h3>
+                    <h3 className="text-xs sm:text-base font-bold leading-snug line-clamp-2">{product.name}</h3>
                   </div>
 
-                  <div className="pt-4 mt-4 border-t border-gray-100 dark:border-white/10 space-y-3">
-                    <div className="flex items-baseline justify-between">
-                      <span className="text-lg font-black">
+                  <div className="pt-3 mt-3 sm:pt-4 sm:mt-4 border-t border-gray-100 dark:border-white/10 space-y-2.5 sm:space-y-3">
+                    <div className="flex items-baseline justify-between gap-1">
+                      <span className="text-sm sm:text-lg font-black whitespace-nowrap">
                         {product.priceMzn.toLocaleString('pt-MZ')} MZN
                       </span>
-                      <span className="text-[11px] text-gray-500">
+                      <span className="hidden sm:inline text-[11px] text-gray-500">
                         {product.stock > 0 ? `${product.stock} em stock` : 'Sem stock'}
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 sm:gap-2">
                       {(() => {
                         const inCart = cart.find((i) => i.product.id === product.id);
                         return (
@@ -1086,15 +1086,15 @@ export default function LojaPage() {
                             type="button"
                             onClick={() => addToCart(product, false)}
                             disabled={product.stock <= 0}
-                            className={`flex-1 px-3 py-2 rounded-xl text-xs font-bold hover:opacity-90 disabled:opacity-50 transition cursor-pointer ${
+                            className={`flex-1 px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-bold hover:opacity-90 disabled:opacity-50 transition cursor-pointer ${
                               inCart
                                 ? 'bg-emerald-600 text-white'
                                 : 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900'
                             }`}
                           >
                             {inCart
-                              ? `No Carrinho (${inCart.quantity}) • +1`
-                              : 'Adicionar ao Carrinho'}
+                              ? `No Carrinho (${inCart.quantity})`
+                              : 'Adicionar'}
                           </button>
                         );
                       })()}
