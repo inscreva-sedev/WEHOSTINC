@@ -916,26 +916,20 @@ export default function LojaPage() {
             )}
           </div>
 
-          {/* Produto em Destaque na Live (Compacto) */}
-          <div className="lg:col-span-5 bg-white dark:bg-neutral-900 rounded-2xl border-2 border-primary-500/80 shadow-sm p-4 flex flex-col justify-between">
+          {/* Produto em Destaque na Live (Minimalista) */}
+          <div className="lg:col-span-5 bg-white dark:bg-neutral-900 rounded-2xl border-2 border-primary-500/80 shadow-sm p-5 flex flex-col justify-between">
             {featuredProduct ? (
               <>
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
+                <div className="space-y-3">
+                  <div>
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[10px] font-extrabold uppercase">
                       <Star className="w-3 h-3 fill-current" />
                       Em Destaque
                     </span>
-                    <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                      <Truck className="w-3 h-3" />
-                      {featuredProduct.stock > 0
-                        ? `${featuredProduct.stock} un.`
-                        : 'Esgotado'}
-                    </span>
                   </div>
 
                   {featuredProduct.imageUrl && (
-                    <div className="w-full h-24 bg-white rounded-xl border border-gray-100 flex items-center justify-center p-2 overflow-hidden">
+                    <div className="w-full h-32 bg-white rounded-xl flex items-center justify-center p-2 overflow-hidden">
                       <img
                         src={featuredProduct.imageUrl}
                         alt={featuredProduct.name}
@@ -944,49 +938,22 @@ export default function LojaPage() {
                     </div>
                   )}
 
-                  <div>
-                    <p className="text-[10px] font-bold text-primary-600 uppercase tracking-wide">
-                      {featuredProduct.category}
-                    </p>
-                    <h2 className="text-base sm:text-lg font-black mt-0.5 leading-snug line-clamp-1">
-                      {featuredProduct.name}
-                    </h2>
-                    <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 line-clamp-2 leading-relaxed">
-                      {featuredProduct.description}
-                    </p>
-                  </div>
-
-                  {featuredProduct.specs?.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {featuredProduct.specs.slice(0, 2).map((spec, idx) => (
-                        <span
-                          key={idx}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gray-100 dark:bg-white/10 text-[10px] font-medium text-gray-700 dark:text-gray-300"
-                        >
-                          <CheckCircle2 className="w-2.5 h-2.5 text-emerald-500 shrink-0" />
-                          <span>{spec}</span>
-                        </span>
-                      ))}
-                    </div>
-                  )}
+                  <h2 className="text-base sm:text-lg font-black leading-snug line-clamp-2 text-center">
+                    {featuredProduct.name}
+                  </h2>
                 </div>
 
-                <div className="pt-3 mt-3 border-t border-gray-100 dark:border-white/10 space-y-2.5">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <div className="flex items-baseline gap-2 whitespace-nowrap">
-                      <span className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white">
-                        {featuredProduct.priceMzn.toLocaleString('pt-MZ')} MZN
-                      </span>
-                      {featuredProduct.compareAtPriceMzn &&
-                        featuredProduct.compareAtPriceMzn > featuredProduct.priceMzn && (
-                          <span className="text-xs text-gray-400 line-through">
-                            {featuredProduct.compareAtPriceMzn.toLocaleString('pt-MZ')} MZN
-                          </span>
-                        )}
-                    </div>
-                    <span className="text-[10px] text-gray-500 dark:text-gray-400 truncate">
-                      Entrega 24h–48h
+                <div className="pt-3 mt-3 border-t border-gray-100 dark:border-white/10 space-y-3">
+                  <div className="flex items-baseline justify-center gap-2 whitespace-nowrap">
+                    <span className="text-2xl font-black text-gray-900 dark:text-white">
+                      {featuredProduct.priceMzn.toLocaleString('pt-MZ')} MZN
                     </span>
+                    {featuredProduct.compareAtPriceMzn &&
+                      featuredProduct.compareAtPriceMzn > featuredProduct.priceMzn && (
+                        <span className="text-xs text-gray-400 line-through">
+                          {featuredProduct.compareAtPriceMzn.toLocaleString('pt-MZ')} MZN
+                        </span>
+                      )}
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
@@ -994,7 +961,7 @@ export default function LojaPage() {
                       type="button"
                       onClick={() => addToCart(featuredProduct, true)}
                       disabled={featuredProduct.stock <= 0}
-                      className="px-3 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold transition disabled:opacity-50 cursor-pointer"
+                      className="px-3 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold transition disabled:opacity-50 cursor-pointer"
                     >
                       Encomendar Agora
                     </button>
@@ -1002,7 +969,7 @@ export default function LojaPage() {
                       type="button"
                       onClick={() => addToCart(featuredProduct, false)}
                       disabled={featuredProduct.stock <= 0}
-                      className="px-3 py-2 rounded-xl border border-gray-300 dark:border-white/15 hover:bg-gray-100 dark:hover:bg-neutral-800 text-xs font-bold transition disabled:opacity-50 cursor-pointer"
+                      className="px-3 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 hover:bg-gray-100 dark:hover:bg-neutral-800 text-xs font-bold transition disabled:opacity-50 cursor-pointer"
                     >
                       + Carrinho
                     </button>
