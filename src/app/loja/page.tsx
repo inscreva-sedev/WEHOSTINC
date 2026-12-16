@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import {
@@ -124,7 +124,10 @@ export default function LojaPage() {
   // Carrinho & Checkout
   const [cart, setCart] = useState<CartItem[]>([]);
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
+  const [checkoutStep, setCheckoutStep] = useState<1 | 2 | 3 | 4>(1);
+  const [stepError, setStepError] = useState('');
   const [addedPromptProduct, setAddedPromptProduct] = useState<StoreProduct | null>(null);
+  const cartPromptTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [orderFeedback, setOrderFeedback] = useState<{
     orderId: string;
@@ -245,7 +248,10 @@ export default function LojaPage() {
     const timer = setInterval(() => {
       setActiveSlide((prev) => (prev + 1) % SHOWCASE_SLIDES.length);
     }, 3200);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      if (cartPromptTimerRef.current) clearTimeout(cartPromptTimerRef.current);
+    };
   }, []);
 
   useEffect(() => {
@@ -317,12 +323,22 @@ export default function LojaPage() {
       }
       return [...prev, { product, quantity: 1 }];
     });
+    if (cartPromptTimerRef.current) {
+      clearTimeout(cartPromptTimerRef.current);
+      cartPromptTimerRef.current = null;
+    }
+
     if (openCheckout) {
       setOrderFeedback(null);
       setAddedPromptProduct(null);
+      setStepError('');
+      setCheckoutStep(1);
       setShowCheckoutModal(true);
     } else {
-      setAddedPromptProduct(product);
+      setAddedPromptProduct(null);
+      cartPromptTimerRef.current = setTimeout(() => {
+        setAddedPromptProduct(product);
+      }, 3000);
     }
   };
 
@@ -648,11 +664,8 @@ export default function LojaPage() {
           <div>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight flex items-center gap-2.5">
               <ShoppingBag className="w-7 h-7 text-primary-600" />
-              <span>Loja WEHOSTHERE</span>
+              <span>Loja</span>
             </h1>
-            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-              Equipamentos informáticos, cabos e acessórios de estúdio testados em direto com entrega rápida.
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -692,6 +705,8 @@ export default function LojaPage() {
               type="button"
               onClick={() => {
                 setOrderFeedback(null);
+                setStepError('');
+                setCheckoutStep(1);
                 setShowCheckoutModal(true);
               }}
               className="relative inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-sm font-bold shadow-sm hover:opacity-90 transition cursor-pointer"
@@ -1140,27 +1155,17 @@ export default function LojaPage() {
         </section>
       </main>
 
-      {/* Modal de Confirmação ao Adicionar ao Carrinho */}
-      {addedPromptProduct && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-white/15 rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-4 animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
-                <CheckCircle2 className="w-5 h-5" />
-                <h3 className="text-sm font-black">Adicionado ao Carrinho!</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setAddedPromptProduct(null)}
-                className="p-1 text-gray-400 hover:text-gray-700 dark:hover:text-white cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="flex items-center gap-3.5 p-3 rounded-xl bg-gray-50 dark:bg-neutral-950/60 border border-gray-100 dark:border-white/10">
+      {/* Card Flutuante Estilo Tesla (aparece 3s após adicionar ao carrinho) */}
+      {addedPromptProduct && !showCheckoutModal && (
+        <div
+          role="dialog"
+          aria-label="Produto adicionado ao carrinho"
+          className="fixed bottom-5 right-5 z-50 w-[330px] max-w-[calc(100vw-2rem)] bg-white text-neutral-900 border border-neutral-200/90 rounded-2xl shadow-[0_16px_48px_-12px_rgba(0,0,0,0.16)] p-4 space-y-3.5 animate-in fade-in slide-in-from-bottom-4 duration-300"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
               {addedPromptProduct.imageUrl && (
-                <div className="w-16 h-16 bg-white rounded-lg border border-gray-100 flex items-center justify-center p-1.5 shrink-0">
+                <div className="w-11 h-11 bg-white rounded-lg border border-neutral-200/80 flex items-center justify-center p-1 shrink-0">
                   <img
                     src={addedPromptProduct.imageUrl}
                     alt={addedPromptProduct.name}
@@ -1168,46 +1173,49 @@ export default function LojaPage() {
                   />
                 </div>
               )}
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold leading-snug line-clamp-2">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
+                  No Carrinho ({cartCount})
+                </p>
+                <p className="text-xs font-bold text-neutral-900 truncate">
                   {addedPromptProduct.name}
                 </p>
-                <p className="text-sm font-black text-primary-600 mt-1">
-                  {addedPromptProduct.priceMzn.toLocaleString('pt-MZ')} MZN
+                <p className="text-xs font-semibold text-neutral-600">
+                  Total: {cartTotal.toLocaleString('pt-MZ')} MZN
                 </p>
               </div>
             </div>
+            <button
+              type="button"
+              onClick={() => setAddedPromptProduct(null)}
+              aria-label="Fechar"
+              className="p-1 text-neutral-400 hover:text-neutral-800 rounded-lg transition cursor-pointer shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
 
-            <div className="flex items-center justify-between text-xs text-gray-600 dark:text-gray-400 px-1">
-              <span>
-                Carrinho atual: <strong>{cartCount}</strong> {cartCount === 1 ? 'item' : 'itens'}
-              </span>
-              <span className="font-black text-gray-900 dark:text-white text-sm">
-                Total: {cartTotal.toLocaleString('pt-MZ')} MZN
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={() => setAddedPromptProduct(null)}
-                className="px-3 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 hover:bg-gray-100 dark:hover:bg-neutral-800 text-xs font-bold transition cursor-pointer"
-              >
-                Continuar a Comprar
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setAddedPromptProduct(null);
-                  setOrderFeedback(null);
-                  setShowCheckoutModal(true);
-                }}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold shadow-sm transition cursor-pointer"
-              >
-                <ShoppingCart className="w-3.5 h-3.5" />
-                <span>Ir para o Carrinho</span>
-              </button>
-            </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setAddedPromptProduct(null)}
+              className="px-3 py-2 rounded-lg bg-white border border-neutral-300 hover:border-neutral-900 text-neutral-900 text-xs font-semibold transition cursor-pointer"
+            >
+              Continuar
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAddedPromptProduct(null);
+                setOrderFeedback(null);
+                setStepError('');
+                setCheckoutStep(1);
+                setShowCheckoutModal(true);
+              }}
+              className="px-3 py-2 rounded-lg bg-neutral-950 hover:bg-neutral-800 text-white text-xs font-semibold transition cursor-pointer"
+            >
+              Ir ao Carrinho
+            </button>
           </div>
         </div>
       )}
@@ -1274,118 +1282,233 @@ export default function LojaPage() {
                   </p>
                 </div>
               ) : (
-                <>
-                  {/* Itens do Carrinho */}
-                  <div className="space-y-3">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">
-                      Produtos Selecionados
-                    </h3>
-                    <div className="divide-y divide-gray-100 dark:divide-white/10 border border-gray-200 dark:border-white/10 rounded-xl overflow-hidden">
-                      {cart.map(({ product, quantity }) => (
-                        <div
-                          key={product.id}
-                          className="p-3.5 flex items-center justify-between gap-3 bg-gray-50/50 dark:bg-neutral-950/40"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <p className="text-sm font-bold truncate">{product.name}</p>
-                            <p className="text-xs text-gray-500">
-                              {product.priceMzn.toLocaleString('pt-MZ')} MZN / un.
+                <form onSubmit={handlePlaceOrder} className="space-y-5">
+                  {/* Indicador de Passos */}
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-4 gap-2">
+                      {[
+                        { num: 1, label: 'Carrinho' },
+                        { num: 2, label: 'Dados' },
+                        { num: 3, label: 'Entrega' },
+                        { num: 4, label: 'Pagamento' },
+                      ].map((s) => {
+                        const active = checkoutStep === s.num;
+                        const done = checkoutStep > s.num;
+                        return (
+                          <button
+                            key={s.num}
+                            type="button"
+                            onClick={() => {
+                              if (s.num < checkoutStep) {
+                                setStepError('');
+                                setCheckoutStep(s.num as 1 | 2 | 3 | 4);
+                              }
+                            }}
+                            className={`text-left space-y-1.5 ${
+                              s.num < checkoutStep ? 'cursor-pointer' : 'cursor-default'
+                            }`}
+                          >
+                            <div
+                              className={`h-1.5 rounded-full transition-all ${
+                                active || done
+                                  ? 'bg-neutral-900 dark:bg-white'
+                                  : 'bg-gray-200 dark:bg-white/10'
+                              }`}
+                            />
+                            <p
+                              className={`text-[11px] font-bold ${
+                                active
+                                  ? 'text-neutral-900 dark:text-white'
+                                  : done
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : 'text-gray-400'
+                              }`}
+                            >
+                              {s.num}. {s.label}
                             </p>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => updateCartQty(product.id, -1)}
-                              className="p-1 rounded-lg border border-gray-300 dark:border-white/15 cursor-pointer"
-                            >
-                              <Minus className="w-3.5 h-3.5" />
-                            </button>
-                            <span className="text-sm font-bold w-6 text-center">{quantity}</span>
-                            <button
-                              type="button"
-                              onClick={() => updateCartQty(product.id, 1)}
-                              className="p-1 rounded-lg border border-gray-300 dark:border-white/15 cursor-pointer"
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => removeFromCart(product.id)}
-                              className="p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg cursor-pointer ml-1"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="flex items-center justify-between pt-1">
-                      <span className="text-sm font-bold text-gray-600 dark:text-gray-400">
-                        Total da Encomenda
-                      </span>
-                      <span className="text-xl font-black">
-                        {cartTotal.toLocaleString('pt-MZ')} MZN
-                      </span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
-                  {/* Formulário de Dados do Cliente */}
-                  <form onSubmit={handlePlaceOrder} className="space-y-4">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">
-                      Dados do Cliente e Entrega
-                    </h3>
+                  {stepError && (
+                    <p className="text-xs font-semibold text-red-600 bg-red-50 dark:bg-red-950/30 px-3 py-2 rounded-xl">
+                      {stepError}
+                    </p>
+                  )}
 
-                    <div className="grid sm:grid-cols-2 gap-3.5">
-                      <div>
-                        <label className="block text-xs font-semibold mb-1">
-                          Nome Completo *
-                        </label>
-                        <div className="relative">
-                          <UserIcon className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                          <input
-                            type="text"
-                            required
-                            value={customerName}
-                            onChange={(e) => setCustomerName(e.target.value)}
-                            placeholder="Seu nome completo"
-                            className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm"
-                          />
+                  {/* PASSO 1: CARRINHO */}
+                  {checkoutStep === 1 && (
+                    <div className="space-y-4 animate-in fade-in duration-200">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">
+                        Produtos Selecionados
+                      </h3>
+                      <div className="divide-y divide-gray-100 dark:divide-white/10 border border-gray-200 dark:border-white/10 rounded-xl overflow-hidden">
+                        {cart.map(({ product, quantity }) => (
+                          <div
+                            key={product.id}
+                            className="p-3.5 flex items-center justify-between gap-3 bg-gray-50/50 dark:bg-neutral-950/40"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-bold truncate">{product.name}</p>
+                              <p className="text-xs text-gray-500">
+                                {product.priceMzn.toLocaleString('pt-MZ')} MZN / un.
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => updateCartQty(product.id, -1)}
+                                className="p-1 rounded-lg border border-gray-300 dark:border-white/15 cursor-pointer"
+                              >
+                                <Minus className="w-3.5 h-3.5" />
+                              </button>
+                              <span className="text-sm font-bold w-6 text-center">{quantity}</span>
+                              <button
+                                type="button"
+                                onClick={() => updateCartQty(product.id, 1)}
+                                className="p-1 rounded-lg border border-gray-300 dark:border-white/15 cursor-pointer"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => removeFromCart(product.id)}
+                                className="p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg cursor-pointer ml-1"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="text-sm font-bold text-gray-600 dark:text-gray-400">
+                          Total da Encomenda
+                        </span>
+                        <span className="text-xl font-black">
+                          {cartTotal.toLocaleString('pt-MZ')} MZN
+                        </span>
+                      </div>
+                      <div className="flex justify-end pt-2 border-t border-gray-100 dark:border-white/10">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStepError('');
+                            setCheckoutStep(2);
+                          }}
+                          className="px-6 py-2.5 rounded-xl bg-neutral-950 dark:bg-white text-white dark:text-neutral-950 text-xs font-bold hover:opacity-90 transition cursor-pointer"
+                        >
+                          Continuar
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* PASSO 2: DADOS DO CLIENTE */}
+                  {checkoutStep === 2 && (
+                    <div className="space-y-4 animate-in fade-in duration-200">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">
+                        Os Seus Dados de Contacto
+                      </h3>
+
+                      <div className="space-y-3.5">
+                        <div>
+                          <label className="block text-xs font-semibold mb-1">
+                            Nome Completo *
+                          </label>
+                          <div className="relative">
+                            <UserIcon className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                            <input
+                              type="text"
+                              required
+                              value={customerName}
+                              onChange={(e) => setCustomerName(e.target.value)}
+                              placeholder="Seu nome completo"
+                              className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold mb-1">E-mail *</label>
+                          <div className="relative">
+                            <Mail className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                            <input
+                              type="email"
+                              required
+                              value={customerEmail}
+                              onChange={(e) => setCustomerEmail(e.target.value)}
+                              placeholder="email@exemplo.com"
+                              className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold mb-1">
+                            Telefone / WhatsApp *
+                          </label>
+                          <div className="relative">
+                            <Phone className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                            <input
+                              type="tel"
+                              required
+                              value={customerPhone}
+                              onChange={(e) => setCustomerPhone(e.target.value)}
+                              placeholder="+258 84 000 0000"
+                              className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm"
+                            />
+                          </div>
                         </div>
                       </div>
 
-                      <div>
-                        <label className="block text-xs font-semibold mb-1">E-mail *</label>
-                        <div className="relative">
-                          <Mail className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                          <input
-                            type="email"
-                            required
-                            value={customerEmail}
-                            onChange={(e) => setCustomerEmail(e.target.value)}
-                            placeholder="email@exemplo.com"
-                            className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm"
-                          />
-                        </div>
+                      <div className="flex items-center justify-between pt-2 border-t border-gray-100 dark:border-white/10">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStepError('');
+                            setCheckoutStep(1);
+                          }}
+                          className="px-4 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 text-xs font-bold hover:bg-gray-50 dark:hover:bg-neutral-800 cursor-pointer"
+                        >
+                          Voltar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!customerName.trim() || customerName.trim().length < 2) {
+                              setStepError('Informe o seu nome completo.');
+                              return;
+                            }
+                            if (!customerEmail.trim() || !customerEmail.includes('@')) {
+                              setStepError('Informe um e-mail válido.');
+                              return;
+                            }
+                            if (!customerPhone.trim() || customerPhone.replace(/\D/g, '').length < 7) {
+                              setStepError('Informe um número de telefone/WhatsApp válido.');
+                              return;
+                            }
+                            setStepError('');
+                            setCheckoutStep(3);
+                          }}
+                          className="px-6 py-2.5 rounded-xl bg-neutral-950 dark:bg-white text-white dark:text-neutral-950 text-xs font-bold hover:opacity-90 transition cursor-pointer"
+                        >
+                          Continuar
+                        </button>
                       </div>
+                    </div>
+                  )}
+
+                  {/* PASSO 3: PROVÍNCIA E ENTREGA */}
+                  {checkoutStep === 3 && (
+                    <div className="space-y-4 animate-in fade-in duration-200">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">
+                        Local de Entrega
+                      </h3>
 
                       <div>
-                        <label className="block text-xs font-semibold mb-1">
-                          Telefone / WhatsApp *
-                        </label>
-                        <div className="relative">
-                          <Phone className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                          <input
-                            type="tel"
-                            required
-                            value={customerPhone}
-                            onChange={(e) => setCustomerPhone(e.target.value)}
-                            placeholder="+258 84 000 0000"
-                            className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="sm:col-span-2">
                         <label className="block text-xs font-semibold mb-1.5 flex items-center gap-1.5">
                           <MapPin className="w-3.5 h-3.5 text-primary-600" />
                           <span>Província *</span>
@@ -1413,133 +1536,174 @@ export default function LojaPage() {
                           })}
                         </div>
                       </div>
-                    </div>
 
-                    <div>
-                      <label className="block text-xs font-semibold mb-1">
-                        Endereço Completo de Entrega *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={customerAddress}
-                        onChange={(e) => setCustomerAddress(e.target.value)}
-                        placeholder="Bairro, Avenida/Rua, número da casa ou ponto de referência"
-                        className="w-full px-3 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold mb-1">
-                        Observações da Encomenda (opcional)
-                      </label>
-                      <textarea
-                        rows={2}
-                        value={customerNotes}
-                        onChange={(e) => setCustomerNotes(e.target.value)}
-                        placeholder="Horário preferido para entrega ou instruções adicionais..."
-                        className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm"
-                      />
-                    </div>
-
-                    {/* Seletor de Método de Pagamento (Todos os gateways do site) */}
-                    <div className="space-y-2.5 pt-2 border-t border-gray-100 dark:border-white/10">
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">
-                        Forma de Pagamento
-                      </h3>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                        {[
-                          { id: 'mpesa', label: 'M-Pesa Direto', sub: 'Push USSD (84/85)' },
-                          { id: 'emola', label: 'e-Mola', sub: 'Transferência / Ref.' },
-                          { id: 'card', label: 'Stripe', sub: 'Visa / Mastercard' },
-                          { id: 'vpay', label: 'VPay', sub: 'M-Pesa / e-Mola / Cartão' },
-                          { id: 'bank_transfer', label: 'Transferência', sub: 'Banco / Comprovativo' },
-                          { id: 'cash_on_delivery', label: 'Na Entrega', sub: 'Maputo / Matola' },
-                        ].map((m) => (
-                          <button
-                            key={m.id}
-                            type="button"
-                            onClick={() =>
-                              setPaymentMethod(
-                                m.id as
-                                  | 'vpay'
-                                  | 'card'
-                                  | 'mpesa'
-                                  | 'emola'
-                                  | 'bank_transfer'
-                                  | 'cash_on_delivery'
-                              )
-                            }
-                            className={`text-left p-2.5 rounded-xl border transition cursor-pointer ${
-                              paymentMethod === m.id
-                                ? 'border-primary-600 bg-primary-50/70 dark:bg-primary-950/40 ring-1 ring-primary-500'
-                                : 'border-gray-200 dark:border-white/15 hover:bg-gray-50 dark:hover:bg-neutral-800'
-                            }`}
-                          >
-                            <p className="text-xs font-extrabold">{m.label}</p>
-                            <p className="text-[10px] text-gray-500 dark:text-gray-400">{m.sub}</p>
-                          </button>
-                        ))}
+                      <div>
+                        <label className="block text-xs font-semibold mb-1">
+                          Endereço Completo de Entrega *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={customerAddress}
+                          onChange={(e) => setCustomerAddress(e.target.value)}
+                          placeholder="Bairro, Avenida/Rua, número da casa ou ponto de referência"
+                          className="w-full px-3 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm"
+                        />
                       </div>
 
-                      {paymentMethod === 'mpesa' && (
-                        <div>
-                          <label className="block text-xs font-semibold mb-1">
-                            Número M-Pesa (84 / 85) *
-                          </label>
-                          <input
-                            type="tel"
-                            required
-                            value={mpesaNumber || customerPhone}
-                            onChange={(e) => setMpesaNumber(e.target.value)}
-                            placeholder="84 000 0000"
-                            className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm"
-                          />
+                      <div>
+                        <label className="block text-xs font-semibold mb-1">
+                          Observações da Encomenda (opcional)
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={customerNotes}
+                          onChange={(e) => setCustomerNotes(e.target.value)}
+                          placeholder="Horário preferido para entrega ou instruções adicionais..."
+                          className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm"
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between pt-2 border-t border-gray-100 dark:border-white/10">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStepError('');
+                            setCheckoutStep(2);
+                          }}
+                          className="px-4 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 text-xs font-bold hover:bg-gray-50 dark:hover:bg-neutral-800 cursor-pointer"
+                        >
+                          Voltar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!customerCity.trim() || !customerAddress.trim()) {
+                              setStepError('Selecione a província e preencha o endereço de entrega.');
+                              return;
+                            }
+                            setStepError('');
+                            setCheckoutStep(4);
+                          }}
+                          className="px-6 py-2.5 rounded-xl bg-neutral-950 dark:bg-white text-white dark:text-neutral-950 text-xs font-bold hover:opacity-90 transition cursor-pointer"
+                        >
+                          Continuar
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* PASSO 4: PAGAMENTO */}
+                  {checkoutStep === 4 && (
+                    <div className="space-y-4 animate-in fade-in duration-200">
+                      <div className="p-3 rounded-xl bg-gray-50 dark:bg-neutral-950/60 border border-gray-200/80 dark:border-white/10 flex items-center justify-between gap-2 text-xs">
+                        <div className="min-w-0">
+                          <p className="font-bold truncate">{customerName}</p>
+                          <p className="text-gray-500 truncate">
+                            {customerCity} - {customerAddress}
+                          </p>
                         </div>
-                      )}
-                    </div>
+                        <span className="font-black text-base shrink-0">
+                          {cartTotal.toLocaleString('pt-MZ')} MZN
+                        </span>
+                      </div>
 
-                    <div className="flex items-center justify-between gap-3 pt-2 border-t border-gray-100 dark:border-white/10">
-                      <span className="text-xs text-gray-500 flex items-center gap-1.5">
-                        <ShieldCheck className="w-4 h-4 text-emerald-500" />
-                        {paymentMethod === 'vpay'
-                          ? 'Checkout seguro via VPay'
-                          : paymentMethod === 'card'
-                          ? 'Checkout seguro via Stripe'
-                          : paymentMethod === 'mpesa'
-                          ? 'Confirmação direta no telemóvel M-Pesa'
-                          : paymentMethod === 'cash_on_delivery'
-                          ? 'Paga no ato da entrega (Maputo/Matola)'
-                          : 'Pagamento verificado no painel Admin'}
-                      </span>
+                      <div className="space-y-2.5">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">
+                          Forma de Pagamento
+                        </h3>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                          {[
+                            { id: 'mpesa', label: 'M-Pesa Direto', sub: 'Push USSD (84/85)' },
+                            { id: 'emola', label: 'e-Mola', sub: 'Transferência / Ref.' },
+                            { id: 'card', label: 'Stripe', sub: 'Visa / Mastercard' },
+                            { id: 'vpay', label: 'VPay', sub: 'M-Pesa / e-Mola / Cartão' },
+                            { id: 'bank_transfer', label: 'Transferência', sub: 'Banco / Comprovativo' },
+                            { id: 'cash_on_delivery', label: 'Na Entrega', sub: 'Maputo / Matola' },
+                          ].map((m) => (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={() =>
+                                setPaymentMethod(
+                                  m.id as
+                                    | 'vpay'
+                                    | 'card'
+                                    | 'mpesa'
+                                    | 'emola'
+                                    | 'bank_transfer'
+                                    | 'cash_on_delivery'
+                                )
+                              }
+                              className={`text-left p-2.5 rounded-xl border transition cursor-pointer ${
+                                paymentMethod === m.id
+                                  ? 'border-primary-600 bg-primary-50/70 dark:bg-primary-950/40 ring-1 ring-primary-500'
+                                  : 'border-gray-200 dark:border-white/15 hover:bg-gray-50 dark:hover:bg-neutral-800'
+                              }`}
+                            >
+                              <p className="text-xs font-extrabold">{m.label}</p>
+                              <p className="text-[10px] text-gray-500 dark:text-gray-400">{m.sub}</p>
+                            </button>
+                          ))}
+                        </div>
 
-                      <button
-                        type="submit"
-                        disabled={submittingOrder}
-                        className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-sm font-bold shadow-sm disabled:opacity-50 transition cursor-pointer"
-                      >
-                        {submittingOrder ? (
-                          <>
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                            <span>A processar...</span>
-                          </>
-                        ) : paymentMethod === 'cash_on_delivery' ||
-                          paymentMethod === 'emola' ||
-                          paymentMethod === 'bank_transfer' ? (
-                          <>
-                            <CheckCircle2 className="w-4 h-4" />
-                            <span>Confirmar Encomenda • {cartTotal.toLocaleString('pt-MZ')} MZN</span>
-                          </>
-                        ) : (
-                          <>
-                            <CreditCard className="w-4 h-4" />
-                            <span>Encomendar e Pagar • {cartTotal.toLocaleString('pt-MZ')} MZN</span>
-                          </>
+                        {paymentMethod === 'mpesa' && (
+                          <div>
+                            <label className="block text-xs font-semibold mb-1">
+                              Número M-Pesa (84 / 85) *
+                            </label>
+                            <input
+                              type="tel"
+                              required
+                              value={mpesaNumber || customerPhone}
+                              onChange={(e) => setMpesaNumber(e.target.value)}
+                              placeholder="84 000 0000"
+                              className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm"
+                            />
+                          </div>
                         )}
-                      </button>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-gray-100 dark:border-white/10">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStepError('');
+                            setCheckoutStep(3);
+                          }}
+                          className="px-4 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 text-xs font-bold hover:bg-gray-50 dark:hover:bg-neutral-800 cursor-pointer"
+                        >
+                          Voltar
+                        </button>
+
+                        <button
+                          type="submit"
+                          disabled={submittingOrder}
+                          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs sm:text-sm font-bold shadow-sm disabled:opacity-50 transition cursor-pointer"
+                        >
+                          {submittingOrder ? (
+                            <>
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                              <span>A processar...</span>
+                            </>
+                          ) : paymentMethod === 'cash_on_delivery' ||
+                            paymentMethod === 'emola' ||
+                            paymentMethod === 'bank_transfer' ? (
+                            <>
+                              <CheckCircle2 className="w-4 h-4" />
+                              <span>Confirmar Encomenda • {cartTotal.toLocaleString('pt-MZ')} MZN</span>
+                            </>
+                          ) : (
+                            <>
+                              <CreditCard className="w-4 h-4" />
+                              <span>Encomendar e Pagar • {cartTotal.toLocaleString('pt-MZ')} MZN</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
                     </div>
-                  </form>
-                </>
+                  )}
+                </form>
               )}
             </div>
           </div>
