@@ -90,7 +90,7 @@ export const DEFAULT_STORE_PRODUCTS = [
     priceMzn: 650,
     compareAtPriceMzn: 850,
     stock: 35,
-    imageUrl: '',
+    imageUrl: '/images/loja/cabo-rede.jpg',
     isFeatured: true,
     logisticsReady: true,
     deliveryEstimate: 'Envio imediato • Entrega 24h em Maputo/Matola',
@@ -141,7 +141,7 @@ export const DEFAULT_STORE_PRODUCTS = [
     priceMzn: 3900,
     compareAtPriceMzn: 4500,
     stock: 15,
-    imageUrl: '',
+    imageUrl: '/images/loja/disco-duro.jpg',
     isFeatured: false,
     logisticsReady: true,
     deliveryEstimate: 'Envio imediato • 24h–48h',
@@ -149,6 +149,16 @@ export const DEFAULT_STORE_PRODUCTS = [
     active: true,
   },
 ];
+
+export const DEFAULT_LIVE_CONFIG = {
+  key: 'main',
+  isLive: true,
+  title: 'Live Tech WeHost — Equipamentos em Direto',
+  subtitle: 'Equipamentos informáticos testados ao vivo com logística pronta para entrega imediata.',
+  streamUrl: '',
+  logisticsStatusText: 'Logística Pronta • Envio imediato garantido',
+  featuredProductId: 'prod-cabo-rede-10m',
+};
 
 /**
  * Garante que a loja possui catálogo inicial e configuração de live no MongoDB.

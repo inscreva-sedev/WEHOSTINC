@@ -5,6 +5,8 @@ import { requireAdmin } from '@/lib/serverAuth';
 import {
   StoreProductModel,
   StoreLiveConfigModel,
+  DEFAULT_STORE_PRODUCTS,
+  DEFAULT_LIVE_CONFIG,
   ensureDefaultStoreData,
 } from '@/lib/models/StoreProduct';
 
@@ -15,24 +17,38 @@ export async function GET() {
     await connectDB();
     await ensureDefaultStoreData();
 
-    const [products, liveConfig] = await Promise.all([
+    const [rawProducts, liveConfig] = await Promise.all([
       StoreProductModel.find({ active: true })
         .sort({ isFeatured: -1, createdAt: 1 })
         .lean(),
       StoreLiveConfigModel.findOne({ key: 'main' }).lean(),
     ]);
 
+    const defaultImgMap = new Map(
+      DEFAULT_STORE_PRODUCTS.map((p) => [p.id, p.imageUrl])
+    );
+
+    const products =
+      rawProducts.length > 0
+        ? rawProducts.map((p: any) => ({
+            ...p,
+            imageUrl: p.imageUrl || defaultImgMap.get(String(p.id)) || '',
+          }))
+        : DEFAULT_STORE_PRODUCTS;
+
     return NextResponse.json({
       success: true,
       products,
-      liveConfig,
+      liveConfig: liveConfig || DEFAULT_LIVE_CONFIG,
     });
   } catch (error) {
-    console.error('[Loja Products GET] Error:', error);
-    return NextResponse.json(
-      { success: false, error: 'Erro ao carregar produtos da loja.' },
-      { status: 500 }
-    );
+    console.error('[Loja Products GET] Error (using fallback catalog):', error);
+    return NextResponse.json({
+      success: true,
+      fallback: true,
+      products: DEFAULT_STORE_PRODUCTS,
+      liveConfig: DEFAULT_LIVE_CONFIG,
+    });
   }
 }
 

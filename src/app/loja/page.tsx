@@ -84,11 +84,21 @@ function getEmbedUrl(rawUrl: string): string | null {
   }
 }
 
+const SHOWCASE_SLIDES = [
+  { src: '/images/loja/cabo-rede.jpg', label: 'Cabo de Rede Cat6 10m' },
+  { src: '/images/loja/disco-duro.jpg', label: 'Disco Duro & SSD Portátil' },
+  { src: '/images/loja/laptop.jpg', label: 'Laptops Profissionais' },
+  { src: '/images/loja/mouse.jpg', label: 'Mouse Gamer Sem Fio' },
+  { src: '/images/loja/teclado.jpg', label: 'Teclados Mecânicos' },
+  { src: '/images/loja/monitor-gamer.jpg', label: 'Monitores Gamer' },
+];
+
 export default function LojaPage() {
   const { data: session } = useSession();
   const [products, setProducts] = useState<StoreProduct[]>([]);
   const [liveConfig, setLiveConfig] = useState<LiveConfig | null>(null);
   const [loading, setLoading] = useState(true);
+  const [activeSlide, setActiveSlide] = useState(0);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Todas');
 
@@ -187,6 +197,13 @@ export default function LojaPage() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setActiveSlide((prev) => (prev + 1) % SHOWCASE_SLIDES.length);
+    }, 3200);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     loadStore();
@@ -769,9 +786,9 @@ export default function LojaPage() {
 
         {/* Secção Live Commerce + Produto em Destaque */}
         <section className="grid lg:grid-cols-12 gap-6 items-stretch">
-          {/* Player / Palco da Live */}
-          <div className="lg:col-span-7 bg-neutral-900 text-white rounded-2xl overflow-hidden border border-white/10 shadow-lg flex flex-col">
-            <div className="px-5 py-3.5 bg-neutral-950/90 border-b border-white/10 flex items-center justify-between gap-3">
+          {/* Player / Vitrine Rotativa de Equipamentos em Fundo Branco */}
+          <div className="lg:col-span-7 bg-white rounded-2xl overflow-hidden border border-gray-200 dark:border-white/15 shadow-lg flex flex-col">
+            <div className="px-5 py-3.5 bg-neutral-950 text-white border-b border-white/10 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 {liveConfig?.isLive ? (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-600 text-white text-[11px] font-black uppercase tracking-wide animate-pulse shrink-0">
@@ -804,33 +821,40 @@ export default function LojaPage() {
                 />
               </div>
             ) : (
-              <div className="flex-1 min-h-[260px] p-8 bg-gradient-to-br from-neutral-900 via-indigo-950/70 to-neutral-900 flex flex-col justify-between">
-                <div className="space-y-3 max-w-lg">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-300">
-                    <Sparkles className="w-4 h-4" />
-                    Demonstração ao Vivo • Estúdio & Podcast
-                  </span>
-                  <h2 className="text-2xl sm:text-3xl font-black leading-tight">
-                    Equipamentos testados no nosso podcast e prontos para envio imediato.
-                  </h2>
-                  <p className="text-sm text-gray-300 leading-relaxed">
-                    {liveConfig?.subtitle ||
-                      'Acompanhe o equipamento em destaque ao lado e faça a sua encomenda com pagamento rápido e seguro.'}
-                  </p>
+              <div className="relative flex-1 min-h-[320px] sm:min-h-[380px] bg-white flex flex-col items-center justify-center p-6">
+                <div className="relative w-full h-[240px] sm:h-[300px] flex items-center justify-center overflow-hidden">
+                  {SHOWCASE_SLIDES.map((slide, idx) => (
+                    <img
+                      key={slide.src}
+                      src={slide.src}
+                      alt={slide.label}
+                      className={`absolute inset-0 w-full h-full object-contain transition-all duration-700 ${
+                        idx === activeSlide
+                          ? 'opacity-100 scale-100'
+                          : 'opacity-0 scale-95 pointer-events-none'
+                      }`}
+                    />
+                  ))}
                 </div>
 
-                <div className="grid grid-cols-3 gap-3 pt-6 border-t border-white/10 text-xs">
-                  <div className="bg-white/5 rounded-xl p-3">
-                    <p className="font-bold text-white">Stock Real</p>
-                    <p className="text-gray-400 mt-0.5">Pronto para despacho</p>
-                  </div>
-                  <div className="bg-white/5 rounded-xl p-3">
-                    <p className="font-bold text-white">Pagamento Seguro</p>
-                    <p className="text-gray-400 mt-0.5">Via Gateway VPay</p>
-                  </div>
-                  <div className="bg-white/5 rounded-xl p-3">
-                    <p className="font-bold text-white">Entrega Rápida</p>
-                    <p className="text-gray-400 mt-0.5">24h–48h garantida</p>
+                <div className="mt-4 flex flex-col items-center gap-2.5">
+                  <span className="px-3.5 py-1 rounded-full bg-gray-100 text-gray-800 text-xs font-bold tracking-tight">
+                    {SHOWCASE_SLIDES[activeSlide].label}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {SHOWCASE_SLIDES.map((slide, idx) => (
+                      <button
+                        key={slide.src}
+                        type="button"
+                        aria-label={`Ver ${slide.label}`}
+                        onClick={() => setActiveSlide(idx)}
+                        className={`h-2 rounded-full transition-all cursor-pointer ${
+                          idx === activeSlide
+                            ? 'w-6 bg-primary-600'
+                            : 'w-2 bg-gray-300 hover:bg-gray-400'
+                        }`}
+                      />
+                    ))}
                   </div>
                 </div>
               </div>
@@ -854,6 +878,16 @@ export default function LojaPage() {
                         : 'Esgotado'}
                     </span>
                   </div>
+
+                  {featuredProduct.imageUrl && (
+                    <div className="w-full h-40 bg-white rounded-xl border border-gray-100 flex items-center justify-center p-3 overflow-hidden">
+                      <img
+                        src={featuredProduct.imageUrl}
+                        alt={featuredProduct.name}
+                        className="max-h-full max-w-full object-contain"
+                      />
+                    </div>
+                  )}
 
                   <div>
                     <p className="text-xs font-semibold text-primary-600 uppercase tracking-wide">
@@ -998,6 +1032,16 @@ export default function LojaPage() {
                         </span>
                       ) : null}
                     </div>
+
+                    {product.imageUrl && (
+                      <div className="w-full h-36 bg-white rounded-xl border border-gray-100 flex items-center justify-center p-2 overflow-hidden">
+                        <img
+                          src={product.imageUrl}
+                          alt={product.name}
+                          className="max-h-full max-w-full object-contain"
+                        />
+                      </div>
+                    )}
 
                     <h3 className="text-base font-bold leading-snug">{product.name}</h3>
                     <p className="text-xs text-gray-600 dark:text-gray-400 line-clamp-3 leading-relaxed">
