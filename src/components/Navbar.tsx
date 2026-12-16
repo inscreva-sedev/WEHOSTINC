@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession, signOut } from 'next-auth/react';
-import { Menu, X, Check, LayoutDashboard, LogOut, User as UserIcon, LogIn, UserPlus, Sun, Moon } from 'lucide-react';
+import { Menu, X, Check, LayoutDashboard, LogOut, User as UserIcon, LogIn, UserPlus, Sun, Moon, ShoppingBag } from 'lucide-react';
 import BrandLogo from '@/components/BrandLogo';
 import PageLoader from '@/components/PageLoader';
 import LanguageSelector from '@/components/LanguageSelector';
@@ -157,12 +157,6 @@ export default function Navbar() {
               Cursos
             </Link>
             <Link 
-              href="/loja" 
-              className="text-[11.5px] lg:text-[12px] font-semibold text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 tracking-tight transition-colors whitespace-nowrap shrink-0"
-            >
-              Loja
-            </Link>
-            <Link 
               href="/systems" 
               className="text-[11.5px] lg:text-[12px] font-normal text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white tracking-tight transition-colors whitespace-nowrap shrink-0"
             >
@@ -196,6 +190,16 @@ export default function Navbar() {
 
           {/* Desktop CTA Action Buttons */}
           <div className="hidden md:flex items-center space-x-2 lg:space-x-2.5 shrink-0">
+            {/* Ícone da Loja */}
+            <Link
+              href="/loja"
+              className="p-1 sm:p-1.5 rounded-lg text-gray-600 dark:text-gray-300 hover:text-primary-600 dark:hover:text-white bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/20 border border-gray-200/80 dark:border-white/10 transition-all flex items-center justify-center"
+              title="Loja WEHOSTHERE"
+              aria-label="Loja WEHOSTHERE"
+            >
+              <ShoppingBag className="w-3.5 h-3.5" />
+            </Link>
+
             {/* Seletor de Idioma */}
             <LanguageSelector />
 
@@ -269,6 +273,15 @@ export default function Navbar() {
 
           {/* Mobile Hamburger & Theme Button */}
           <div className="flex md:hidden items-center space-x-1 sm:space-x-1.5">
+            <Link
+              href="/loja"
+              onClick={closeMobileMenu}
+              className="p-1.5 rounded-lg text-gray-600 dark:text-gray-300 hover:text-primary-600 dark:hover:text-white bg-gray-100 dark:bg-white/10 border border-gray-200/80 dark:border-white/10 transition flex items-center justify-center"
+              title="Loja WEHOSTHERE"
+              aria-label="Loja WEHOSTHERE"
+            >
+              <ShoppingBag className="w-4 h-4" />
+            </Link>
             <LanguageSelector />
             <button
               type="button"

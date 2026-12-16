@@ -91,6 +91,11 @@ const SHOWCASE_SLIDES = [
   { src: '/images/loja/mouse.jpg', label: 'Mouse Gamer Sem Fio' },
   { src: '/images/loja/teclado.jpg', label: 'Teclados Mecânicos' },
   { src: '/images/loja/monitor-gamer.jpg', label: 'Monitores Gamer' },
+  { src: '/images/loja/router-wifi6.jpg', label: 'Router Wi-Fi 6 Dual-Band' },
+  { src: '/images/loja/headset.jpg', label: 'Headset Gamer & Estúdio' },
+  { src: '/images/loja/microfone-podcast.jpg', label: 'Microfone Podcast USB' },
+  { src: '/images/loja/hub-usbc.jpg', label: 'Hub USB-C 7-em-1' },
+  { src: '/images/loja/webcam-4k.jpg', label: 'Webcam 4K Streaming' },
 ];
 
 export default function LojaPage() {
@@ -181,18 +186,41 @@ export default function LojaPage() {
     try {
       setLoading(true);
       const res = await fetch('/api/loja/products', { cache: 'no-store' });
+      const contentType = res.headers.get('content-type') || '';
+      if (!res.ok || !contentType.includes('application/json')) {
+        throw new Error(`HTTP ${res.status}`);
+      }
       const data = await res.json();
-      if (data.success) {
-        setProducts(data.products || []);
+      if (data.success && Array.isArray(data.products) && data.products.length > 0) {
+        setProducts(data.products);
         setLiveConfig(data.liveConfig || null);
         if (data.liveConfig) {
           setAdminStreamUrl(data.liveConfig.streamUrl || '');
           setAdminIsLive(Boolean(data.liveConfig.isLive));
         }
+        return;
       }
+      throw new Error('Catálogo vazio');
     } catch (err) {
-      console.error('Erro ao carregar loja:', err);
-      setToast({ type: 'error', message: 'Não foi possível carregar os produtos da loja.' });
+      console.warn('Fallback local da loja ativado:', err);
+      setProducts([
+        {
+          id: 'prod-cabo-rede-10m',
+          name: 'Cabo de Rede Cat6 10 Metros (Alta Velocidade)',
+          slug: 'cabo-de-rede-cat6-10m',
+          category: 'Redes & Conectividade',
+          description:
+            'Cabo de rede Ethernet RJ45 Cat6 de 10 metros, blindado e testado para estúdio, podcast, escritório e gaming sem perdas de sinal até 1 Gbps.',
+          priceMzn: 650,
+          compareAtPriceMzn: 850,
+          stock: 35,
+          imageUrl: '/images/loja/cabo-rede.jpg',
+          isFeatured: true,
+          logisticsReady: true,
+          deliveryEstimate: 'Envio imediato • Entrega 24h em Maputo/Matola',
+          specs: ['Comprimento: 10 metros', 'Categoria: Cat6 Gigabit', 'Conectores RJ45 reforçados'],
+        },
+      ]);
     } finally {
       setLoading(false);
     }
@@ -602,10 +630,6 @@ export default function LojaPage() {
         {/* Topo da Loja + Botão Carrinho + Controlo Admin */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-xs font-bold mb-2">
-              <Truck className="w-3.5 h-3.5" />
-              <span>{liveConfig?.logisticsStatusText || 'Logística Pronta • Envio Imediato'}</span>
-            </div>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight flex items-center gap-2.5">
               <ShoppingBag className="w-7 h-7 text-primary-600" />
               <span>Loja WEHOSTHERE</span>
