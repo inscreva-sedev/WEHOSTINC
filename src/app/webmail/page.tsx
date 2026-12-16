@@ -546,7 +546,11 @@ function WebmailContent() {
   const [currentFolder, setCurrentFolder] = useState<'inbox' | 'notifications' | 'sent' | 'starred' | 'trash' | 'drafts' | 'scheduled' | 'junk' | 'archive'>('inbox');
   const [editingDraftUid, setEditingDraftUid] = useState<number | undefined>(undefined);
   const [messages, setMessages] = useState<WebmailMessage[]>([]);
-  const [messageLimit, setMessageLimit] = useState<number>(20);
+  const INITIAL_MESSAGE_LIMIT = 100;
+  const LOAD_MORE_STEP = 100;
+  const MAX_MESSAGE_LIMIT = 1000;
+  const [messageLimit, setMessageLimit] = useState<number>(INITIAL_MESSAGE_LIMIT);
+  const [rawMessageCount, setRawMessageCount] = useState<number>(0);
   const [isLoadingMoreMessages, setIsLoadingMoreMessages] = useState<boolean>(false);
   const [messagesLoadError, setMessagesLoadError] = useState<string>('');
   const [selectedMessage, setSelectedMessage] = useState<WebmailMessage | null>(null);
@@ -2132,13 +2136,33 @@ function WebmailContent() {
       }
 
       // 2. REVALIDAÇÃO SILENCIOSA: Sincroniza em segundo plano sem travar a navegação
-      setMessageLimit(20);
+      const initialLimit = INITIAL_MESSAGE_LIMIT;
+      setMessageLimit(initialLimit);
       setMessagesLoadError('');
       (async () => {
         try {
-          const msgs = await webmailManager.getMessages(selectedAccountEmail, mailboxPassword, folder, 20);
-          const filtered = currentFolder === 'starred' ? msgs.filter(m => m.starred) : currentFolder === 'notifications' ? msgs.filter(m => isNotificationEmail(m)) : currentFolder === 'inbox' ? msgs.filter(m => !isNotificationEmail(m)) : msgs;
-          
+          let activeLimit = initialLimit;
+          let msgs = await webmailManager.getMessages(selectedAccountEmail, mailboxPassword, folder, activeLimit);
+          let filtered = currentFolder === 'starred' ? msgs.filter(m => m.starred) : currentFolder === 'notifications' ? msgs.filter(m => isNotificationEmail(m)) : currentFolder === 'inbox' ? msgs.filter(m => !isNotificationEmail(m)) : msgs;
+
+          // Se a Entrada tiver poucos e-mails reais devido a muitas notificações recentes,
+          // expandir automaticamente a janela de cabeçalhos IMAP para não esconder e-mails de clientes.
+          while (
+            currentFolder === 'inbox' &&
+            filtered.length < 20 &&
+            msgs.length >= activeLimit &&
+            activeLimit < 500
+          ) {
+            activeLimit = Math.min(activeLimit + 200, 500);
+            msgs = await webmailManager.getMessages(selectedAccountEmail, mailboxPassword, folder, activeLimit);
+            filtered = msgs.filter(m => !isNotificationEmail(m));
+          }
+
+          if (activeLimit !== initialLimit) {
+            setMessageLimit(activeLimit);
+          }
+          setRawMessageCount(msgs.length);
+
           // Gravar no cache rápido
           setCachedMessages(selectedAccountEmail, currentFolder, filtered);
 
@@ -2207,6 +2231,7 @@ function WebmailContent() {
           ? 'inbox'
           : currentFolder as 'inbox' | 'sent' | 'drafts' | 'trash' | 'scheduled' | 'junk' | 'archive';
         const msgs = await webmailManager.getMessages(selectedAccountEmail, mailboxPassword, folder, messageLimit);
+        setRawMessageCount(msgs.length);
         const filtered = currentFolder === 'starred'
           ? msgs.filter(m => m.starred)
           : currentFolder === 'notifications'
@@ -2298,6 +2323,7 @@ function WebmailContent() {
       try {
         const folder = (currentFolder === 'starred' || currentFolder === 'notifications') ? 'inbox' : currentFolder as 'inbox' | 'sent' | 'drafts' | 'trash' | 'scheduled' | 'junk' | 'archive';
         const msgs = await webmailManager.getMessages(selectedAccountEmail, mailboxPassword, folder, messageLimit);
+        setRawMessageCount(msgs.length);
         const filtered = currentFolder === 'starred' ? msgs.filter(m => m.starred) : currentFolder === 'notifications' ? msgs.filter(m => isNotificationEmail(m)) : currentFolder === 'inbox' ? msgs.filter(m => !isNotificationEmail(m)) : msgs;
         setCachedMessages(selectedAccountEmail, currentFolder, filtered);
         setMessages(filtered);
@@ -2323,17 +2349,24 @@ function WebmailContent() {
 
   const loadMoreMessages = async () => {
     if (!selectedAccountEmail || !mailboxPassword || isLoadingMoreMessages) return;
-    const nextLimit = Math.min(messageLimit + 20, 200);
+    const nextLimit = Math.min(messageLimit + LOAD_MORE_STEP, MAX_MESSAGE_LIMIT);
     setIsLoadingMoreMessages(true);
     setMessagesLoadError('');
     try {
       const folder = (currentFolder === 'starred' || currentFolder === 'notifications') ? 'inbox' : currentFolder as 'inbox' | 'sent' | 'drafts' | 'trash' | 'scheduled' | 'junk' | 'archive';
       const msgs = await webmailManager.getMessages(selectedAccountEmail, mailboxPassword, folder, nextLimit);
       const filtered = currentFolder === 'starred' ? msgs.filter(m => m.starred) : currentFolder === 'notifications' ? msgs.filter(m => isNotificationEmail(m)) : currentFolder === 'inbox' ? msgs.filter(m => !isNotificationEmail(m)) : msgs;
+      setRawMessageCount(msgs.length);
       setMessageLimit(nextLimit);
       setCachedMessages(selectedAccountEmail, currentFolder, filtered);
       setMessages(filtered);
       setLastSyncedTime(new Date());
+      if (folder === 'inbox') {
+        const unread = msgs.filter(m => !m.isRead && !isNotificationEmail(m)).length;
+        const notificationsUnread = msgs.filter(m => !m.isRead && isNotificationEmail(m)).length;
+        const starred = msgs.filter(m => m.starred).length;
+        setFolderStats(prev => ({ ...prev, inboxUnread: unread, notificationsUnread, starred }));
+      }
     } catch (error) {
       console.error('[Webmail] Error loading more messages:', error);
       setMessagesLoadError('Não foi possível carregar mais mensagens (ligação lenta).');
@@ -5714,7 +5747,7 @@ function WebmailContent() {
                   </div>
                 );
               })}
-              {currentFolder !== 'scheduled' && currentFolder !== 'drafts' && messages.length >= messageLimit && messageLimit < 200 && (
+              {currentFolder !== 'scheduled' && currentFolder !== 'drafts' && rawMessageCount >= messageLimit && messageLimit < MAX_MESSAGE_LIMIT && (
                 <div className="px-3 py-3 text-center">
                   <button
                     type="button"

@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
     const uidParam = searchParams.get('uid');
     const mode = searchParams.get('mode') || 'summary';
     const rawLimit = Number(searchParams.get('limit'));
-    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.floor(rawLimit), 200) : 100;
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.floor(rawLimit), 1000) : 100;
 
     if (!email) {
       return NextResponse.json(

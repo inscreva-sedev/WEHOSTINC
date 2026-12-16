@@ -550,7 +550,7 @@ export class MigaduImapSmtpService {
       try {
         await client.logout();
       } catch {}
-      return [];
+      throw error;
     }
   }
 

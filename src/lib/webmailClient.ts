@@ -152,7 +152,7 @@ export const webmailManager = {
     accountEmail?: string,
     password?: string,
     folder: 'inbox' | 'sent' | 'drafts' | 'trash' | 'scheduled' | 'junk' | 'archive' = 'inbox',
-    limit: number = 20
+    limit: number = 100
   ): Promise<WebmailMessage[]> => {
     const fetchWithRetry = async (url: string, retries = 2, timeoutMs = 25000): Promise<Response> => {
       let lastErr: unknown;
