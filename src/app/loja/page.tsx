@@ -809,22 +809,22 @@ export default function LojaPage() {
         )}
 
         {/* Secção Live Commerce + Produto em Destaque */}
-        <section className="grid lg:grid-cols-12 gap-6 items-stretch">
+        <section className="grid lg:grid-cols-12 gap-4 items-stretch">
           {/* Player / Vitrine Rotativa de Equipamentos em Fundo Branco */}
-          <div className="lg:col-span-7 bg-white rounded-2xl overflow-hidden border border-gray-200 dark:border-white/15 shadow-lg flex flex-col">
-            <div className="px-5 py-3.5 bg-neutral-950 text-white border-b border-white/10 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 min-w-0">
+          <div className="lg:col-span-7 bg-white rounded-2xl overflow-hidden border border-gray-200 dark:border-white/15 shadow-sm flex flex-col">
+            <div className="px-4 py-2.5 bg-neutral-950 text-white border-b border-white/10 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 min-w-0">
                 {liveConfig?.isLive ? (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-600 text-white text-[11px] font-black uppercase tracking-wide animate-pulse shrink-0">
-                    <Radio className="w-3 h-3" />
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-black uppercase tracking-wide animate-pulse shrink-0">
+                    <Radio className="w-2.5 h-2.5" />
                     Ao Vivo
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-gray-200 text-[11px] font-bold uppercase shrink-0">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/10 text-gray-200 text-[10px] font-bold uppercase shrink-0">
                     Live Tech
                   </span>
                 )}
-                <span className="text-sm font-bold truncate">
+                <span className="text-xs sm:text-sm font-bold truncate">
                   {liveConfig?.title || 'Live Tech WeHost — Equipamentos em Direto'}
                 </span>
               </div>
@@ -835,7 +835,7 @@ export default function LojaPage() {
             </div>
 
             {embedUrl ? (
-              <div className="aspect-video w-full bg-black">
+              <div className="aspect-video max-h-[280px] w-full bg-black">
                 <iframe
                   src={embedUrl}
                   title="Transmissão Live Loja WEHOSTHERE"
@@ -845,8 +845,8 @@ export default function LojaPage() {
                 />
               </div>
             ) : (
-              <div className="relative flex-1 min-h-[320px] sm:min-h-[380px] bg-white flex flex-col items-center justify-center p-6">
-                <div className="relative w-full h-[240px] sm:h-[300px] flex items-center justify-center overflow-hidden">
+              <div className="relative flex-1 min-h-[210px] sm:min-h-[235px] bg-white flex flex-col items-center justify-center p-4">
+                <div className="relative w-full h-[150px] sm:h-[180px] flex items-center justify-center overflow-hidden">
                   {SHOWCASE_SLIDES.map((slide, idx) => (
                     <img
                       key={slide.src}
@@ -861,8 +861,8 @@ export default function LojaPage() {
                   ))}
                 </div>
 
-                <div className="mt-4 flex flex-col items-center gap-2.5">
-                  <span className="px-3.5 py-1 rounded-full bg-gray-100 text-gray-800 text-xs font-bold tracking-tight">
+                <div className="mt-2.5 flex flex-col items-center gap-2">
+                  <span className="px-3 py-0.5 rounded-full bg-gray-100 text-gray-800 text-[11px] font-bold tracking-tight">
                     {SHOWCASE_SLIDES[activeSlide].label}
                   </span>
                   <div className="flex items-center gap-1.5">
@@ -872,10 +872,10 @@ export default function LojaPage() {
                         type="button"
                         aria-label={`Ver ${slide.label}`}
                         onClick={() => setActiveSlide(idx)}
-                        className={`h-2 rounded-full transition-all cursor-pointer ${
+                        className={`h-1.5 rounded-full transition-all cursor-pointer ${
                           idx === activeSlide
-                            ? 'w-6 bg-primary-600'
-                            : 'w-2 bg-gray-300 hover:bg-gray-400'
+                            ? 'w-5 bg-primary-600'
+                            : 'w-1.5 bg-gray-300 hover:bg-gray-400'
                         }`}
                       />
                     ))}
@@ -885,26 +885,26 @@ export default function LojaPage() {
             )}
           </div>
 
-          {/* Produto em Destaque na Live */}
-          <div className="lg:col-span-5 bg-white dark:bg-neutral-900 rounded-2xl border-2 border-primary-500/80 shadow-lg p-6 flex flex-col justify-between">
+          {/* Produto em Destaque na Live (Compacto) */}
+          <div className="lg:col-span-5 bg-white dark:bg-neutral-900 rounded-2xl border-2 border-primary-500/80 shadow-sm p-4 flex flex-col justify-between">
             {featuredProduct ? (
               <>
-                <div className="space-y-4">
+                <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-xs font-extrabold uppercase">
-                      <Star className="w-3.5 h-3.5 fill-current" />
-                      Em Destaque na Live
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[10px] font-extrabold uppercase">
+                      <Star className="w-3 h-3 fill-current" />
+                      Em Destaque
                     </span>
-                    <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                      <Truck className="w-3.5 h-3.5" />
+                    <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                      <Truck className="w-3 h-3" />
                       {featuredProduct.stock > 0
-                        ? `${featuredProduct.stock} un. prontas`
+                        ? `${featuredProduct.stock} un.`
                         : 'Esgotado'}
                     </span>
                   </div>
 
                   {featuredProduct.imageUrl && (
-                    <div className="w-full h-40 bg-white rounded-xl border border-gray-100 flex items-center justify-center p-3 overflow-hidden">
+                    <div className="w-full h-24 bg-white rounded-xl border border-gray-100 flex items-center justify-center p-2 overflow-hidden">
                       <img
                         src={featuredProduct.imageUrl}
                         alt={featuredProduct.name}
@@ -914,56 +914,56 @@ export default function LojaPage() {
                   )}
 
                   <div>
-                    <p className="text-xs font-semibold text-primary-600 uppercase tracking-wide">
+                    <p className="text-[10px] font-bold text-primary-600 uppercase tracking-wide">
                       {featuredProduct.category}
                     </p>
-                    <h2 className="text-xl sm:text-2xl font-black mt-1 leading-snug">
+                    <h2 className="text-base sm:text-lg font-black mt-0.5 leading-snug line-clamp-1">
                       {featuredProduct.name}
                     </h2>
-                    <p className="text-sm text-gray-600 dark:text-gray-400 mt-2 leading-relaxed">
+                    <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 line-clamp-2 leading-relaxed">
                       {featuredProduct.description}
                     </p>
                   </div>
 
                   {featuredProduct.specs?.length > 0 && (
-                    <ul className="space-y-1.5 pt-1">
-                      {featuredProduct.specs.slice(0, 4).map((spec, idx) => (
-                        <li
+                    <div className="flex flex-wrap gap-1.5">
+                      {featuredProduct.specs.slice(0, 2).map((spec, idx) => (
+                        <span
                           key={idx}
-                          className="text-xs text-gray-700 dark:text-gray-300 flex items-center gap-2"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gray-100 dark:bg-white/10 text-[10px] font-medium text-gray-700 dark:text-gray-300"
                         >
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                          <CheckCircle2 className="w-2.5 h-2.5 text-emerald-500 shrink-0" />
                           <span>{spec}</span>
-                        </li>
+                        </span>
                       ))}
-                    </ul>
+                    </div>
                   )}
                 </div>
 
-                <div className="pt-5 mt-5 border-t border-gray-100 dark:border-white/10 space-y-4">
-                  <div className="flex items-baseline justify-between">
-                    <div>
-                      <span className="text-3xl font-black text-gray-900 dark:text-white">
+                <div className="pt-3 mt-3 border-t border-gray-100 dark:border-white/10 space-y-2.5">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <div className="flex items-baseline gap-2 whitespace-nowrap">
+                      <span className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white">
                         {featuredProduct.priceMzn.toLocaleString('pt-MZ')} MZN
                       </span>
                       {featuredProduct.compareAtPriceMzn &&
                         featuredProduct.compareAtPriceMzn > featuredProduct.priceMzn && (
-                          <span className="ml-2 text-sm text-gray-400 line-through">
+                          <span className="text-xs text-gray-400 line-through">
                             {featuredProduct.compareAtPriceMzn.toLocaleString('pt-MZ')} MZN
                           </span>
                         )}
                     </div>
-                    <span className="text-[11px] text-gray-500 dark:text-gray-400">
-                      {featuredProduct.deliveryEstimate}
+                    <span className="text-[10px] text-gray-500 dark:text-gray-400 truncate">
+                      Entrega 24h–48h
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => addToCart(featuredProduct, true)}
                       disabled={featuredProduct.stock <= 0}
-                      className="px-4 py-3 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-sm font-bold transition disabled:opacity-50 cursor-pointer"
+                      className="px-3 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold transition disabled:opacity-50 cursor-pointer"
                     >
                       Encomendar Agora
                     </button>
@@ -971,7 +971,7 @@ export default function LojaPage() {
                       type="button"
                       onClick={() => addToCart(featuredProduct, false)}
                       disabled={featuredProduct.stock <= 0}
-                      className="px-4 py-3 rounded-xl border border-gray-300 dark:border-white/15 hover:bg-gray-100 dark:hover:bg-neutral-800 text-sm font-bold transition disabled:opacity-50 cursor-pointer"
+                      className="px-3 py-2 rounded-xl border border-gray-300 dark:border-white/15 hover:bg-gray-100 dark:hover:bg-neutral-800 text-xs font-bold transition disabled:opacity-50 cursor-pointer"
                     >
                       + Carrinho
                     </button>
