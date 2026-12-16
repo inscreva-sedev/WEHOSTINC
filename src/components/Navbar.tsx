@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession, signOut } from 'next-auth/react';
-import { Menu, X, Check, LayoutDashboard, LogOut, User as UserIcon, LogIn, UserPlus, Sun, Moon, ShoppingBag } from 'lucide-react';
+import { Menu, X, Check, LayoutDashboard, LogOut, User as UserIcon, LogIn, UserPlus, Sun, Moon, ShoppingCart } from 'lucide-react';
 import BrandLogo from '@/components/BrandLogo';
 import PageLoader from '@/components/PageLoader';
 import LanguageSelector from '@/components/LanguageSelector';
@@ -197,7 +197,7 @@ export default function Navbar() {
               title="Loja WEHOSTHERE"
               aria-label="Loja WEHOSTHERE"
             >
-              <ShoppingBag className="w-3.5 h-3.5" />
+              <ShoppingCart className="w-3.5 h-3.5" />
             </Link>
 
             {/* Seletor de Idioma */}
@@ -280,7 +280,7 @@ export default function Navbar() {
               title="Loja WEHOSTHERE"
               aria-label="Loja WEHOSTHERE"
             >
-              <ShoppingBag className="w-4 h-4" />
+              <ShoppingCart className="w-4 h-4" />
             </Link>
             <LanguageSelector />
             <button
