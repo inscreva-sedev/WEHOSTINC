@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { connectDB } from '@/lib/mongodb';
 import OrderModel from '@/lib/models/Order';
+import { StoreProductModel } from '@/lib/models/StoreProduct';
 
 function verifyStripeSignature(payload: string, sigHeader: string, secret: string): boolean {
   const parts = sigHeader.split(',').reduce<Record<string, string>>((acc, item) => {
@@ -55,15 +56,47 @@ export async function POST(request: NextRequest) {
       if (orderRef && session?.payment_status === 'paid') {
         try {
           await connectDB();
-          await OrderModel.updateOne(
-            { reference: orderRef },
+          const nowIso = new Date().toISOString();
+          const updatedOrder: any = await OrderModel.findOneAndUpdate(
+            { $or: [{ reference: orderRef }, { id: orderRef }] },
             {
               $set: {
                 status: 'completed',
                 paymentMethod: 'card',
+                paidAt: nowIso,
               },
-            }
+            },
+            { new: true }
           );
+
+          if (
+            updatedOrder?.metadata?.type === 'store_order' &&
+            !updatedOrder.metadata.stockDeducted &&
+            Array.isArray(updatedOrder.metadata.items)
+          ) {
+            for (const item of updatedOrder.metadata.items) {
+              const pid = String(item?.productId || '').trim();
+              const qty = Math.max(1, Math.floor(Number(item?.quantity) || 1));
+              if (!pid) continue;
+              const prod = await StoreProductModel.findOne({ id: pid });
+              if (prod) {
+                prod.stock = Math.max(0, (prod.stock || 0) - qty);
+                prod.updatedAt = nowIso;
+                await prod.save();
+              }
+            }
+            await OrderModel.updateOne(
+              { id: updatedOrder.id },
+              {
+                $set: {
+                  valorFaturado: updatedOrder.amount,
+                  valorPorFaturar: 0,
+                  'metadata.stockDeducted': true,
+                  'metadata.fulfillmentStatus': 'ready_to_ship',
+                },
+              }
+            );
+          }
         } catch (dbErr) {
           console.warn('[Stripe Webhook] DB update warning:', dbErr);
         }

@@ -7,6 +7,7 @@ import UserModel from '@/lib/models/User';
 import EnrollmentModel from '@/lib/models/Enrollment';
 import CouponModel from '@/lib/models/Coupon';
 import SiteModel from '@/lib/models/Site';
+import { StoreProductModel } from '@/lib/models/StoreProduct';
 import Affiliate from '@/lib/models/Affiliate';
 import { invalidateCacheOnChange } from '@/lib/affiliateCache';
 import { generateHostingCredentials } from '@/lib/provisioning';
@@ -169,6 +170,38 @@ export async function triggerVpayOrderFulfillment(
       );
     } catch (cpnErr) {
       console.warn('[VPAY FULFILLMENT] Erro ao incrementar cupom:', cpnErr);
+    }
+  }
+
+  // 2.5. Abater stock dos produtos da Loja quando for encomenda de e-commerce (idempotente)
+  if (
+    order.metadata?.type === 'store_order' &&
+    !order.metadata?.stockDeducted &&
+    Array.isArray(order.metadata?.items)
+  ) {
+    try {
+      for (const item of order.metadata.items) {
+        const pid = String(item?.productId || '').trim();
+        const qty = Math.max(1, Math.floor(Number(item?.quantity) || 1));
+        if (!pid) continue;
+        const prod = await StoreProductModel.findOne({ id: pid });
+        if (prod) {
+          prod.stock = Math.max(0, (prod.stock || 0) - qty);
+          prod.updatedAt = new Date().toISOString();
+          await prod.save();
+        }
+      }
+      await OrderModel.updateOne(
+        { id: order.id },
+        {
+          $set: {
+            'metadata.stockDeducted': true,
+            'metadata.fulfillmentStatus': 'ready_to_ship',
+          },
+        }
+      );
+    } catch (storeErr) {
+      console.warn('[VPAY FULFILLMENT] Erro ao atualizar stock da Loja:', storeErr);
     }
   }
 

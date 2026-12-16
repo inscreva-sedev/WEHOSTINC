@@ -10,7 +10,7 @@ export interface IOrder extends Document {
   currency?: string;
   valorFaturado?: number;
   valorPorFaturar?: number;
-  paymentMethod: 'mpesa' | 'emola' | 'card' | 'vpay' | 'bank_transfer';
+  paymentMethod: 'mpesa' | 'emola' | 'card' | 'vpay' | 'bank_transfer' | 'cash_on_delivery';
   kivoraPaymentId?: string; // ID do pagamento na Kivora (pay_xxxxx) para reconciliação
   vpayOrderId?: string; // ID da ordem na VPay
   vpayTransactionId?: string; // ID da transação confirmada na VPay
@@ -36,7 +36,7 @@ const OrderSchema = new Schema<IOrder>({
   currency: { type: String, default: 'MZN', uppercase: true, trim: true },
   valorFaturado: { type: Number },
   valorPorFaturar: { type: Number },
-  paymentMethod: { type: String, enum: ['mpesa', 'emola', 'card', 'vpay', 'bank_transfer'], default: 'bank_transfer' },
+  paymentMethod: { type: String, enum: ['mpesa', 'emola', 'card', 'vpay', 'bank_transfer', 'cash_on_delivery'], default: 'bank_transfer' },
   kivoraPaymentId: { type: String }, // ID do pagamento na Kivora para reconciliação
   vpayOrderId: { type: String },
   vpayTransactionId: { type: String },

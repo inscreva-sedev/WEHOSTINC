@@ -179,8 +179,16 @@ export async function POST(req: NextRequest) {
     const successUrl = `${origin}/checkout?vpay_order_ref=${encodeURIComponent(reference)}&vpay_status=return${serviceQuery}`;
     const cancelUrl = `${origin}/checkout?vpay_order_ref=${encodeURIComponent(reference)}&vpay_status=cancelled${serviceQuery}`;
 
-    // Persistir ordem pendente antes de redirecionar para a VPay
+    // Persistir ordem pendente antes de redirecionar para a VPay (preservando metadata pré-existente, ex.: dados de entrega da Loja)
     const nowIso = new Date().toISOString();
+    let existingOrderMetadata: Record<string, any> = {};
+    if (pricing.existingOrderId) {
+      const prevDoc = (await OrderModel.findOne({ id: orderId }).select('metadata').lean()) as any;
+      if (prevDoc?.metadata && typeof prevDoc.metadata === 'object') {
+        existingOrderMetadata = prevDoc.metadata;
+      }
+    }
+
     await OrderModel.findOneAndUpdate(
       { id: orderId },
       {
@@ -197,6 +205,7 @@ export async function POST(req: NextRequest) {
           reference,
           status: 'pending',
           metadata: {
+            ...existingOrderMetadata,
             ...pricing.meta,
             ...(body?.affiliateUserId ? { affiliateUserId: String(body.affiliateUserId) } : {}),
             couponCode: pricing.couponCode,

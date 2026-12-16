@@ -241,6 +241,7 @@ export default function AdminSidebar({
   ];
 
   const adminModules = [
+    { label: 'Loja & Encomendas', href: '/admin/loja', icon: ShoppingBag, color: 'text-primary-600' },
     { label: 'Agenda de Reuniões', href: '/admin/agenda', icon: CalendarClock, color: 'text-blue-600' },
     { label: 'Cashvibe (Crédito)', href: '/admin/cashvibe', icon: Wallet, color: 'text-emerald-600' },
     { label: 'Afiliados & Ganhos', href: '/admin/affiliates', icon: Handshake, color: 'text-blue-600' },
