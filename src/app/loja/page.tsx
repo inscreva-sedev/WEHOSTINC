@@ -1066,9 +1066,6 @@ export default function LojaPage() {
                     )}
 
                     <h3 className="text-base font-bold leading-snug">{product.name}</h3>
-                    <p className="text-xs text-gray-600 dark:text-gray-400 line-clamp-3 leading-relaxed">
-                      {product.description}
-                    </p>
                   </div>
 
                   <div className="pt-4 mt-4 border-t border-gray-100 dark:border-white/10 space-y-3">
@@ -1127,7 +1124,7 @@ export default function LojaPage() {
         <div
           role="dialog"
           aria-label="Produto adicionado ao carrinho"
-          className="fixed bottom-5 right-5 z-50 w-[330px] max-w-[calc(100vw-2rem)] bg-white text-neutral-900 border border-neutral-200/90 rounded-2xl shadow-[0_16px_48px_-12px_rgba(0,0,0,0.16)] p-4 space-y-3.5 animate-in fade-in slide-in-from-bottom-4 duration-300"
+          className="fixed bottom-5 right-20 sm:right-24 z-50 w-[330px] max-w-[calc(100vw-6rem)] bg-white text-neutral-900 border border-neutral-200/90 rounded-2xl shadow-[0_16px_48px_-12px_rgba(0,0,0,0.16)] p-4 space-y-3.5 animate-in fade-in slide-in-from-bottom-4 duration-300"
         >
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
