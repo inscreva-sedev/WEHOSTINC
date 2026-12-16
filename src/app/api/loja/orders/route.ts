@@ -48,12 +48,12 @@ function buildStoreOrderWhatsAppMessage(params: {
   const itemsLines = params.items
     .map(
       (i) =>
-        `• ${i.quantity}x ${i.name} — ${i.subtotalMzn.toLocaleString('pt-MZ')} MZN`
+        `• ${i.quantity}x ${i.name} - ${i.subtotalMzn.toLocaleString('pt-MZ')} MZN`
     )
     .join('\n');
 
   const lines = [
-    `🛒 *NOVA ENCOMENDA — LOJA WEHOSTHERE*`,
+    `🛒 *NOVA ENCOMENDA - LOJA WEHOSTHERE*`,
     `━━━━━━━━━━━━━━━━━━`,
     `📌 *Pedido:* ${params.orderId}`,
     `💳 *Pagamento:* ${PAYMENT_METHOD_LABELS[params.paymentMethod] || params.paymentMethod}`,
@@ -308,38 +308,50 @@ export async function POST(req: NextRequest) {
       createdAt: nowIso,
     });
 
-    // Disparar alertas em segundo plano (WhatsApp server-side se configurado + Push Admin + E-mails Admin e Cliente)
-    (async () => {
-      try {
-        await dispatchWhatsAppServerNotification(whatsappMessage);
-      } catch {}
-      try {
+    // Aguardar todas as notificações em paralelo antes de responder (essencial na Vercel Serverless para não cortar e-mails/push)
+    const methodLabel = PAYMENT_METHOD_LABELS[paymentMethod] || paymentMethod;
+    const itemsRowsHtml = verifiedItems
+      .map(
+        (i) =>
+          `<tr><td style="padding:8px 0;border-bottom:1px solid #f3f4f6;">${i.quantity}× ${escapeHtml(i.name)}</td><td style="padding:8px 0;border-bottom:1px solid #f3f4f6;text-align:right;font-weight:700;">${i.subtotalMzn.toLocaleString('pt-MZ')} MZN</td></tr>`
+      )
+      .join('');
+
+    await Promise.allSettled([
+      // 1. Notificação no Centro de Notificações (sino) do Painel Admin
+      (async () => {
+        const { addAdminNotification } = await import('@/lib/notifications');
+        await addAdminNotification({
+          title: `🛒 Nova Encomenda Loja: ${orderId}`,
+          message: `${name} (${phone}) · ${serviceName} · ${totalMzn.toLocaleString('pt-MZ')} MZN · ${city} (${methodLabel})`,
+          type: 'order_new',
+          userEmail: email,
+          userName: name,
+          link: '/admin/loja',
+        });
+      })(),
+
+      // 2. Push notification para os Admins
+      (async () => {
         const { sendPushToAdmins } = await import('@/lib/pushService');
         await sendPushToAdmins({
           title: '🛒 Nova Encomenda na Loja',
-          message: `${name} (${phone}) — ${totalMzn.toLocaleString('pt-MZ')} MZN • ${city}`,
+          message: `${name} (${phone}) - ${totalMzn.toLocaleString('pt-MZ')} MZN • ${city}`,
           url: '/admin/loja',
           tag: `loja-order-${orderId}`,
         });
-      } catch (pushErr) {
-        console.warn('[Loja Orders] Push admin falhou (não impeditivo):', pushErr);
-      }
+      })(),
 
-      try {
+      // 3. WhatsApp server-side (se webhook/Cloud API configurado)
+      dispatchWhatsAppServerNotification(whatsappMessage),
+
+      // 4. E-mail de alerta para a equipa / Admin
+      (async () => {
         const { sendEmail, WEHOSTHERE_EMAIL_BANNER } = await import('@/lib/sendgrid');
-        const methodLabel = PAYMENT_METHOD_LABELS[paymentMethod] || paymentMethod;
-        const itemsRowsHtml = verifiedItems
-          .map(
-            (i) =>
-              `<tr><td style="padding:8px 0;border-bottom:1px solid #f3f4f6;">${i.quantity}× ${escapeHtml(i.name)}</td><td style="padding:8px 0;border-bottom:1px solid #f3f4f6;text-align:right;font-weight:700;">${i.subtotalMzn.toLocaleString('pt-MZ')} MZN</td></tr>`
-          )
-          .join('');
-
-        // 1. E-mail de alerta para a equipa / Admin
         const adminEmail = process.env.ADMIN_ALERT_EMAIL || 'info@wehosthere.com';
         await sendEmail({
           to: adminEmail,
-          subject: `🛒 Nova Encomenda ${orderId} — ${totalMzn.toLocaleString('pt-MZ')} MZN (${name})`,
+          subject: `🛒 Nova Encomenda ${orderId} - ${totalMzn.toLocaleString('pt-MZ')} MZN (${name})`,
           html: `<div style="font-family:'Segoe UI',Arial,sans-serif;max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;">
             ${WEHOSTHERE_EMAIL_BANNER}
             <div style="padding:24px;color:#111827;font-size:14px;line-height:1.6;">
@@ -351,7 +363,7 @@ export async function POST(req: NextRequest) {
                 <p style="margin:0 0 6px;"><strong>Cliente:</strong> ${escapeHtml(name)}</p>
                 <p style="margin:0 0 6px;"><strong>E-mail:</strong> ${escapeHtml(email)}</p>
                 <p style="margin:0 0 6px;"><strong>Telefone / WhatsApp:</strong> ${escapeHtml(phone)}</p>
-                <p style="margin:0 0 6px;"><strong>Cidade:</strong> ${escapeHtml(city)}</p>
+                <p style="margin:0 0 6px;"><strong>Província:</strong> ${escapeHtml(city)}</p>
                 <p style="margin:0;"><strong>Endereço:</strong> ${escapeHtml(address)}${notes ? `<br/><strong>Obs.:</strong> ${escapeHtml(notes)}` : ''}</p>
               </div>
               <p style="margin:0;"><a href="https://www.wehosthere.com/admin/loja" style="display:inline-block;background:#111827;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:700;">Gerir no Painel Admin</a></p>
@@ -359,8 +371,11 @@ export async function POST(req: NextRequest) {
           </div>`,
           text: whatsappMessage,
         });
+      })(),
 
-        // 2. E-mail de confirmação para o Cliente
+      // 5. E-mail de confirmação para o Cliente
+      (async () => {
+        const { sendEmail, WEHOSTHERE_EMAIL_BANNER } = await import('@/lib/sendgrid');
         const isOnlinePayment = paymentMethod === 'vpay' || paymentMethod === 'card' || paymentMethod === 'mpesa';
         const clientInstruction =
           paymentMethod === 'cash_on_delivery'
@@ -371,7 +386,7 @@ export async function POST(req: NextRequest) {
 
         await sendEmail({
           to: email,
-          subject: `✅ Encomenda ${orderId} recebida — Loja WEHOSTHERE`,
+          subject: `✅ Encomenda ${orderId} recebida - Loja WEHOSTHERE`,
           html: `<div style="font-family:'Segoe UI',Arial,sans-serif;max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;">
             ${WEHOSTHERE_EMAIL_BANNER}
             <div style="padding:24px;color:#111827;font-size:14px;line-height:1.6;">
@@ -381,7 +396,7 @@ export async function POST(req: NextRequest) {
               <table style="width:100%;border-collapse:collapse;margin-bottom:14px;">${itemsRowsHtml}</table>
               <p style="font-size:16px;font-weight:800;margin:0 0 14px;">Total: ${totalMzn.toLocaleString('pt-MZ')} MZN (${escapeHtml(methodLabel)})</p>
               <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:12px;margin-bottom:18px;font-size:13px;">
-                <strong>Entrega:</strong> ${escapeHtml(city)} — ${escapeHtml(address)}
+                <strong>Entrega:</strong> ${escapeHtml(city)} - ${escapeHtml(address)}
               </div>
               <p style="margin:0 0 10px;">
                 <a href="${whatsappUrl}" style="display:inline-block;background:#059669;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:700;margin-right:8px;">Falar no WhatsApp (+258 84 833 5618)</a>
@@ -391,10 +406,8 @@ export async function POST(req: NextRequest) {
           </div>`,
           text: `Olá ${name}, recebemos a sua encomenda ${orderId} no valor de ${totalMzn} MZN na Loja WEHOSTHERE. Pode acompanhar o estado em https://www.wehosthere.com/loja ou falar connosco pelo WhatsApp +258 84 833 5618.`,
         });
-      } catch (mailErr) {
-        console.warn('[Loja Orders] Envio de e-mails falhou (não impeditivo):', mailErr);
-      }
-    })();
+      })(),
+    ]);
 
     return NextResponse.json(
       {

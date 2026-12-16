@@ -56,7 +56,7 @@ const StoreLiveConfigSchema = new Schema<IStoreLiveConfig>(
   {
     key: { type: String, required: true, unique: true, default: 'main' },
     isLive: { type: Boolean, default: true },
-    title: { type: String, default: 'Live Tech WeHost — Equipamentos em Direto' },
+    title: { type: String, default: 'Live Tech WeHost - Equipamentos em Direto' },
     subtitle: {
       type: String,
       default: 'Demonstração ao vivo de equipamentos informáticos prontos para envio imediato.',
@@ -87,8 +87,8 @@ export const DEFAULT_STORE_PRODUCTS = [
     category: 'Redes & Conectividade',
     description:
       'Cabo de rede Ethernet RJ45 Cat6 de 10 metros, blindado e testado para estúdio, podcast, escritório e gaming sem perdas de sinal até 1 Gbps.',
-    priceMzn: 650,
-    compareAtPriceMzn: 850,
+    priceMzn: 1000,
+    compareAtPriceMzn: 1250,
     stock: 35,
     imageUrl: '/images/loja/cabo-rede.jpg',
     isFeatured: true,
@@ -153,7 +153,7 @@ export const DEFAULT_STORE_PRODUCTS = [
 export const DEFAULT_LIVE_CONFIG = {
   key: 'main',
   isLive: true,
-  title: 'Live Tech WeHost — Equipamentos em Direto',
+  title: 'Live Tech WeHost - Equipamentos em Direto',
   subtitle: 'Equipamentos informáticos testados ao vivo com logística pronta para entrega imediata.',
   streamUrl: '',
   logisticsStatusText: 'Logística Pronta • Envio imediato garantido',
@@ -170,6 +170,12 @@ export async function ensureDefaultStoreData(): Promise<void> {
     await StoreProductModel.insertMany(
       DEFAULT_STORE_PRODUCTS.map((p) => ({ ...p, createdAt: now, updatedAt: now }))
     );
+  } else {
+    // Migração única do preço inicial antigo (650 MZN -> 1000 MZN) sem sobrescrever edições manuais futuras
+    await StoreProductModel.updateOne(
+      { id: 'prod-cabo-rede-10m', priceMzn: 650 },
+      { $set: { priceMzn: 1000, compareAtPriceMzn: 1250, updatedAt: new Date().toISOString() } }
+    );
   }
 
   const live = await StoreLiveConfigModel.findOne({ key: 'main' });
@@ -177,12 +183,16 @@ export async function ensureDefaultStoreData(): Promise<void> {
     await StoreLiveConfigModel.create({
       key: 'main',
       isLive: true,
-      title: 'Live Tech WeHost — Equipamentos em Direto',
+      title: 'Live Tech WeHost - Equipamentos em Direto',
       subtitle: 'Equipamentos informáticos testados ao vivo com logística pronta para entrega imediata.',
       streamUrl: '',
       logisticsStatusText: 'Logística Pronta • Envio imediato garantido',
       featuredProductId: 'prod-cabo-rede-10m',
       updatedAt: new Date().toISOString(),
     });
+  } else if (typeof live.title === 'string' && live.title.includes('\u2014')) {
+    live.title = live.title.replace(/\u2014/g, '-');
+    live.updatedAt = new Date().toISOString();
+    await live.save();
   }
 }

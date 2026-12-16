@@ -98,6 +98,20 @@ const SHOWCASE_SLIDES = [
   { src: '/images/loja/webcam-4k.jpg', label: 'Webcam 4K Streaming' },
 ];
 
+const MOZAMBIQUE_PROVINCES = [
+  'Maputo Cidade',
+  'Maputo Província',
+  'Gaza',
+  'Inhambane',
+  'Sofala',
+  'Manica',
+  'Tete',
+  'Zambézia',
+  'Nampula',
+  'Cabo Delgado',
+  'Niassa',
+];
+
 export default function LojaPage() {
   const { data: session } = useSession();
   const [products, setProducts] = useState<StoreProduct[]>([]);
@@ -110,6 +124,7 @@ export default function LojaPage() {
   // Carrinho & Checkout
   const [cart, setCart] = useState<CartItem[]>([]);
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
+  const [addedPromptProduct, setAddedPromptProduct] = useState<StoreProduct | null>(null);
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [orderFeedback, setOrderFeedback] = useState<{
     orderId: string;
@@ -122,12 +137,12 @@ export default function LojaPage() {
   const [customerName, setCustomerName] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
-  const [customerCity, setCustomerCity] = useState('Maputo');
+  const [customerCity, setCustomerCity] = useState('Maputo Cidade');
   const [customerAddress, setCustomerAddress] = useState('');
   const [customerNotes, setCustomerNotes] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<
     'vpay' | 'card' | 'mpesa' | 'emola' | 'bank_transfer' | 'cash_on_delivery'
-  >('vpay');
+  >('mpesa');
   const [mpesaNumber, setMpesaNumber] = useState('');
 
   // Modal Acompanhar Encomenda
@@ -211,8 +226,8 @@ export default function LojaPage() {
           category: 'Redes & Conectividade',
           description:
             'Cabo de rede Ethernet RJ45 Cat6 de 10 metros, blindado e testado para estúdio, podcast, escritório e gaming sem perdas de sinal até 1 Gbps.',
-          priceMzn: 650,
-          compareAtPriceMzn: 850,
+          priceMzn: 1000,
+          compareAtPriceMzn: 1250,
           stock: 35,
           imageUrl: '/images/loja/cabo-rede.jpg',
           isFeatured: true,
@@ -304,9 +319,10 @@ export default function LojaPage() {
     });
     if (openCheckout) {
       setOrderFeedback(null);
+      setAddedPromptProduct(null);
       setShowCheckoutModal(true);
     } else {
-      setToast({ type: 'success', message: `${product.name} adicionado ao carrinho.` });
+      setAddedPromptProduct(product);
     }
   };
 
@@ -825,7 +841,7 @@ export default function LojaPage() {
                   </span>
                 )}
                 <span className="text-xs sm:text-sm font-bold truncate">
-                  {liveConfig?.title || 'Live Tech WeHost — Equipamentos em Direto'}
+                  {liveConfig?.title || 'Live Tech WeHost - Equipamentos em Direto'}
                 </span>
               </div>
               <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-emerald-400 font-semibold shrink-0">
@@ -1084,14 +1100,25 @@ export default function LojaPage() {
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => addToCart(product, false)}
-                        disabled={product.stock <= 0}
-                        className="flex-1 px-3 py-2 rounded-xl bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-xs font-bold hover:opacity-90 disabled:opacity-50 transition cursor-pointer"
-                      >
-                        Adicionar ao Carrinho
-                      </button>
+                      {(() => {
+                        const inCart = cart.find((i) => i.product.id === product.id);
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => addToCart(product, false)}
+                            disabled={product.stock <= 0}
+                            className={`flex-1 px-3 py-2 rounded-xl text-xs font-bold hover:opacity-90 disabled:opacity-50 transition cursor-pointer ${
+                              inCart
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900'
+                            }`}
+                          >
+                            {inCart
+                              ? `No Carrinho (${inCart.quantity}) • +1`
+                              : 'Adicionar ao Carrinho'}
+                          </button>
+                        );
+                      })()}
 
                       {isAdmin && !product.isFeatured && (
                         <button
@@ -1112,6 +1139,78 @@ export default function LojaPage() {
           )}
         </section>
       </main>
+
+      {/* Modal de Confirmação ao Adicionar ao Carrinho */}
+      {addedPromptProduct && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-white/15 rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-4 animate-in fade-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
+                <CheckCircle2 className="w-5 h-5" />
+                <h3 className="text-sm font-black">Adicionado ao Carrinho!</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAddedPromptProduct(null)}
+                className="p-1 text-gray-400 hover:text-gray-700 dark:hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-3.5 p-3 rounded-xl bg-gray-50 dark:bg-neutral-950/60 border border-gray-100 dark:border-white/10">
+              {addedPromptProduct.imageUrl && (
+                <div className="w-16 h-16 bg-white rounded-lg border border-gray-100 flex items-center justify-center p-1.5 shrink-0">
+                  <img
+                    src={addedPromptProduct.imageUrl}
+                    alt={addedPromptProduct.name}
+                    className="max-h-full max-w-full object-contain"
+                  />
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-bold leading-snug line-clamp-2">
+                  {addedPromptProduct.name}
+                </p>
+                <p className="text-sm font-black text-primary-600 mt-1">
+                  {addedPromptProduct.priceMzn.toLocaleString('pt-MZ')} MZN
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between text-xs text-gray-600 dark:text-gray-400 px-1">
+              <span>
+                Carrinho atual: <strong>{cartCount}</strong> {cartCount === 1 ? 'item' : 'itens'}
+              </span>
+              <span className="font-black text-gray-900 dark:text-white text-sm">
+                Total: {cartTotal.toLocaleString('pt-MZ')} MZN
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setAddedPromptProduct(null)}
+                className="px-3 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 hover:bg-gray-100 dark:hover:bg-neutral-800 text-xs font-bold transition cursor-pointer"
+              >
+                Continuar a Comprar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAddedPromptProduct(null);
+                  setOrderFeedback(null);
+                  setShowCheckoutModal(true);
+                }}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold shadow-sm transition cursor-pointer"
+              >
+                <ShoppingCart className="w-3.5 h-3.5" />
+                <span>Ir para o Carrinho</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal de Carrinho + Dados do Cliente + Pagamento VPay */}
       {showCheckoutModal && (
@@ -1222,7 +1321,7 @@ export default function LojaPage() {
                     </div>
                     <div className="flex items-center justify-between pt-1">
                       <span className="text-sm font-bold text-gray-600 dark:text-gray-400">
-                        Total a Pagar
+                        Total da Encomenda
                       </span>
                       <span className="text-xl font-black">
                         {cartTotal.toLocaleString('pt-MZ')} MZN
@@ -1286,20 +1385,32 @@ export default function LojaPage() {
                         </div>
                       </div>
 
-                      <div>
-                        <label className="block text-xs font-semibold mb-1">
-                          Cidade / Província *
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-semibold mb-1.5 flex items-center gap-1.5">
+                          <MapPin className="w-3.5 h-3.5 text-primary-600" />
+                          <span>Província *</span>
+                          <span className="text-[11px] font-normal text-gray-500">
+                            (deslize e selecione)
+                          </span>
                         </label>
-                        <div className="relative">
-                          <MapPin className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                          <input
-                            type="text"
-                            required
-                            value={customerCity}
-                            onChange={(e) => setCustomerCity(e.target.value)}
-                            placeholder="Ex.: Maputo, Matola, Beira"
-                            className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm"
-                          />
+                        <div className="flex items-center gap-2 overflow-x-auto pb-2 -mx-1 px-1">
+                          {MOZAMBIQUE_PROVINCES.map((prov) => {
+                            const selected = customerCity === prov;
+                            return (
+                              <button
+                                key={prov}
+                                type="button"
+                                onClick={() => setCustomerCity(prov)}
+                                className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 border transition cursor-pointer ${
+                                  selected
+                                    ? 'bg-primary-600 text-white border-primary-600 shadow-xs'
+                                    : 'bg-white dark:bg-neutral-950 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-white/15 hover:bg-gray-100 dark:hover:bg-neutral-800'
+                                }`}
+                              >
+                                {prov}
+                              </button>
+                            );
+                          })}
                         </div>
                       </div>
                     </div>
@@ -1338,10 +1449,10 @@ export default function LojaPage() {
                       </h3>
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                         {[
-                          { id: 'vpay', label: 'VPay', sub: 'M-Pesa / e-Mola / Cartão' },
-                          { id: 'card', label: 'Stripe', sub: 'Visa / Mastercard' },
                           { id: 'mpesa', label: 'M-Pesa Direto', sub: 'Push USSD (84/85)' },
                           { id: 'emola', label: 'e-Mola', sub: 'Transferência / Ref.' },
+                          { id: 'card', label: 'Stripe', sub: 'Visa / Mastercard' },
+                          { id: 'vpay', label: 'VPay', sub: 'M-Pesa / e-Mola / Cartão' },
                           { id: 'bank_transfer', label: 'Transferência', sub: 'Banco / Comprovativo' },
                           { id: 'cash_on_delivery', label: 'Na Entrega', sub: 'Maputo / Matola' },
                         ].map((m) => (
@@ -1412,10 +1523,17 @@ export default function LojaPage() {
                             <Loader2 className="w-4 h-4 animate-spin" />
                             <span>A processar...</span>
                           </>
+                        ) : paymentMethod === 'cash_on_delivery' ||
+                          paymentMethod === 'emola' ||
+                          paymentMethod === 'bank_transfer' ? (
+                          <>
+                            <CheckCircle2 className="w-4 h-4" />
+                            <span>Confirmar Encomenda • {cartTotal.toLocaleString('pt-MZ')} MZN</span>
+                          </>
                         ) : (
                           <>
                             <CreditCard className="w-4 h-4" />
-                            <span>Pagar {cartTotal.toLocaleString('pt-MZ')} MZN</span>
+                            <span>Encomendar e Pagar • {cartTotal.toLocaleString('pt-MZ')} MZN</span>
                           </>
                         )}
                       </button>

@@ -469,7 +469,7 @@ export default function AdminLojaPage() {
                 : 'bg-white border border-gray-200 text-gray-700 hover:bg-gray-100'
             }`}
           >
-            Produtos — CRUD ({products.length})
+            Produtos - CRUD ({products.length})
           </button>
           <button
             type="button"
@@ -562,7 +562,7 @@ export default function AdminLojaPage() {
                           <p className="text-gray-700 flex items-start gap-1.5 pt-1">
                             <MapPin className="w-3.5 h-3.5 mt-0.5 shrink-0 text-primary-600" />
                             <span>
-                              <strong>{shipping.city}</strong> — {shipping.address}
+                              <strong>{shipping.city}</strong> - {shipping.address}
                               {shipping.notes ? ` (${shipping.notes})` : ''}
                             </span>
                           </p>
@@ -789,7 +789,7 @@ export default function AdminLojaPage() {
 
               <div>
                 <label className="block text-xs font-bold mb-1">
-                  URL da Transmissão (YouTube Live / Embed — opcional)
+                  URL da Transmissão (YouTube Live / Embed - opcional)
                 </label>
                 <input
                   type="url"
