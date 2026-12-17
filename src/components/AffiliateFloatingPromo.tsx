@@ -99,6 +99,7 @@ export default function AffiliateFloatingPromo() {
   const [isRendered, setIsRendered] = useState(false);
   const [wantsToShow, setWantsToShow] = useState(false);
   const [isScrollCardOpen, setIsScrollCardOpen] = useState(false);
+  const [isCookieBannerOpen, setIsCookieBannerOpen] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isAffiliate, setIsAffiliate] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -109,21 +110,30 @@ export default function AffiliateFloatingPromo() {
   const [isTyping, setIsTyping] = useState(false);
   const transitionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const isVisible = wantsToShow && !isScrollCardOpen;
+  const isVisible = wantsToShow && !isScrollCardOpen && !isCookieBannerOpen;
 
-  // Ouvir estado do ScrollUpCards para garantir exclusão mútua (nunca mostrar dois cards ao mesmo tempo)
+  // Ouvir estado do ScrollUpCards e do CookieConsentBanner para garantir exclusão mútua
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (document.body.hasAttribute('data-scroll-card-open')) {
       setIsScrollCardOpen(true);
     }
+    if (document.body.hasAttribute('data-cookie-banner-open')) {
+      setIsCookieBannerOpen(true);
+    }
     const handleScrollCardState = (e: Event) => {
       const open = !!(e as CustomEvent<{ open: boolean }>).detail?.open;
       setIsScrollCardOpen(open);
     };
+    const handleCookieBannerState = (e: Event) => {
+      const open = !!(e as CustomEvent<{ open: boolean }>).detail?.open;
+      setIsCookieBannerOpen(open);
+    };
     window.addEventListener('wehost:scroll-card-state', handleScrollCardState);
+    window.addEventListener('wehost:cookie-banner-state', handleCookieBannerState);
     return () => {
       window.removeEventListener('wehost:scroll-card-state', handleScrollCardState);
+      window.removeEventListener('wehost:cookie-banner-state', handleCookieBannerState);
     };
   }, []);
 
@@ -309,7 +319,7 @@ export default function AffiliateFloatingPromo() {
     }
   };
 
-  if (!isRendered || pathname !== '/') {
+  if (!isRendered || pathname !== '/' || isCookieBannerOpen) {
     return null;
   }
 

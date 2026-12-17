@@ -95,6 +95,27 @@ export default function CookieConsentBanner() {
     return () => window.removeEventListener('wehost:open-cookie-settings', handleOpenSettings);
   }, []);
 
+  const isCookieBannerOpen = !isExcludedRoute && (isVisible || showSettings);
+
+  // Notificar outros componentes flutuantes inferiores para nunca sobreporem o aviso de cookies
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (isCookieBannerOpen) {
+      document.body.setAttribute('data-cookie-banner-open', 'true');
+    } else {
+      document.body.removeAttribute('data-cookie-banner-open');
+    }
+    window.dispatchEvent(
+      new CustomEvent('wehost:cookie-banner-state', { detail: { open: isCookieBannerOpen } })
+    );
+    return () => {
+      document.body.removeAttribute('data-cookie-banner-open');
+      window.dispatchEvent(
+        new CustomEvent('wehost:cookie-banner-state', { detail: { open: false } })
+      );
+    };
+  }, [isCookieBannerOpen]);
+
   const persistPreferences = useCallback((analytics: boolean, marketing: boolean) => {
     const prefs: CookiePreferences = {
       essential: true,

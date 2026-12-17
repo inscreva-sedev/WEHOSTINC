@@ -75,11 +75,15 @@ export default function ScrollUpCards() {
   const [socialIndex, setSocialIndex] = useState(0);
   const [whatsappIndex, setWhatsappIndex] = useState(0);
   const [isAffiliatePromoOpen, setIsAffiliatePromoOpen] = useState(false);
+  const [isCookieBannerOpen, setIsCookieBannerOpen] = useState(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (document.body.hasAttribute('data-affiliate-promo-open')) {
       setIsAffiliatePromoOpen(true);
+    }
+    if (document.body.hasAttribute('data-cookie-banner-open')) {
+      setIsCookieBannerOpen(true);
     }
 
     const handlePromoState = (e: Event) => {
@@ -90,9 +94,19 @@ export default function ScrollUpCards() {
       }
     };
 
+    const handleCookieBannerState = (e: Event) => {
+      const open = !!(e as CustomEvent<{ open: boolean }>).detail?.open;
+      setIsCookieBannerOpen(open);
+      if (open) {
+        setIsVisible(false);
+      }
+    };
+
     window.addEventListener('wehost:affiliate-promo-state', handlePromoState);
+    window.addEventListener('wehost:cookie-banner-state', handleCookieBannerState);
     return () => {
       window.removeEventListener('wehost:affiliate-promo-state', handlePromoState);
+      window.removeEventListener('wehost:cookie-banner-state', handleCookieBannerState);
     };
   }, []);
 
@@ -271,7 +285,12 @@ export default function ScrollUpCards() {
     const SCROLL_UP_THRESHOLD = 100; // pixels de scroll para cima
 
     const handleScroll = () => {
-      if (isAffiliatePromoOpen || document.body.hasAttribute('data-affiliate-promo-open')) {
+      if (
+        isAffiliatePromoOpen ||
+        isCookieBannerOpen ||
+        document.body.hasAttribute('data-affiliate-promo-open') ||
+        document.body.hasAttribute('data-cookie-banner-open')
+      ) {
         lastScroll = window.scrollY;
         return;
       }
@@ -314,7 +333,7 @@ export default function ScrollUpCards() {
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentCardIndex, isSupported, subscription, permission, user, CARDS, isAffiliatePromoOpen]);
+  }, [currentCardIndex, isSupported, subscription, permission, user, CARDS, isAffiliatePromoOpen, isCookieBannerOpen]);
 
   // Não mostrar incentivos se não estiver na página inicial
   if (pathname !== '/') return null;
@@ -559,7 +578,7 @@ export default function ScrollUpCards() {
     }
   };
 
-  if (!isVisible || isAffiliatePromoOpen) return null;
+  if (!isVisible || isAffiliatePromoOpen || isCookieBannerOpen) return null;
 
   const currentCard = CARDS[currentCardIndex];
   const isNewsletterCard = currentCard.actionType === 'newsletter';
