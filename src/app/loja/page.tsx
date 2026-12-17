@@ -1077,24 +1077,17 @@ export default function LojaPage() {
           <div className="lg:col-span-5 bg-white dark:bg-neutral-900 rounded-2xl border-2 border-primary-500/80 shadow-sm p-5 flex flex-col justify-between">
             {featuredProduct ? (
               <>
-                <div className="space-y-3">
-                  <div>
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[10px] font-extrabold uppercase">
-                      <Star className="w-3 h-3 fill-current" />
-                      Em Destaque
-                    </span>
-                  </div>
-
-                  {featuredProduct.imageUrl && (
-                    <div className="w-full h-36 bg-white rounded-xl flex items-center justify-center p-2 overflow-hidden">
+                {featuredProduct.imageUrl && (
+                  <div className="w-full flex-1 flex items-center justify-center">
+                    <div className="w-full h-40 bg-white rounded-xl flex items-center justify-center p-2 overflow-hidden">
                       <img
                         src={featuredProduct.imageUrl}
                         alt={featuredProduct.name}
                         className="max-h-full max-w-full object-contain"
                       />
                     </div>
-                  )}
-                </div>
+                  </div>
+                )}
 
                 <div className="pt-3 mt-3 border-t border-gray-100 dark:border-white/10 space-y-3">
                   <div className="flex items-baseline justify-center gap-2 whitespace-nowrap">

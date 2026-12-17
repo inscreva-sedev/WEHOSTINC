@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Sparkles, X } from 'lucide-react';
+import { X } from 'lucide-react';
 
 interface FestiveSeasonEffectProps {
   /** Duração total da exibição em milissegundos (padrão: 7000ms / 7 segundos). */
@@ -396,16 +396,12 @@ export default function FestiveSeasonEffect({
 
       {/* Cartão discreto com mensagem de Boas Festas e contador de dias */}
       <div
-        className={`pointer-events-auto fixed top-1/2 -translate-y-1/2 right-3 sm:right-5 max-w-[290px] sm:max-w-[320px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-blue-200/80 dark:border-slate-700 shadow-lg shadow-blue-900/10 rounded-xl p-2.5 sm:p-3 flex items-center gap-2 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`pointer-events-auto fixed top-1/2 -translate-y-1/2 right-3 sm:right-5 max-w-[290px] sm:max-w-[320px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-blue-200/80 dark:border-slate-700 shadow-lg shadow-blue-900/10 rounded-xl px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-3 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           entered && !fadingOut
             ? 'opacity-100 translate-x-0 scale-100'
             : 'opacity-0 translate-x-8 scale-95'
         }`}
       >
-        <div className="shrink-0 w-7 h-7 rounded-lg bg-gradient-to-br from-blue-600 to-sky-500 text-white flex items-center justify-center shadow-sm ring-2 ring-blue-500/15">
-          <Sparkles className="w-3.5 h-3.5 animate-pulse" />
-        </div>
-
         <div className="min-w-0 flex-1">
           <p className="text-[11px] sm:text-xs font-bold text-slate-900 dark:text-white leading-tight min-h-[1rem]">
             {typedTitle}
