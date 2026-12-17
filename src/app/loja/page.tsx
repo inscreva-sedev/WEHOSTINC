@@ -142,6 +142,9 @@ export default function LojaPage() {
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerCity, setCustomerCity] = useState('Maputo Cidade');
   const [customerAddress, setCustomerAddress] = useState('');
+  const [animatedAddressPlaceholder, setAnimatedAddressPlaceholder] = useState('');
+  const [locationCoords, setLocationCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [locatingGps, setLocatingGps] = useState(false);
   const [customerNotes, setCustomerNotes] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<
     'vpay' | 'card' | 'mpesa' | 'emola' | 'bank_transfer' | 'cash_on_delivery'
@@ -243,6 +246,48 @@ export default function LojaPage() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (!showCheckoutModal || checkoutStep !== 3 || customerAddress) return;
+    const examples = [
+      'Bairro Central, Av. Eduardo Mondlane, nº 450',
+      'Matola C, próximo ao Shoprite',
+      'Polana Cimento, Av. Julius Nyerere, prédio 12',
+      'Maxaquene B, perto da paragem principal',
+      'Beira, Ponta Gêa, Rua da Praia',
+    ];
+    let idx = 0;
+    let charIdx = 0;
+    let deleting = false;
+    let timer: ReturnType<typeof setTimeout>;
+
+    const tick = () => {
+      const current = examples[idx];
+      if (!deleting) {
+        charIdx++;
+        setAnimatedAddressPlaceholder(current.slice(0, charIdx));
+        if (charIdx === current.length) {
+          deleting = true;
+          timer = setTimeout(tick, 1800);
+          return;
+        }
+        timer = setTimeout(tick, 55);
+      } else {
+        charIdx--;
+        setAnimatedAddressPlaceholder(current.slice(0, charIdx));
+        if (charIdx === 0) {
+          deleting = false;
+          idx = (idx + 1) % examples.length;
+          timer = setTimeout(tick, 350);
+          return;
+        }
+        timer = setTimeout(tick, 28);
+      }
+    };
+
+    timer = setTimeout(tick, 250);
+    return () => clearTimeout(timer);
+  }, [showCheckoutModal, checkoutStep, customerAddress]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -359,6 +404,70 @@ export default function LojaPage() {
     setCart((prev) => prev.filter((item) => item.product.id !== productId));
   };
 
+  const handleUseCurrentLocation = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setStepError('O seu navegador não suporta geolocalização.');
+      return;
+    }
+    setStepError('');
+    setLocatingGps(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        setLocationCoords({ lat, lng });
+
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=pt`
+          );
+          if (res.ok) {
+            const geo = await res.json();
+            const addr = geo?.address || {};
+            const parts = [
+              addr.road || addr.pedestrian || addr.residential,
+              addr.suburb || addr.neighbourhood || addr.quarter,
+              addr.city || addr.town || addr.village || addr.county,
+            ].filter(Boolean);
+
+            if (parts.length > 0) {
+              setCustomerAddress(parts.join(', '));
+            } else if (geo?.display_name) {
+              setCustomerAddress(String(geo.display_name).split(',').slice(0, 3).join(', '));
+            }
+
+            // Tentar selecionar a província automaticamente
+            const stateRaw = String(addr.state || addr.city || '').toLowerCase();
+            const matchedProv = MOZAMBIQUE_PROVINCES.find((p) => {
+              const pLow = p.toLowerCase();
+              if (pLow.includes('maputo cidade') && stateRaw.includes('cidade de maputo')) return true;
+              if (pLow.includes('maputo província') && stateRaw.includes('maputo')) return true;
+              return stateRaw.includes(pLow.replace(' província', '').replace(' cidade', ''));
+            });
+            if (matchedProv) {
+              setCustomerCity(matchedProv);
+            }
+          }
+        } catch {
+          if (!customerAddress.trim()) {
+            setCustomerAddress(`Localização GPS (${lat}, ${lng})`);
+          }
+        } finally {
+          setLocatingGps(false);
+        }
+      },
+      (err) => {
+        setLocatingGps(false);
+        if (err.code === 1) {
+          setStepError('Permissão de localização recusada. Ative o GPS ou escreva o endereço manualmente.');
+        } else {
+          setStepError('Não foi possível obter a sua localização agora. Escreva o endereço manualmente.');
+        }
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
+    );
+  };
+
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (cart.length === 0) {
@@ -398,6 +507,12 @@ export default function LojaPage() {
             city: customerCity.trim(),
             address: customerAddress.trim(),
             notes: customerNotes.trim(),
+            ...(locationCoords
+              ? {
+                  coords: locationCoords,
+                  mapsUrl: `https://www.google.com/maps?q=${locationCoords.lat},${locationCoords.lng}`,
+                }
+              : {}),
           },
           items: cart.map((i) => ({
             productId: i.product.id,
@@ -1493,17 +1608,62 @@ export default function LojaPage() {
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold mb-1">
-                          Endereço Completo de Entrega *
-                        </label>
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <label className="block text-xs font-semibold">
+                            Endereço Completo de Entrega *
+                          </label>
+                          <button
+                            type="button"
+                            onClick={handleUseCurrentLocation}
+                            disabled={locatingGps}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary-50 dark:bg-primary-950/50 text-primary-700 dark:text-primary-300 border border-primary-200 dark:border-primary-800 text-[11px] font-bold hover:opacity-90 disabled:opacity-50 transition cursor-pointer"
+                          >
+                            {locatingGps ? (
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                            ) : (
+                              <MapPin className="w-3 h-3" />
+                            )}
+                            <span>
+                              {locatingGps ? 'A localizar...' : 'Usar localização atual'}
+                            </span>
+                          </button>
+                        </div>
                         <input
                           type="text"
                           required
                           value={customerAddress}
                           onChange={(e) => setCustomerAddress(e.target.value)}
-                          placeholder="Bairro, Avenida/Rua, número da casa ou ponto de referência"
+                          placeholder={
+                            animatedAddressPlaceholder
+                              ? `${animatedAddressPlaceholder}|`
+                              : 'Bairro, Avenida/Rua, número da casa ou ponto de referência'
+                          }
                           className="w-full px-3 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm"
                         />
+
+                        {locationCoords && (
+                          <div className="mt-2.5 rounded-xl overflow-hidden border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/20">
+                            <div className="px-3 py-1.5 flex items-center justify-between text-[11px]">
+                              <span className="font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                Localização GPS marcada ({locationCoords.lat}, {locationCoords.lng})
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setLocationCoords(null)}
+                                className="text-gray-400 hover:text-red-500 font-semibold cursor-pointer"
+                              >
+                                Remover
+                              </button>
+                            </div>
+                            <iframe
+                              title="Mapa da localização de entrega"
+                              className="w-full h-32 border-0"
+                              loading="lazy"
+                              src={`https://www.openstreetmap.org/export/embed.html?bbox=${locationCoords.lng - 0.005}%2C${locationCoords.lat - 0.003}%2C${locationCoords.lng + 0.005}%2C${locationCoords.lat + 0.003}&layer=mapnik&marker=${locationCoords.lat}%2C${locationCoords.lng}`}
+                            />
+                          </div>
+                        )}
                       </div>
 
                       <div>

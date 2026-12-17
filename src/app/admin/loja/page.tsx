@@ -81,6 +81,7 @@ interface StoreOrder {
       city?: string;
       address?: string;
       notes?: string;
+      mapsUrl?: string;
     };
   };
 }
@@ -559,13 +560,26 @@ export default function AdminLojaPage() {
                           <Phone className="w-3.5 h-3.5" /> {order.clientPhone || 'Não informado'}
                         </p>
                         {shipping && (
-                          <p className="text-gray-700 flex items-start gap-1.5 pt-1">
-                            <MapPin className="w-3.5 h-3.5 mt-0.5 shrink-0 text-primary-600" />
-                            <span>
-                              <strong>{shipping.city}</strong> - {shipping.address}
-                              {shipping.notes ? ` (${shipping.notes})` : ''}
-                            </span>
-                          </p>
+                          <div className="space-y-1 pt-1">
+                            <p className="text-gray-700 flex items-start gap-1.5">
+                              <MapPin className="w-3.5 h-3.5 mt-0.5 shrink-0 text-primary-600" />
+                              <span>
+                                <strong>{shipping.city}</strong> - {shipping.address}
+                                {shipping.notes ? ` (${shipping.notes})` : ''}
+                              </span>
+                            </p>
+                            {shipping.mapsUrl && (
+                              <a
+                                href={shipping.mapsUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-[11px] font-bold text-primary-600 hover:underline ml-5"
+                              >
+                                <ExternalLink className="w-3 h-3" />
+                                <span>Abrir localização GPS no Google Maps</span>
+                              </a>
+                            )}
+                          </div>
                         )}
                       </div>
 

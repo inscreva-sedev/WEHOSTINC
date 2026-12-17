@@ -42,6 +42,7 @@ function buildStoreOrderWhatsAppMessage(params: {
   city: string;
   address: string;
   notes: string;
+  mapsUrl?: string;
   items: Array<{ name: string; quantity: number; unitPriceMzn: number; subtotalMzn: number }>;
   totalMzn: number;
 }): string {
@@ -68,8 +69,9 @@ function buildStoreOrderWhatsAppMessage(params: {
     `• Telefone/WhatsApp: ${params.phone}`,
     ``,
     `📍 *Entrega:*`,
-    `• Cidade/Província: ${params.city}`,
+    `• Província: ${params.city}`,
     `• Endereço: ${params.address}`,
+    ...(params.mapsUrl ? [`• Mapa GPS: ${params.mapsUrl}`] : []),
     ...(params.notes ? [`• Observações: ${params.notes}`] : []),
     `━━━━━━━━━━━━━━━━━━`,
     `Enviado via wehosthere.com/loja`,
@@ -163,6 +165,18 @@ export async function POST(req: NextRequest) {
     const city = String(customer.city || '').trim();
     const address = String(customer.address || '').trim();
     const notes = String(customer.notes || '').trim();
+    const rawCoords = customer.coords;
+    const coords =
+      rawCoords &&
+      Number.isFinite(Number(rawCoords.lat)) &&
+      Number.isFinite(Number(rawCoords.lng))
+        ? { lat: Number(rawCoords.lat), lng: Number(rawCoords.lng) }
+        : undefined;
+    const mapsUrl = coords
+      ? `https://www.google.com/maps?q=${coords.lat},${coords.lng}`
+      : typeof customer.mapsUrl === 'string' && customer.mapsUrl.startsWith('https://www.google.com/maps')
+      ? customer.mapsUrl
+      : undefined;
 
     if (!name || name.length < 2) {
       return NextResponse.json(
@@ -271,6 +285,7 @@ export async function POST(req: NextRequest) {
       city,
       address,
       notes,
+      mapsUrl,
       items: verifiedItems,
       totalMzn,
     });
@@ -303,6 +318,8 @@ export async function POST(req: NextRequest) {
           city,
           address,
           notes,
+          ...(coords ? { coords } : {}),
+          ...(mapsUrl ? { mapsUrl } : {}),
         },
       },
       createdAt: nowIso,
@@ -364,7 +381,7 @@ export async function POST(req: NextRequest) {
                 <p style="margin:0 0 6px;"><strong>E-mail:</strong> ${escapeHtml(email)}</p>
                 <p style="margin:0 0 6px;"><strong>Telefone / WhatsApp:</strong> ${escapeHtml(phone)}</p>
                 <p style="margin:0 0 6px;"><strong>Província:</strong> ${escapeHtml(city)}</p>
-                <p style="margin:0;"><strong>Endereço:</strong> ${escapeHtml(address)}${notes ? `<br/><strong>Obs.:</strong> ${escapeHtml(notes)}` : ''}</p>
+                <p style="margin:0;"><strong>Endereço:</strong> ${escapeHtml(address)}${mapsUrl ? `<br/><strong>Mapa GPS:</strong> <a href="${mapsUrl}" target="_blank" style="color:#2563eb;">Abrir no Google Maps</a>` : ''}${notes ? `<br/><strong>Obs.:</strong> ${escapeHtml(notes)}` : ''}</p>
               </div>
               <p style="margin:0;"><a href="https://www.wehosthere.com/admin/loja" style="display:inline-block;background:#111827;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:700;">Gerir no Painel Admin</a></p>
             </div>
