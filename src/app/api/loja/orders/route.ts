@@ -49,31 +49,31 @@ function buildStoreOrderWhatsAppMessage(params: {
   const itemsLines = params.items
     .map(
       (i) =>
-        `• ${i.quantity}x ${i.name} - ${i.subtotalMzn.toLocaleString('pt-MZ')} MZN`
+        `- ${i.quantity}x ${i.name} - ${i.subtotalMzn.toLocaleString('pt-MZ')} MZN`
     )
     .join('\n');
 
   const lines = [
-    `🛒 *NOVA ENCOMENDA - LOJA WEHOSTHERE*`,
-    `━━━━━━━━━━━━━━━━━━`,
-    `📌 *Pedido:* ${params.orderId}`,
-    `💳 *Pagamento:* ${PAYMENT_METHOD_LABELS[params.paymentMethod] || params.paymentMethod}`,
-    `💰 *Total:* ${params.totalMzn.toLocaleString('pt-MZ')} MZN`,
+    `*NOVA ENCOMENDA - LOJA WEHOSTHERE*`,
+    `--------------------------------`,
+    `*Pedido:* ${params.orderId}`,
+    `*Pagamento:* ${PAYMENT_METHOD_LABELS[params.paymentMethod] || params.paymentMethod}`,
+    `*Total:* ${params.totalMzn.toLocaleString('pt-MZ')} MZN`,
     ``,
-    `📦 *Produtos:*`,
+    `*Produtos:*`,
     itemsLines,
     ``,
-    `👤 *Dados do Cliente:*`,
-    `• Nome: ${params.name}`,
-    `• E-mail: ${params.email}`,
-    `• Telefone/WhatsApp: ${params.phone}`,
+    `*Dados do Cliente:*`,
+    `- Nome: ${params.name}`,
+    `- E-mail: ${params.email}`,
+    `- Telefone/WhatsApp: ${params.phone}`,
     ``,
-    `📍 *Entrega:*`,
-    `• Província: ${params.city}`,
-    `• Endereço: ${params.address}`,
-    ...(params.mapsUrl ? [`• Mapa GPS: ${params.mapsUrl}`] : []),
-    ...(params.notes ? [`• Observações: ${params.notes}`] : []),
-    `━━━━━━━━━━━━━━━━━━`,
+    `*Entrega:*`,
+    `- Província: ${params.city}`,
+    `- Endereço: ${params.address}`,
+    ...(params.mapsUrl ? [`- Mapa GPS: ${params.mapsUrl}`] : []),
+    ...(params.notes ? [`- Observações: ${params.notes}`] : []),
+    `--------------------------------`,
     `Enviado via wehosthere.com/loja`,
   ];
 

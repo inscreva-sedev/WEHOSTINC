@@ -140,6 +140,7 @@ export default function LojaPage() {
   const [customerName, setCustomerName] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
+  const [animatedPhonePlaceholder, setAnimatedPhonePlaceholder] = useState('');
   const [customerCity, setCustomerCity] = useState('Maputo Cidade');
   const [customerAddress, setCustomerAddress] = useState('');
   const [animatedAddressPlaceholder, setAnimatedAddressPlaceholder] = useState('');
@@ -246,6 +247,47 @@ export default function LojaPage() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (!showCheckoutModal || checkoutStep !== 2 || customerPhone) return;
+    const phoneExamples = [
+      '+258 84 123 4567',
+      '+258 85 987 6543',
+      '+258 86 234 5678',
+      '+258 87 345 6789',
+    ];
+    let idx = 0;
+    let charIdx = 0;
+    let deleting = false;
+    let timer: ReturnType<typeof setTimeout>;
+
+    const tick = () => {
+      const current = phoneExamples[idx];
+      if (!deleting) {
+        charIdx++;
+        setAnimatedPhonePlaceholder(current.slice(0, charIdx));
+        if (charIdx === current.length) {
+          deleting = true;
+          timer = setTimeout(tick, 1600);
+          return;
+        }
+        timer = setTimeout(tick, 65);
+      } else {
+        charIdx--;
+        setAnimatedPhonePlaceholder(current.slice(0, charIdx));
+        if (charIdx === 0) {
+          deleting = false;
+          idx = (idx + 1) % phoneExamples.length;
+          timer = setTimeout(tick, 320);
+          return;
+        }
+        timer = setTimeout(tick, 35);
+      }
+    };
+
+    timer = setTimeout(tick, 220);
+    return () => clearTimeout(timer);
+  }, [showCheckoutModal, checkoutStep, customerPhone]);
 
   useEffect(() => {
     if (!showCheckoutModal || checkoutStep !== 3 || customerAddress) return;
@@ -1527,7 +1569,11 @@ export default function LojaPage() {
                               required
                               value={customerPhone}
                               onChange={(e) => setCustomerPhone(e.target.value)}
-                              placeholder="+258 84 000 0000"
+                              placeholder={
+                                animatedPhonePlaceholder
+                                  ? `${animatedPhonePlaceholder}|`
+                                  : '+258 84 000 0000'
+                              }
                               className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm"
                             />
                           </div>
@@ -1658,9 +1704,10 @@ export default function LojaPage() {
                             </div>
                             <iframe
                               title="Mapa da localização de entrega"
-                              className="w-full h-32 border-0"
+                              className="w-full h-40 border-0"
                               loading="lazy"
-                              src={`https://www.openstreetmap.org/export/embed.html?bbox=${locationCoords.lng - 0.005}%2C${locationCoords.lat - 0.003}%2C${locationCoords.lng + 0.005}%2C${locationCoords.lat + 0.003}&layer=mapnik&marker=${locationCoords.lat}%2C${locationCoords.lng}`}
+                              referrerPolicy="no-referrer-when-downgrade"
+                              src={`https://maps.google.com/maps?q=${locationCoords.lat},${locationCoords.lng}&z=16&output=embed`}
                             />
                           </div>
                         )}
