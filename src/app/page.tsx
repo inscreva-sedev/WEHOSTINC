@@ -113,16 +113,21 @@ export default function Home() {
     return () => clearInterval(interval);
   }, [blogPosts.length, isPaused, isMobile]);
 
-  // Detect mobile vs desktop
+  // Detect small/tablet (< 1024px -> 1 card) vs desktop (>= 1024px -> 3 cards)
   useEffect(() => {
     const handleResize = () => {
-      setIsMobile(window.innerWidth < 768);
+      setIsMobile(window.innerWidth < 1024);
     };
-    
+
     handleResize();
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
+
+  // Resetar slide ao mudar categoria ou breakpoint
+  useEffect(() => {
+    setCurrentSlide(0);
+  }, [selectedCategory, isMobile]);
 
   const nextSlide = () => {
     setCurrentSlide((prev) => (prev + 1) % Math.ceil(blogPosts.length / (isMobile ? 1 : 3)));
@@ -1048,7 +1053,7 @@ export default function Home() {
           </div>
 
           {/* Menu de Categorias */}
-          <div className="flex flex-wrap justify-center gap-2 sm:gap-3 mb-8 sm:mb-10">
+          <div className="flex sm:flex-wrap sm:justify-center gap-2 mb-6 sm:mb-10 overflow-x-auto pb-1 sm:pb-0 -mx-3 px-3 sm:mx-0 sm:px-0">
             {[
               { id: 'all', label: t('blog.cat_all') },
               { id: 'news', label: t('blog.cat_news') },
@@ -1060,10 +1065,10 @@ export default function Home() {
               <button
                 key={cat.id}
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all duration-300 cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-[4px] text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   selectedCategory === cat.id
-                    ? 'bg-blue-600 text-white shadow-lg scale-105'
-                    : 'bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-300 hover:bg-gray-200 dark:hover:bg-slate-700'
+                    ? 'bg-[#3e6ae1] text-white'
+                    : 'bg-[#f4f4f4] dark:bg-slate-800 text-[#393c41] dark:text-slate-300 hover:bg-[#e5e5e5] dark:hover:bg-slate-700'
                 }`}
               >
                 {cat.label}
@@ -1073,11 +1078,11 @@ export default function Home() {
 
           {blogLoading ? (
             <div className="flex items-center justify-center py-12">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+              <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[#3e6ae1]"></div>
             </div>
           ) : blogPosts.length > 0 ? (
-            <div 
-              className="relative"
+            <div
+              className="relative max-w-lg mx-auto lg:max-w-none"
               onMouseEnter={() => setIsPaused(true)}
               onMouseLeave={() => setIsPaused(false)}
             >
@@ -1085,56 +1090,62 @@ export default function Home() {
               {blogPosts.length > (isMobile ? 1 : 3) && (
                 <>
                   <button
+                    type="button"
+                    aria-label="Notícia anterior"
                     onClick={prevSlide}
-                    className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-1/2 sm:-translate-x-4 z-10 bg-white/90 hover:bg-white dark:bg-slate-800/90 dark:hover:bg-slate-800 text-gray-800 dark:text-slate-100 border border-transparent dark:border-slate-700 p-2 sm:p-3 rounded-full shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-110"
+                    className="absolute left-2 lg:-left-4 top-1/2 -translate-y-1/2 z-10 w-8 h-8 sm:w-9 sm:h-9 rounded-[4px] bg-white/95 hover:bg-[#f4f4f4] dark:bg-slate-800/95 dark:hover:bg-slate-700 text-[#171a20] dark:text-slate-100 border border-neutral-200/90 dark:border-slate-700 shadow-sm flex items-center justify-center transition-colors cursor-pointer"
                   >
-                    <ChevronLeft className="h-5 w-5 sm:h-6 sm:w-6" />
+                    <ChevronLeft className="h-4 w-4 sm:h-5 sm:w-5" />
                   </button>
                   <button
+                    type="button"
+                    aria-label="Próxima notícia"
                     onClick={nextSlide}
-                    className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 sm:translate-x-4 z-10 bg-white/90 hover:bg-white dark:bg-slate-800/90 dark:hover:bg-slate-800 text-gray-800 dark:text-slate-100 border border-transparent dark:border-slate-700 p-2 sm:p-3 rounded-full shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-110"
+                    className="absolute right-2 lg:-right-4 top-1/2 -translate-y-1/2 z-10 w-8 h-8 sm:w-9 sm:h-9 rounded-[4px] bg-white/95 hover:bg-[#f4f4f4] dark:bg-slate-800/95 dark:hover:bg-slate-700 text-[#171a20] dark:text-slate-100 border border-neutral-200/90 dark:border-slate-700 shadow-sm flex items-center justify-center transition-colors cursor-pointer"
                   >
-                    <ChevronRight className="h-5 w-5 sm:h-6 sm:w-6" />
+                    <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5" />
                   </button>
                 </>
               )}
 
-              {/* Carousel Container - Shows 3 cards at once on desktop, 1 on mobile */}
+              {/* Carousel Container - Shows 1 card on mobile/tablet (< 1024px), 3 cards on desktop */}
               <div className="overflow-hidden">
-                <div 
+                <div
                   className="flex transition-transform duration-500 ease-in-out"
-                  style={{ transform: `translateX(-${currentSlide * (isMobile ? 100 : 33.333)}%)` }}
+                  style={{ transform: `translateX(-${currentSlide * 100}%)` }}
                 >
                   {blogPosts.map((post) => (
-                    <div key={post.id} className="w-full md:w-1/3 flex-shrink-0 px-2 sm:px-4">
-                      <Link 
+                    <div key={post.id} className="w-full lg:w-1/3 flex-shrink-0 px-1 sm:px-2 lg:px-3">
+                      <Link
                         href={`/blog/${post.slug}`}
-                        className="group bg-white dark:bg-slate-900 rounded-xl sm:rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 overflow-hidden border border-gray-200 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-600 block"
+                        className="group bg-white dark:bg-slate-900 rounded-lg border border-neutral-200/80 dark:border-slate-800 hover:border-neutral-300 dark:hover:border-slate-700 transition-colors overflow-hidden flex flex-col h-full"
                       >
                         {post.coverImage && (
-                          <div className="relative h-48 sm:h-56 overflow-hidden">
+                          <div className="relative h-48 sm:h-52 overflow-hidden bg-white">
                             <img
                               src={post.coverImage}
                               alt={post.title}
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                             />
                             <div className="absolute top-3 left-3">
-                              <span className="bg-blue-600 text-white text-xs font-bold px-3 py-1 rounded-full">
+                              <span className="bg-white/95 text-[#171a20] text-[10px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-[3px] shadow-xs">
                                 {post.category}
                               </span>
                             </div>
                           </div>
                         )}
-                        <div className="p-4 sm:p-6">
-                          <h3 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-slate-100 mb-2 sm:mb-3 line-clamp-2 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                            {post.title}
-                          </h3>
-                          <p className="text-sm sm:text-base text-gray-600 dark:text-slate-400 mb-3 sm:mb-4 line-clamp-3">
-                            {post.excerpt}
-                          </p>
-                          <div className="flex items-center justify-between text-xs sm:text-sm text-gray-500 dark:text-slate-400">
-                            <div className="flex items-center space-x-2">
-                              <Calendar className="h-4 w-4" />
+                        <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between">
+                          <div>
+                            <h3 className="text-base sm:text-lg font-semibold text-[#171a20] dark:text-slate-100 mb-2 line-clamp-2 group-hover:text-[#3e6ae1] dark:group-hover:text-blue-400 transition-colors leading-snug">
+                              {post.title}
+                            </h3>
+                            <p className="text-xs sm:text-sm text-[#5c5e62] dark:text-slate-400 mb-4 line-clamp-3 leading-relaxed">
+                              {post.excerpt}
+                            </p>
+                          </div>
+                          <div className="flex items-center justify-between pt-3 border-t border-neutral-100 dark:border-slate-800 text-xs text-[#5c5e62] dark:text-slate-400">
+                            <div className="flex items-center space-x-1.5">
+                              <Calendar className="h-3.5 w-3.5" />
                               <span>
                                 {new Date(post.publishedAt).toLocaleDateString(language === 'en' ? 'en-US' : 'pt-PT', {
                                   day: '2-digit',
@@ -1143,7 +1154,7 @@ export default function Home() {
                                 })}
                               </span>
                             </div>
-                            <span className="text-blue-600 dark:text-blue-400 font-semibold group-hover:underline">
+                            <span className="text-[#3e6ae1] dark:text-blue-400 font-medium group-hover:underline">
                               {t('blog.read_more')}
                             </span>
                           </div>
@@ -1160,11 +1171,13 @@ export default function Home() {
                   {Array.from({ length: Math.ceil(blogPosts.length / (isMobile ? 1 : 3)) }).map((_, index) => (
                     <button
                       key={index}
+                      type="button"
+                      aria-label={`Ir para slide ${index + 1}`}
                       onClick={() => goToSlide(index)}
-                      className={`h-2 rounded-full transition-all duration-300 ${
-                        currentSlide === index 
-                          ? 'w-8 bg-blue-600' 
-                          : 'w-2 bg-gray-300 dark:bg-slate-700 hover:bg-gray-400 dark:hover:bg-slate-600'
+                      className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
+                        currentSlide === index
+                          ? 'w-6 bg-[#171a20] dark:bg-white'
+                          : 'w-2 bg-neutral-300 dark:bg-slate-700 hover:bg-neutral-400 dark:hover:bg-slate-600'
                       }`}
                     />
                   ))}
@@ -1172,20 +1185,20 @@ export default function Home() {
               )}
             </div>
           ) : null}
-          
+
           {!blogLoading && blogPosts.length === 0 && (
             <div className="text-center py-12">
-              <p className="text-gray-500">{t('blog.no_posts')}</p>
+              <p className="text-sm text-[#5c5e62]">{t('blog.no_posts')}</p>
             </div>
           )}
 
           <div className="text-center mt-8 sm:mt-10">
             <Link
               href="/blog"
-              className="inline-flex items-center space-x-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm px-6 sm:px-8 py-3 sm:py-4 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105 active:scale-95"
+              className="inline-flex items-center space-x-2 bg-[#3e6ae1] hover:bg-[#3457b1] text-white font-medium text-xs sm:text-sm px-6 py-2.5 rounded-[4px] transition-colors"
             >
               <span>{t('blog.btn_all_posts')}</span>
-              <ArrowRight className="h-4 w-4 sm:h-5 sm:w-5" />
+              <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
         </div>
