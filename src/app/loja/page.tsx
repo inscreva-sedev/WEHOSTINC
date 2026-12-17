@@ -1000,7 +1000,7 @@ export default function LojaPage() {
         {/* Secção Live Commerce + Produto em Destaque */}
         <section className="grid lg:grid-cols-12 gap-5 items-stretch">
           {/* Player / Vitrine Rotativa de Equipamentos (Estilo Tesla Minimalista) */}
-          <div className="lg:col-span-7 bg-[#f7f7f8] dark:bg-neutral-900 rounded-lg overflow-hidden border border-neutral-200/80 dark:border-white/10 flex flex-col">
+          <div className="lg:col-span-7 bg-white dark:bg-neutral-900 rounded-lg overflow-hidden border border-neutral-200/80 dark:border-white/10 flex flex-col">
             <div className="px-5 py-3 bg-white dark:bg-neutral-900 text-[#171a20] dark:text-white border-b border-neutral-200/70 dark:border-white/10 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 {liveConfig?.isLive ? (
@@ -1222,7 +1222,7 @@ export default function LojaPage() {
                     </div>
 
                     {product.imageUrl && (
-                      <div className="w-full h-28 sm:h-40 bg-[#f7f7f8] dark:bg-white rounded-md flex items-center justify-center p-2.5 overflow-hidden">
+                      <div className="w-full h-28 sm:h-40 bg-white rounded-md flex items-center justify-center p-2.5 overflow-hidden">
                         <img
                           src={product.imageUrl}
                           alt={product.name}
@@ -1294,7 +1294,7 @@ export default function LojaPage() {
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
               {addedPromptProduct.imageUrl && (
-                <div className="w-11 h-11 bg-[#f7f7f8] rounded-[4px] flex items-center justify-center p-1 shrink-0">
+                <div className="w-11 h-11 bg-white rounded-[4px] flex items-center justify-center p-1 shrink-0">
                   <img
                     src={addedPromptProduct.imageUrl}
                     alt={addedPromptProduct.name}

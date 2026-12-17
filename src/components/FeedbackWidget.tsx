@@ -122,14 +122,12 @@ export default function FeedbackWidget() {
           <button
             type="button"
             onClick={() => handleToggleOpen(true)}
-            className="flex items-center space-x-1.5 pl-2.5 pr-6 py-1.5 bg-gray-900/95 hover:bg-black text-white text-[11px] font-bold rounded-full shadow-xl hover:shadow-primary-500/20 transition-all duration-200 backdrop-blur border border-white/15 hover:scale-105 cursor-pointer"
+            className="flex items-center gap-2 pl-3 pr-7 py-2 bg-white hover:bg-[#f4f4f4] text-[#171a20] text-xs font-medium rounded-[4px] shadow-[0_4px_16px_rgba(0,0,0,0.08)] border border-neutral-200/90 transition-colors cursor-pointer"
             aria-label="Dar Feedback"
             title="Deixe a sua opinião ou sugestão"
           >
-            <div className="w-4 h-4 rounded-full bg-primary-500/20 text-primary-400 flex items-center justify-center group-hover:bg-primary-500 group-hover:text-white transition">
-              <MessageSquareHeart className="h-2.5 w-2.5" />
-            </div>
-            <span className="hidden sm:inline text-gray-200 group-hover:text-white">Feedback</span>
+            <MessageSquareHeart className="h-3.5 w-3.5 text-[#3e6ae1] shrink-0" />
+            <span className="hidden sm:inline text-[#171a20]">Feedback</span>
           </button>
 
           {/* Botão de Fechar discreto */}
@@ -138,7 +136,7 @@ export default function FeedbackWidget() {
             onClick={handleDismiss}
             aria-label="Fechar botão de feedback"
             title="Fechar por agora"
-            className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-gray-400 hover:text-white rounded-full hover:bg-white/20 transition cursor-pointer"
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-[#5c5e62] hover:text-[#171a20] rounded-[3px] hover:bg-neutral-200/70 transition-colors cursor-pointer"
           >
             <X className="h-3.5 w-3.5" />
           </button>

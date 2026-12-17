@@ -125,12 +125,12 @@ export default function ScrollToTop() {
 
   return (
     <div
-      className={`fixed right-5 z-[70] transition-all duration-300 animate-in fade-in zoom-in-90 ${
-        hasBottomBar ? 'bottom-[88px] sm:bottom-[92px]' : 'bottom-6'
+      className={`fixed right-3 sm:right-4 z-[70] transition-all duration-300 animate-in fade-in zoom-in-90 ${
+        hasBottomBar ? 'bottom-[80px] sm:bottom-[84px]' : 'bottom-4 sm:bottom-5'
       }`}
     >
-      {/* Cápsula Vertical Flutuante de Scroll */}
-      <div className="relative group bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-gray-200/90 dark:border-slate-700 shadow-[0_10px_30px_-5px_rgba(0,0,0,0.12),0_0_0_1px_rgba(255,255,255,0.8)_inset] dark:shadow-[0_10px_30px_-5px_rgba(0,0,0,0.5)] rounded-full p-1.5 flex flex-col items-center gap-1 w-11 sm:w-12 transition-all duration-300 hover:shadow-primary-500/15 hover:border-primary-300 dark:hover:border-primary-500">
+      {/* Cápsula Vertical Flutuante de Scroll (Compacta) */}
+      <div className="relative group bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-gray-200/90 dark:border-slate-700 shadow-[0_6px_20px_-4px_rgba(0,0,0,0.1)] dark:shadow-[0_6px_20px_-4px_rgba(0,0,0,0.45)] rounded-full p-1 flex flex-col items-center gap-0.5 w-8 sm:w-9 transition-all duration-300 hover:border-primary-300 dark:hover:border-primary-500">
         
         {/* Botão Superior - Subir: 1º clique vai a 50%, 2º clique vai ao topo */}
         <button
@@ -138,14 +138,14 @@ export default function ScrollToTop() {
           onClick={scrollToTop}
           aria-label={isPastHalf ? "Rolar para o meio (50%)" : "Rolar para o topo (0%)"}
           title={isPastHalf ? "Rolar para a metade (50%)" : "Rolar para o topo (0%)"}
-          className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/70 dark:hover:bg-sky-900/80 text-[#0284c7] dark:text-sky-400 hover:text-[#0369a1] flex items-center justify-center transition-all duration-200 active:scale-90 cursor-pointer shadow-2xs group/up"
+          className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/70 dark:hover:bg-sky-900/80 text-[#0284c7] dark:text-sky-400 hover:text-[#0369a1] flex items-center justify-center transition-all duration-200 active:scale-90 cursor-pointer group/up"
         >
-          <ChevronUp className="w-4 h-4 sm:w-4.5 sm:h-4.5 stroke-[2.5] group-hover/up:-translate-y-0.5 transition-transform" />
+          <ChevronUp className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-[2.25] group-hover/up:-translate-y-0.5 transition-transform" />
         </button>
 
         {/* Indicador de Percentagem Central */}
         <div className="py-0.5 text-center select-none">
-          <span className="text-[10px] sm:text-[11px] font-black text-slate-700 dark:text-slate-200 tracking-tighter block font-mono">
+          <span className="text-[8px] sm:text-[9px] font-bold text-slate-700 dark:text-slate-200 tracking-tighter leading-none block font-mono">
             {roundedPercentage}%
           </span>
         </div>
@@ -156,14 +156,14 @@ export default function ScrollToTop() {
           onClick={scrollToBottom}
           aria-label={isBeforeHalf ? "Rolar para o meio (50%)" : "Rolar para o fundo (100%)"}
           title={isBeforeHalf ? "Rolar para a metade (50%)" : "Rolar para o fundo (100%)"}
-          className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-all duration-200 active:scale-90 cursor-pointer group/down overflow-hidden"
+          className="relative w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center transition-all duration-200 active:scale-90 cursor-pointer group/down overflow-hidden"
         >
           {/* Fundo SVG com anel de progresso circular dinâmico */}
-          <svg className="absolute inset-0 w-full h-full -rotate-90 p-0.5" viewBox="0 0 36 36">
+          <svg className="absolute inset-0 w-full h-full -rotate-90 p-[1px]" viewBox="0 0 36 36">
             {/* Trilha do anel */}
             <path
               className="text-sky-100 dark:text-slate-800"
-              strokeWidth="3"
+              strokeWidth="2.5"
               stroke="currentColor"
               fill="none"
               d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
@@ -172,7 +172,7 @@ export default function ScrollToTop() {
             <path
               className="text-[#0284c7] transition-all duration-150"
               strokeDasharray={`${scrollProgress}, 100`}
-              strokeWidth="3"
+              strokeWidth="2.5"
               strokeLinecap="round"
               stroke="currentColor"
               fill="none"
@@ -180,7 +180,7 @@ export default function ScrollToTop() {
             />
           </svg>
 
-          <ChevronDown className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[#0284c7] stroke-[2.5] relative z-10 group-hover/down:translate-y-0.5 transition-transform" />
+          <ChevronDown className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#0284c7] stroke-[2.25] relative z-10 group-hover/down:translate-y-0.5 transition-transform" />
         </button>
       </div>
     </div>

@@ -2,7 +2,6 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { X } from 'lucide-react';
 
 interface FestiveSeasonEffectProps {
   /** Duração total da exibição em milissegundos (padrão: 7000ms / 7 segundos). */
@@ -308,10 +307,10 @@ export default function FestiveSeasonEffect({
 
   const getCountdownText = (s: SeasonStatus) => {
     if (s.isNewYearPeriod) {
-      return `Feliz ${s.year}! Boas Festas ✨`;
+      return `Feliz ${s.year}. Boas Festas.`;
     }
     if (s.daysLeftInYear === 0) {
-      return 'Último dia do ano!';
+      return 'Último dia do ano';
     }
     if (s.daysLeftInYear === 1) {
       return 'Falta 1 dia para o fim do ano';
@@ -323,10 +322,10 @@ export default function FestiveSeasonEffect({
     if (!visible || !season) return;
 
     const fullTitle = season.isNewYearsEve
-      ? 'Feliz Virada de Ano! 🎆✨'
+      ? 'Feliz Virada de Ano'
       : season.isNewYearPeriod
-      ? 'Feliz Ano Novo! 🎉'
-      : 'Boas Festas! 🎄✨';
+      ? 'Feliz Ano Novo'
+      : 'Boas Festas';
     const fullSubtitle = getCountdownText(season);
 
     const prefersReducedMotion =
@@ -394,44 +393,45 @@ export default function FestiveSeasonEffect({
         className="w-full h-full block pointer-events-none"
       />
 
-      {/* Cartão discreto com mensagem de Boas Festas e contador de dias */}
+      {/* Cartão discreto estilo Tesla com mensagem de Boas Festas e contador de dias */}
       <div
-        className={`pointer-events-auto fixed top-1/2 -translate-y-1/2 right-3 sm:right-5 max-w-[290px] sm:max-w-[320px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-blue-200/80 dark:border-slate-700 shadow-lg shadow-blue-900/10 rounded-xl px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-3 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`pointer-events-auto fixed top-1/2 -translate-y-1/2 right-3 sm:right-5 max-w-[290px] sm:max-w-[320px] bg-white dark:bg-neutral-900 border border-neutral-200/90 dark:border-white/15 shadow-[0_8px_30px_rgba(0,0,0,0.08)] rounded-md px-4 py-3.5 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           entered && !fadingOut
             ? 'opacity-100 translate-x-0 scale-100'
             : 'opacity-0 translate-x-8 scale-95'
         }`}
       >
-        <div className="min-w-0 flex-1">
-          <p className="text-[11px] sm:text-xs font-bold text-slate-900 dark:text-white leading-tight min-h-[1rem]">
+        <div className="min-w-0 space-y-1">
+          <p className="text-xs font-semibold tracking-tight text-[#171a20] dark:text-white leading-tight min-h-[1rem]">
             {typedTitle}
             {!typingDone && typedSubtitle.length === 0 && (
-              <span className="inline-block w-0.5 h-3 bg-blue-600 dark:bg-sky-400 ml-0.5 align-middle animate-pulse" />
+              <span className="inline-block w-0.5 h-3 bg-[#171a20] dark:bg-white ml-0.5 align-middle animate-pulse" />
             )}
           </p>
-          <p className="text-[10px] sm:text-[11px] font-medium text-blue-700 dark:text-sky-300 mt-0.5 leading-tight min-h-[0.875rem] whitespace-nowrap">
+          <p className="text-[11px] font-normal text-[#5c5e62] dark:text-neutral-400 leading-tight min-h-[0.875rem] whitespace-nowrap">
             {typedSubtitle}
             {!typingDone && typedSubtitle.length > 0 && (
-              <span className="inline-block w-0.5 h-2.5 bg-blue-600 dark:bg-sky-400 ml-0.5 align-middle animate-pulse" />
+              <span className="inline-block w-0.5 h-2.5 bg-[#5c5e62] dark:bg-neutral-400 ml-0.5 align-middle animate-pulse" />
             )}
           </p>
+        </div>
+
+        <div className="mt-3 flex items-center gap-2">
           <Link
             href="/#planos"
             onClick={() => setVisible(false)}
-            className="inline-block mt-1 text-[10px] font-bold text-blue-600 hover:text-blue-800 dark:text-sky-400 dark:hover:text-sky-300 transition-colors"
+            className="flex-1 text-center px-3 py-1.5 rounded-[4px] bg-[#3e6ae1] hover:bg-[#3457b1] text-white text-[11px] font-medium transition-colors whitespace-nowrap"
           >
-            Ver planos de fim de ano →
+            Ver planos de fim de ano
           </Link>
+          <button
+            type="button"
+            onClick={handleDismiss}
+            className="px-3 py-1.5 rounded-[4px] bg-[#f4f4f4] hover:bg-[#e5e5e5] dark:bg-neutral-800 dark:hover:bg-neutral-700 text-[#171a20] dark:text-white text-[11px] font-medium transition-colors cursor-pointer"
+          >
+            Fechar
+          </button>
         </div>
-
-        <button
-          type="button"
-          onClick={handleDismiss}
-          aria-label="Fechar aviso festivo"
-          className="shrink-0 p-0.5 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-        >
-          <X className="w-3 h-3" />
-        </button>
       </div>
     </div>
   );
