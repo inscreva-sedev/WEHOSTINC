@@ -983,12 +983,7 @@ export default function LojaPage() {
         {/* Catálogo de Equipamentos */}
         <section className="space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <h2 className="text-xl font-black tracking-tight flex items-center gap-2">
-              <Package className="w-5 h-5 text-primary-600" />
-              <span>Catálogo de Equipamentos</span>
-            </h2>
-
-            <div className="flex flex-col sm:flex-row gap-3">
+            <div className="flex flex-col sm:flex-row gap-3 w-full sm:items-center sm:justify-between">
               <div className="relative">
                 <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
