@@ -929,7 +929,7 @@ export default function LojaPage() {
                   </div>
 
                   {featuredProduct.imageUrl && (
-                    <div className="w-full h-32 bg-white rounded-xl flex items-center justify-center p-2 overflow-hidden">
+                    <div className="w-full h-36 bg-white rounded-xl flex items-center justify-center p-2 overflow-hidden">
                       <img
                         src={featuredProduct.imageUrl}
                         alt={featuredProduct.name}
@@ -937,10 +937,6 @@ export default function LojaPage() {
                       />
                     </div>
                   )}
-
-                  <h2 className="text-base sm:text-lg font-black leading-snug line-clamp-2 text-center">
-                    {featuredProduct.name}
-                  </h2>
                 </div>
 
                 <div className="pt-3 mt-3 border-t border-gray-100 dark:border-white/10 space-y-3">
