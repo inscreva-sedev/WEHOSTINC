@@ -25,6 +25,8 @@ import {
   SlidersHorizontal,
   X,
   Star,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import Toast from '@/components/Toast';
@@ -808,33 +810,32 @@ export default function LojaPage() {
   const embedUrl = liveConfig?.streamUrl ? getEmbedUrl(liveConfig.streamUrl) : null;
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-neutral-950 text-gray-900 dark:text-gray-100">
+    <div className="min-h-screen bg-white dark:bg-neutral-950 text-[#171a20] dark:text-gray-100">
       <Navbar />
 
       {toast && (
         <Toast type={toast.type} message={toast.message} onClose={() => setToast(null)} />
       )}
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-10">
         {/* Topo da Loja + Botão Carrinho + Controlo Admin */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-neutral-200/80 dark:border-white/10">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight flex items-center gap-2.5">
-              <ShoppingBag className="w-7 h-7 text-primary-600" />
-              <span>Loja</span>
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#171a20] dark:text-white">
+              Loja
             </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => {
                 setTrackError('');
                 setShowTrackModal(true);
               }}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 bg-white dark:bg-neutral-900 text-xs font-bold hover:bg-gray-100 dark:hover:bg-neutral-800 transition cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-[4px] bg-[#f4f4f4] hover:bg-[#e5e5e5] dark:bg-neutral-900 dark:hover:bg-neutral-800 text-[#171a20] dark:text-gray-100 text-xs font-medium transition-colors cursor-pointer"
             >
-              <Truck className="w-4 h-4 text-primary-600" />
+              <Truck className="w-3.5 h-3.5 text-[#3e6ae1]" />
               <span>Acompanhar Encomenda</span>
             </button>
 
@@ -842,17 +843,17 @@ export default function LojaPage() {
               <>
                 <Link
                   href="/admin/loja"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-primary-300 dark:border-primary-700 bg-primary-50 dark:bg-primary-950/40 text-primary-700 dark:text-primary-300 text-xs font-bold hover:opacity-90 transition"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-[4px] bg-[#f4f4f4] hover:bg-[#e5e5e5] dark:bg-neutral-900 dark:hover:bg-neutral-800 text-[#171a20] dark:text-gray-100 text-xs font-medium transition-colors"
                 >
-                  <Package className="w-4 h-4" />
+                  <Package className="w-3.5 h-3.5 text-[#3e6ae1]" />
                   <span>Gerir Encomendas &amp; CRUD</span>
                 </Link>
                 <button
                   type="button"
                   onClick={() => setShowAdminPanel((v) => !v)}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 bg-white dark:bg-neutral-900 text-xs font-bold hover:bg-gray-100 dark:hover:bg-neutral-800 transition cursor-pointer"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-[4px] bg-[#f4f4f4] hover:bg-[#e5e5e5] dark:bg-neutral-900 dark:hover:bg-neutral-800 text-[#171a20] dark:text-gray-100 text-xs font-medium transition-colors cursor-pointer"
                 >
-                  <SlidersHorizontal className="w-4 h-4" />
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
                   <span>Live Rápida</span>
                 </button>
               </>
@@ -866,12 +867,12 @@ export default function LojaPage() {
                 setCheckoutStep(1);
                 setShowCheckoutModal(true);
               }}
-              className="relative inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-sm font-bold shadow-sm hover:opacity-90 transition cursor-pointer"
+              className="relative inline-flex items-center gap-2 px-5 py-2 rounded-[4px] bg-[#3e6ae1] hover:bg-[#3457b1] text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer"
             >
               <ShoppingCart className="w-4 h-4" />
               <span>Carrinho</span>
               {cartCount > 0 && (
-                <span className="ml-1 px-2 py-0.5 text-xs rounded-full bg-primary-600 text-white font-extrabold">
+                <span className="ml-0.5 px-1.5 py-0.5 text-[11px] rounded-[3px] bg-white/20 text-white font-semibold">
                   {cartCount}
                 </span>
               )}
@@ -881,16 +882,16 @@ export default function LojaPage() {
 
         {/* Painel Admin para Gerir Live & Produto em Destaque */}
         {isAdmin && showAdminPanel && (
-          <section className="bg-white dark:bg-neutral-900 border border-primary-200 dark:border-primary-800/60 rounded-2xl p-5 space-y-5 shadow-sm">
+          <section className="bg-[#f7f7f8] dark:bg-neutral-900 border border-neutral-200/80 dark:border-white/10 rounded-lg p-5 space-y-5">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold flex items-center gap-2">
-                <SlidersHorizontal className="w-4 h-4 text-primary-600" />
+              <h2 className="text-sm font-semibold flex items-center gap-2 text-[#171a20] dark:text-white">
+                <SlidersHorizontal className="w-4 h-4 text-[#3e6ae1]" />
                 <span>Gestão Rápida da Live e Produtos</span>
               </h2>
               <button
                 type="button"
                 onClick={() => setShowAdminPanel(false)}
-                className="text-gray-400 hover:text-gray-600 cursor-pointer"
+                className="p-1 rounded-[4px] text-[#5c5e62] hover:text-[#171a20] hover:bg-neutral-200/60 dark:hover:text-white cursor-pointer transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -898,7 +899,7 @@ export default function LojaPage() {
 
             <div className="grid md:grid-cols-2 gap-6">
               <form onSubmit={handleSaveLiveSettings} className="space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">
+                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#5c5e62] dark:text-neutral-400">
                   Transmissão ao Vivo
                 </h3>
                 <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
@@ -906,7 +907,7 @@ export default function LojaPage() {
                     type="checkbox"
                     checked={adminIsLive}
                     onChange={(e) => setAdminIsLive(e.target.checked)}
-                    className="rounded"
+                    className="rounded-[3px]"
                   />
                   <span>Mostrar selo &ldquo;AO VIVO&rdquo; na Loja</span>
                 </label>
@@ -915,19 +916,19 @@ export default function LojaPage() {
                   value={adminStreamUrl}
                   onChange={(e) => setAdminStreamUrl(e.target.value)}
                   placeholder="URL do YouTube Live / Embed (opcional)"
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-white/15 bg-gray-50 dark:bg-neutral-950 text-sm"
+                  className="w-full px-3 py-2 rounded-[4px] border border-neutral-200 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm focus:outline-none focus:border-[#171a20]"
                 />
                 <button
                   type="submit"
                   disabled={savingAdmin}
-                  className="px-4 py-2 rounded-lg bg-primary-600 text-white text-xs font-bold hover:bg-primary-700 disabled:opacity-50 cursor-pointer"
+                  className="px-5 py-2 rounded-[4px] bg-[#3e6ae1] text-white text-xs font-medium hover:bg-[#3457b1] disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   {savingAdmin ? 'A guardar...' : 'Guardar Live'}
                 </button>
               </form>
 
               <form onSubmit={handleCreateProduct} className="space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">
+                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#5c5e62] dark:text-neutral-400">
                   Adicionar Equipamento
                 </h3>
                 <div className="grid grid-cols-2 gap-2">
@@ -937,14 +938,14 @@ export default function LojaPage() {
                     value={newProdName}
                     onChange={(e) => setNewProdName(e.target.value)}
                     placeholder="Nome do produto"
-                    className="col-span-2 px-3 py-2 rounded-lg border border-gray-300 dark:border-white/15 bg-gray-50 dark:bg-neutral-950 text-sm"
+                    className="col-span-2 px-3 py-2 rounded-[4px] border border-neutral-200 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm focus:outline-none focus:border-[#171a20]"
                   />
                   <input
                     type="text"
                     value={newProdCategory}
                     onChange={(e) => setNewProdCategory(e.target.value)}
                     placeholder="Categoria"
-                    className="px-3 py-2 rounded-lg border border-gray-300 dark:border-white/15 bg-gray-50 dark:bg-neutral-950 text-sm"
+                    className="px-3 py-2 rounded-[4px] border border-neutral-200 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm focus:outline-none focus:border-[#171a20]"
                   />
                   <div className="flex gap-2">
                     <input
@@ -954,7 +955,7 @@ export default function LojaPage() {
                       value={newProdPrice}
                       onChange={(e) => setNewProdPrice(e.target.value)}
                       placeholder="Preço (MZN)"
-                      className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-white/15 bg-gray-50 dark:bg-neutral-950 text-sm"
+                      className="w-full px-3 py-2 rounded-[4px] border border-neutral-200 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm focus:outline-none focus:border-[#171a20]"
                     />
                     <input
                       type="number"
@@ -962,7 +963,7 @@ export default function LojaPage() {
                       value={newProdStock}
                       onChange={(e) => setNewProdStock(e.target.value)}
                       placeholder="Stock"
-                      className="w-20 px-2 py-2 rounded-lg border border-gray-300 dark:border-white/15 bg-gray-50 dark:bg-neutral-950 text-sm"
+                      className="w-20 px-2 py-2 rounded-[4px] border border-neutral-200 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm focus:outline-none focus:border-[#171a20]"
                     />
                   </div>
                 </div>
@@ -972,7 +973,7 @@ export default function LojaPage() {
                   value={newProdDesc}
                   onChange={(e) => setNewProdDesc(e.target.value)}
                   placeholder="Descrição curta do equipamento..."
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-white/15 bg-gray-50 dark:bg-neutral-950 text-sm"
+                  className="w-full px-3 py-2 rounded-[4px] border border-neutral-200 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm focus:outline-none focus:border-[#171a20]"
                 />
                 <div className="flex items-center justify-between">
                   <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
@@ -986,7 +987,7 @@ export default function LojaPage() {
                   <button
                     type="submit"
                     disabled={savingAdmin}
-                    className="px-4 py-2 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-xs font-bold cursor-pointer"
+                    className="px-5 py-2 rounded-[4px] bg-[#171a20] hover:bg-[#2c2f36] dark:bg-white text-white dark:text-[#171a20] text-xs font-medium transition-colors cursor-pointer"
                   >
                     Adicionar Produto
                   </button>
@@ -997,33 +998,33 @@ export default function LojaPage() {
         )}
 
         {/* Secção Live Commerce + Produto em Destaque */}
-        <section className="grid lg:grid-cols-12 gap-4 items-stretch">
-          {/* Player / Vitrine Rotativa de Equipamentos em Fundo Branco */}
-          <div className="lg:col-span-7 bg-white rounded-2xl overflow-hidden border border-gray-200 dark:border-white/15 shadow-sm flex flex-col">
-            <div className="px-4 py-2.5 bg-neutral-950 text-white border-b border-white/10 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 min-w-0">
+        <section className="grid lg:grid-cols-12 gap-5 items-stretch">
+          {/* Player / Vitrine Rotativa de Equipamentos (Estilo Tesla Minimalista) */}
+          <div className="lg:col-span-7 bg-[#f7f7f8] dark:bg-neutral-900 rounded-lg overflow-hidden border border-neutral-200/80 dark:border-white/10 flex flex-col">
+            <div className="px-5 py-3 bg-white dark:bg-neutral-900 text-[#171a20] dark:text-white border-b border-neutral-200/70 dark:border-white/10 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
                 {liveConfig?.isLive ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-black uppercase tracking-wide animate-pulse shrink-0">
-                    <Radio className="w-2.5 h-2.5" />
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[3px] bg-red-600 text-white text-[10px] font-semibold uppercase tracking-wide shrink-0">
+                    <Radio className="w-2.5 h-2.5 animate-pulse" />
                     Ao Vivo
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/10 text-gray-200 text-[10px] font-bold uppercase shrink-0">
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[3px] bg-[#f4f4f4] dark:bg-white/10 text-[#393c41] dark:text-gray-200 text-[10px] font-semibold uppercase tracking-wide shrink-0">
                     Live Tech
                   </span>
                 )}
-                <span className="text-xs sm:text-sm font-bold truncate">
+                <span className="text-xs sm:text-sm font-medium truncate">
                   {liveConfig?.title || 'Live Tech WeHost - Equipamentos em Direto'}
                 </span>
               </div>
-              <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-emerald-400 font-semibold shrink-0">
-                <CheckCircle2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-[#5c5e62] dark:text-neutral-400 font-medium shrink-0">
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#3e6ae1]" />
                 Logística Pronta
               </span>
             </div>
 
             {embedUrl ? (
-              <div className="aspect-video max-h-[280px] w-full bg-black">
+              <div className="aspect-video max-h-[300px] w-full bg-black">
                 <iframe
                   src={embedUrl}
                   title="Transmissão Live Loja WEHOSTHERE"
@@ -1033,8 +1034,32 @@ export default function LojaPage() {
                 />
               </div>
             ) : (
-              <div className="relative flex-1 min-h-[210px] sm:min-h-[235px] bg-white flex flex-col items-center justify-center p-4">
-                <div className="relative w-full h-[150px] sm:h-[180px] flex items-center justify-center overflow-hidden">
+              <div className="relative flex-1 min-h-[230px] sm:min-h-[260px] bg-white dark:bg-neutral-900 flex flex-col items-center justify-center p-6">
+                <button
+                  type="button"
+                  aria-label="Anterior"
+                  onClick={() =>
+                    setActiveSlide(
+                      (prev) => (prev - 1 + SHOWCASE_SLIDES.length) % SHOWCASE_SLIDES.length
+                    )
+                  }
+                  className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-[4px] bg-[#f4f4f4]/90 hover:bg-[#e5e5e5] dark:bg-neutral-800 dark:hover:bg-neutral-700 text-[#171a20] dark:text-white flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+
+                <button
+                  type="button"
+                  aria-label="Seguinte"
+                  onClick={() =>
+                    setActiveSlide((prev) => (prev + 1) % SHOWCASE_SLIDES.length)
+                  }
+                  className="absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-[4px] bg-[#f4f4f4]/90 hover:bg-[#e5e5e5] dark:bg-neutral-800 dark:hover:bg-neutral-700 text-[#171a20] dark:text-white flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+
+                <div className="relative w-full h-[160px] sm:h-[190px] flex items-center justify-center overflow-hidden px-10">
                   {SHOWCASE_SLIDES.map((slide, idx) => (
                     <img
                       key={slide.src}
@@ -1049,21 +1074,21 @@ export default function LojaPage() {
                   ))}
                 </div>
 
-                <div className="mt-2.5 flex flex-col items-center gap-2">
-                  <span className="px-3 py-0.5 rounded-full bg-gray-100 text-gray-800 text-[11px] font-bold tracking-tight">
+                <div className="mt-4 flex flex-col items-center gap-2.5">
+                  <span className="text-xs font-medium text-[#5c5e62] dark:text-neutral-300 tracking-tight">
                     {SHOWCASE_SLIDES[activeSlide].label}
                   </span>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-2">
                     {SHOWCASE_SLIDES.map((slide, idx) => (
                       <button
                         key={slide.src}
                         type="button"
                         aria-label={`Ver ${slide.label}`}
                         onClick={() => setActiveSlide(idx)}
-                        className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                        className={`h-2 w-2 rounded-full transition-colors cursor-pointer ${
                           idx === activeSlide
-                            ? 'w-5 bg-primary-600'
-                            : 'w-1.5 bg-gray-300 hover:bg-gray-400'
+                            ? 'bg-[#171a20] dark:bg-white'
+                            : 'bg-neutral-300 dark:bg-neutral-700 hover:bg-neutral-400'
                         }`}
                       />
                     ))}
@@ -1073,13 +1098,13 @@ export default function LojaPage() {
             )}
           </div>
 
-          {/* Produto em Destaque na Live (Minimalista) */}
-          <div className="lg:col-span-5 bg-white dark:bg-neutral-900 rounded-2xl border-2 border-primary-500/80 shadow-sm p-5 flex flex-col justify-between">
+          {/* Produto em Destaque na Live (Estilo Tesla Minimalista) */}
+          <div className="lg:col-span-5 bg-white dark:bg-neutral-900 rounded-lg border border-neutral-200/80 dark:border-white/10 p-6 flex flex-col justify-between">
             {featuredProduct ? (
               <>
                 {featuredProduct.imageUrl && (
                   <div className="w-full flex-1 flex items-center justify-center">
-                    <div className="w-full h-40 bg-white rounded-xl flex items-center justify-center p-2 overflow-hidden">
+                    <div className="w-full h-44 bg-white rounded-md flex items-center justify-center p-2 overflow-hidden">
                       <img
                         src={featuredProduct.imageUrl}
                         alt={featuredProduct.name}
@@ -1089,25 +1114,25 @@ export default function LojaPage() {
                   </div>
                 )}
 
-                <div className="pt-3 mt-3 border-t border-gray-100 dark:border-white/10 space-y-3">
-                  <div className="flex items-baseline justify-center gap-2 whitespace-nowrap">
-                    <span className="text-2xl font-black text-gray-900 dark:text-white">
+                <div className="pt-4 mt-4 border-t border-neutral-100 dark:border-white/10 space-y-4">
+                  <div className="flex items-baseline justify-center gap-2.5 whitespace-nowrap">
+                    <span className="text-2xl font-semibold tracking-tight text-[#171a20] dark:text-white">
                       {featuredProduct.priceMzn.toLocaleString('pt-MZ')} MZN
                     </span>
                     {featuredProduct.compareAtPriceMzn &&
                       featuredProduct.compareAtPriceMzn > featuredProduct.priceMzn && (
-                        <span className="text-xs text-gray-400 line-through">
+                        <span className="text-xs text-[#5c5e62] line-through">
                           {featuredProduct.compareAtPriceMzn.toLocaleString('pt-MZ')} MZN
                         </span>
                       )}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-2.5">
                     <button
                       type="button"
                       onClick={() => addToCart(featuredProduct, true)}
                       disabled={featuredProduct.stock <= 0}
-                      className="px-3 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold transition disabled:opacity-50 cursor-pointer"
+                      className="px-4 py-2.5 rounded-[4px] bg-[#3e6ae1] hover:bg-[#3457b1] text-white text-xs sm:text-sm font-medium transition-colors disabled:opacity-50 cursor-pointer"
                     >
                       Encomendar Agora
                     </button>
@@ -1115,7 +1140,7 @@ export default function LojaPage() {
                       type="button"
                       onClick={() => addToCart(featuredProduct, false)}
                       disabled={featuredProduct.stock <= 0}
-                      className="px-3 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 hover:bg-gray-100 dark:hover:bg-neutral-800 text-xs font-bold transition disabled:opacity-50 cursor-pointer"
+                      className="px-4 py-2.5 rounded-[4px] bg-[#f4f4f4] hover:bg-[#e5e5e5] dark:bg-neutral-800 dark:hover:bg-neutral-700 text-[#171a20] dark:text-white text-xs sm:text-sm font-medium transition-colors disabled:opacity-50 cursor-pointer"
                     >
                       + Carrinho
                     </button>
@@ -1123,7 +1148,7 @@ export default function LojaPage() {
                 </div>
               </>
             ) : (
-              <div className="flex items-center justify-center h-full text-sm text-gray-500">
+              <div className="flex items-center justify-center h-full text-sm text-[#5c5e62]">
                 {loading ? 'A carregar destaque...' : 'Nenhum produto em destaque.'}
               </div>
             )}
@@ -1131,17 +1156,17 @@ export default function LojaPage() {
         </section>
 
         {/* Catálogo de Equipamentos */}
-        <section className="space-y-5">
+        <section className="space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex flex-col sm:flex-row gap-3 w-full sm:items-center sm:justify-between">
               <div className="relative">
-                <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-[#5c5e62] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder="Procurar equipamento..."
-                  className="pl-9 pr-3 py-2 rounded-xl border border-gray-200 dark:border-white/15 bg-white dark:bg-neutral-900 text-sm w-full sm:w-64"
+                  className="pl-9 pr-3 py-2 rounded-[4px] border border-transparent focus:border-[#171a20] dark:focus:border-white/40 bg-[#f4f4f4] focus:bg-white dark:bg-neutral-900 text-sm w-full sm:w-64 transition-colors focus:outline-none"
                 />
               </div>
 
@@ -1151,10 +1176,10 @@ export default function LojaPage() {
                     key={cat}
                     type="button"
                     onClick={() => setSelectedCategory(cat)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-[4px] text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                       selectedCategory === cat
-                        ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900'
-                        : 'bg-white dark:bg-neutral-900 border border-gray-200 dark:border-white/10 text-gray-600 dark:text-gray-300 hover:bg-gray-100'
+                        ? 'bg-[#171a20] dark:bg-white text-white dark:text-[#171a20]'
+                        : 'bg-[#f4f4f4] dark:bg-neutral-900 text-[#393c41] dark:text-gray-300 hover:bg-[#e5e5e5] dark:hover:bg-neutral-800'
                     }`}
                   >
                     {cat}
@@ -1165,39 +1190,39 @@ export default function LojaPage() {
           </div>
 
           {loading ? (
-            <div className="flex items-center justify-center py-16 text-gray-500 gap-2">
+            <div className="flex items-center justify-center py-16 text-[#5c5e62] gap-2">
               <Loader2 className="w-5 h-5 animate-spin" />
               <span className="text-sm font-medium">A carregar equipamentos da loja...</span>
             </div>
           ) : filteredProducts.length === 0 ? (
-            <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-gray-200 dark:border-white/10 p-10 text-center text-sm text-gray-500">
+            <div className="bg-[#f7f7f8] dark:bg-neutral-900 rounded-lg border border-neutral-200/80 dark:border-white/10 p-10 text-center text-sm text-[#5c5e62]">
               Nenhum equipamento encontrado para a sua pesquisa.
             </div>
           ) : (
-            <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5">
+            <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
               {filteredProducts.map((product) => (
                 <article
                   key={product.id}
-                  className="bg-white dark:bg-neutral-900 rounded-2xl border border-gray-200/90 dark:border-white/10 p-3 sm:p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition"
+                  className="bg-white dark:bg-neutral-900 rounded-lg border border-neutral-200/80 dark:border-white/10 hover:border-neutral-300 dark:hover:border-white/25 p-3.5 sm:p-5 flex flex-col justify-between transition-colors"
                 >
-                  <div className="space-y-2 sm:space-y-3">
+                  <div className="space-y-3">
                     <div className="flex items-center justify-between gap-1.5">
-                      <span className="text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-primary-600 truncate">
+                      <span className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-[#5c5e62] dark:text-neutral-400 truncate">
                         {product.category}
                       </span>
-                      {product.isFeatured ? (
-                        <span className="px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[9px] sm:text-[10px] font-extrabold shrink-0">
-                          Destaque
+                      {product.stock > 0 ? (
+                        <span className="hidden sm:inline text-[11px] text-[#5c5e62] dark:text-neutral-400 shrink-0">
+                          {product.stock} disp.
                         </span>
-                      ) : product.logisticsReady ? (
-                        <span className="px-1.5 sm:px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-[9px] sm:text-[10px] font-bold shrink-0">
-                          Pronto
+                      ) : (
+                        <span className="text-[10px] text-red-600 font-medium shrink-0">
+                          Esgotado
                         </span>
-                      ) : null}
+                      )}
                     </div>
 
                     {product.imageUrl && (
-                      <div className="w-full h-24 sm:h-36 bg-white rounded-xl border border-gray-100 flex items-center justify-center p-1.5 sm:p-2 overflow-hidden">
+                      <div className="w-full h-28 sm:h-40 bg-[#f7f7f8] dark:bg-white rounded-md flex items-center justify-center p-2.5 overflow-hidden">
                         <img
                           src={product.imageUrl}
                           alt={product.name}
@@ -1206,16 +1231,15 @@ export default function LojaPage() {
                       </div>
                     )}
 
-                    <h3 className="text-xs sm:text-base font-bold leading-snug line-clamp-2">{product.name}</h3>
+                    <h3 className="text-xs sm:text-sm font-medium text-[#171a20] dark:text-white leading-snug line-clamp-2">
+                      {product.name}
+                    </h3>
                   </div>
 
-                  <div className="pt-3 mt-3 sm:pt-4 sm:mt-4 border-t border-gray-100 dark:border-white/10 space-y-2.5 sm:space-y-3">
+                  <div className="pt-3.5 mt-4 border-t border-neutral-100 dark:border-white/10 space-y-3">
                     <div className="flex items-baseline justify-between gap-1">
-                      <span className="text-sm sm:text-lg font-black whitespace-nowrap">
+                      <span className="text-sm sm:text-base font-semibold tracking-tight text-[#171a20] dark:text-white whitespace-nowrap">
                         {product.priceMzn.toLocaleString('pt-MZ')} MZN
-                      </span>
-                      <span className="hidden sm:inline text-[11px] text-gray-500">
-                        {product.stock > 0 ? `${product.stock} em stock` : 'Sem stock'}
                       </span>
                     </div>
 
@@ -1227,10 +1251,10 @@ export default function LojaPage() {
                             type="button"
                             onClick={() => addToCart(product, false)}
                             disabled={product.stock <= 0}
-                            className={`flex-1 px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-bold hover:opacity-90 disabled:opacity-50 transition cursor-pointer ${
+                            className={`flex-1 px-3 py-2 rounded-[4px] text-xs font-medium disabled:opacity-50 transition-colors cursor-pointer ${
                               inCart
-                                ? 'bg-emerald-600 text-white'
-                                : 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900'
+                                ? 'bg-[#171a20] hover:bg-[#2c2f36] dark:bg-white dark:text-[#171a20] text-white'
+                                : 'bg-[#3e6ae1] hover:bg-[#3457b1] text-white'
                             }`}
                           >
                             {inCart
@@ -1246,7 +1270,7 @@ export default function LojaPage() {
                           onClick={() => handleSetFeatured(product.id)}
                           disabled={savingAdmin}
                           title="Colocar este produto em destaque na Live"
-                          className="p-2 rounded-xl border border-amber-300 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 cursor-pointer"
+                          className="p-2 rounded-[4px] bg-[#f4f4f4] hover:bg-[#e5e5e5] dark:bg-neutral-800 text-[#5c5e62] hover:text-[#171a20] dark:hover:text-white transition-colors cursor-pointer"
                         >
                           <Star className="w-4 h-4" />
                         </button>
@@ -1265,12 +1289,12 @@ export default function LojaPage() {
         <div
           role="dialog"
           aria-label="Produto adicionado ao carrinho"
-          className="fixed bottom-5 right-20 sm:right-24 z-50 w-[330px] max-w-[calc(100vw-6rem)] bg-white text-neutral-900 border border-neutral-200/90 rounded-2xl shadow-[0_16px_48px_-12px_rgba(0,0,0,0.16)] p-4 space-y-3.5 animate-in fade-in slide-in-from-bottom-4 duration-300"
+          className="fixed bottom-5 right-20 sm:right-24 z-50 w-[330px] max-w-[calc(100vw-6rem)] bg-white text-[#171a20] border border-neutral-200/90 rounded-lg shadow-[0_16px_48px_-12px_rgba(0,0,0,0.16)] p-4 space-y-3.5 animate-in fade-in slide-in-from-bottom-4 duration-300"
         >
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
               {addedPromptProduct.imageUrl && (
-                <div className="w-11 h-11 bg-white rounded-lg border border-neutral-200/80 flex items-center justify-center p-1 shrink-0">
+                <div className="w-11 h-11 bg-[#f7f7f8] rounded-[4px] flex items-center justify-center p-1 shrink-0">
                   <img
                     src={addedPromptProduct.imageUrl}
                     alt={addedPromptProduct.name}
@@ -1279,13 +1303,13 @@ export default function LojaPage() {
                 </div>
               )}
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
+                <p className="text-[11px] font-medium uppercase tracking-wider text-[#5c5e62]">
                   No Carrinho ({cartCount})
                 </p>
-                <p className="text-xs font-bold text-neutral-900 truncate">
+                <p className="text-xs font-semibold text-[#171a20] truncate">
                   {addedPromptProduct.name}
                 </p>
-                <p className="text-xs font-semibold text-neutral-600">
+                <p className="text-xs font-medium text-[#5c5e62]">
                   Total: {cartTotal.toLocaleString('pt-MZ')} MZN
                 </p>
               </div>
@@ -1294,7 +1318,7 @@ export default function LojaPage() {
               type="button"
               onClick={() => setAddedPromptProduct(null)}
               aria-label="Fechar"
-              className="p-1 text-neutral-400 hover:text-neutral-800 rounded-lg transition cursor-pointer shrink-0"
+              className="p-1 text-[#5c5e62] hover:text-[#171a20] rounded-[4px] transition-colors cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
@@ -1304,7 +1328,7 @@ export default function LojaPage() {
             <button
               type="button"
               onClick={() => setAddedPromptProduct(null)}
-              className="px-3 py-2 rounded-lg bg-white border border-neutral-300 hover:border-neutral-900 text-neutral-900 text-xs font-semibold transition cursor-pointer"
+              className="px-3 py-2 rounded-[4px] bg-[#f4f4f4] hover:bg-[#e5e5e5] text-[#171a20] text-xs font-medium transition-colors cursor-pointer"
             >
               Continuar
             </button>
@@ -1317,7 +1341,7 @@ export default function LojaPage() {
                 setCheckoutStep(1);
                 setShowCheckoutModal(true);
               }}
-              className="px-3 py-2 rounded-lg bg-neutral-950 hover:bg-neutral-800 text-white text-xs font-semibold transition cursor-pointer"
+              className="px-3 py-2 rounded-[4px] bg-[#3e6ae1] hover:bg-[#3457b1] text-white text-xs font-medium transition-colors cursor-pointer"
             >
               Ir ao Carrinho
             </button>
@@ -1327,17 +1351,19 @@ export default function LojaPage() {
 
       {/* Modal de Carrinho + Dados do Cliente + Pagamento VPay */}
       {showCheckoutModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-white/15 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto">
-            <div className="sticky top-0 bg-white dark:bg-neutral-900 px-6 py-4 border-b border-gray-200 dark:border-white/10 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <ShoppingCart className="w-5 h-5 text-primary-600" />
-                <h2 className="text-lg font-black">Finalizar Encomenda</h2>
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-white/15 rounded-lg shadow-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto">
+            <div className="sticky top-0 bg-white dark:bg-neutral-900 px-6 py-4 border-b border-neutral-200/80 dark:border-white/10 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <ShoppingCart className="w-5 h-5 text-[#3e6ae1]" />
+                <h2 className="text-base sm:text-lg font-semibold tracking-tight text-[#171a20] dark:text-white">
+                  Finalizar Encomenda
+                </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setShowCheckoutModal(false)}
-                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-white cursor-pointer"
+                className="p-1.5 rounded-[4px] text-[#5c5e62] hover:text-[#171a20] hover:bg-[#f4f4f4] dark:hover:text-white dark:hover:bg-neutral-800 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1345,16 +1371,16 @@ export default function LojaPage() {
 
             <div className="p-6 space-y-6">
               {orderFeedback ? (
-                <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl p-5 space-y-3">
-                  <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-bold">
+                <div className="bg-[#f7f7f8] dark:bg-neutral-950/60 border border-neutral-200 dark:border-white/10 rounded-lg p-5 space-y-3">
+                  <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-semibold">
                     <CheckCircle2 className="w-5 h-5" />
                     <span>Encomenda {orderFeedback.orderId} registada!</span>
                   </div>
-                  <p className="text-sm text-gray-700 dark:text-gray-300">
+                  <p className="text-sm text-[#393c41] dark:text-gray-300">
                     Total: <strong>{orderFeedback.amount.toLocaleString('pt-MZ')} MZN</strong>
                   </p>
                   {orderFeedback.pendingPaymentNotice && (
-                    <p className="text-xs text-gray-600 dark:text-gray-400">
+                    <p className="text-xs text-[#5c5e62] dark:text-gray-400">
                       {orderFeedback.pendingPaymentNotice}
                     </p>
                   )}
@@ -1364,7 +1390,7 @@ export default function LojaPage() {
                         href={orderFeedback.whatsappUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
+                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[4px] bg-[#3e6ae1] hover:bg-[#3457b1] text-white text-xs font-medium transition-colors"
                       >
                         <Phone className="w-4 h-4" />
                         <span>Enviar Encomenda no WhatsApp WeHostHere</span>
@@ -1373,7 +1399,7 @@ export default function LojaPage() {
                     <button
                       type="button"
                       onClick={() => setShowCheckoutModal(false)}
-                      className="px-4 py-2.5 rounded-xl bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-xs font-bold cursor-pointer"
+                      className="px-4 py-2.5 rounded-[4px] bg-[#f4f4f4] hover:bg-[#e5e5e5] dark:bg-neutral-800 text-[#171a20] dark:text-white text-xs font-medium transition-colors cursor-pointer"
                     >
                       Voltar à Loja
                     </button>
@@ -1381,8 +1407,8 @@ export default function LojaPage() {
                 </div>
               ) : cart.length === 0 ? (
                 <div className="text-center py-8 space-y-2">
-                  <ShoppingBag className="w-10 h-10 text-gray-300 mx-auto" />
-                  <p className="text-sm font-medium text-gray-500">
+                  <ShoppingBag className="w-10 h-10 text-neutral-300 mx-auto" />
+                  <p className="text-sm font-medium text-[#5c5e62]">
                     O seu carrinho ainda está vazio.
                   </p>
                 </div>
@@ -1414,19 +1440,21 @@ export default function LojaPage() {
                             }`}
                           >
                             <div
-                              className={`h-1.5 rounded-full transition-all ${
-                                active || done
-                                  ? 'bg-neutral-900 dark:bg-white'
-                                  : 'bg-gray-200 dark:bg-white/10'
+                              className={`h-1 rounded-full transition-all ${
+                                active
+                                  ? 'bg-[#3e6ae1]'
+                                  : done
+                                  ? 'bg-[#171a20] dark:bg-white'
+                                  : 'bg-neutral-200 dark:bg-white/10'
                               }`}
                             />
                             <p
-                              className={`text-[11px] font-bold ${
+                              className={`text-[11px] font-medium ${
                                 active
-                                  ? 'text-neutral-900 dark:text-white'
+                                  ? 'text-[#3e6ae1]'
                                   : done
-                                  ? 'text-emerald-600 dark:text-emerald-400'
-                                  : 'text-gray-400'
+                                  ? 'text-[#171a20] dark:text-white'
+                                  : 'text-neutral-400'
                               }`}
                             >
                               {s.num}. {s.label}
@@ -1438,7 +1466,7 @@ export default function LojaPage() {
                   </div>
 
                   {stepError && (
-                    <p className="text-xs font-semibold text-red-600 bg-red-50 dark:bg-red-950/30 px-3 py-2 rounded-xl">
+                    <p className="text-xs font-medium text-red-600 bg-red-50 dark:bg-red-950/30 px-3 py-2 rounded-[4px]">
                       {stepError}
                     </p>
                   )}
@@ -1446,18 +1474,20 @@ export default function LojaPage() {
                   {/* PASSO 1: CARRINHO */}
                   {checkoutStep === 1 && (
                     <div className="space-y-4 animate-in fade-in duration-200">
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#5c5e62]">
                         Produtos Selecionados
                       </h3>
-                      <div className="divide-y divide-gray-100 dark:divide-white/10 border border-gray-200 dark:border-white/10 rounded-xl overflow-hidden">
+                      <div className="divide-y divide-neutral-100 dark:divide-white/10 border border-neutral-200/80 dark:border-white/10 rounded-lg overflow-hidden">
                         {cart.map(({ product, quantity }) => (
                           <div
                             key={product.id}
-                            className="p-3.5 flex items-center justify-between gap-3 bg-gray-50/50 dark:bg-neutral-950/40"
+                            className="p-3.5 flex items-center justify-between gap-3 bg-[#f7f7f8]/60 dark:bg-neutral-950/40"
                           >
                             <div className="min-w-0 flex-1">
-                              <p className="text-sm font-bold truncate">{product.name}</p>
-                              <p className="text-xs text-gray-500">
+                              <p className="text-sm font-medium text-[#171a20] dark:text-white truncate">
+                                {product.name}
+                              </p>
+                              <p className="text-xs text-[#5c5e62]">
                                 {product.priceMzn.toLocaleString('pt-MZ')} MZN / un.
                               </p>
                             </div>
@@ -1465,22 +1495,22 @@ export default function LojaPage() {
                               <button
                                 type="button"
                                 onClick={() => updateCartQty(product.id, -1)}
-                                className="p-1 rounded-lg border border-gray-300 dark:border-white/15 cursor-pointer"
+                                className="p-1.5 rounded-[4px] bg-[#f4f4f4] hover:bg-[#e5e5e5] dark:bg-neutral-800 transition-colors cursor-pointer"
                               >
                                 <Minus className="w-3.5 h-3.5" />
                               </button>
-                              <span className="text-sm font-bold w-6 text-center">{quantity}</span>
+                              <span className="text-sm font-semibold w-6 text-center">{quantity}</span>
                               <button
                                 type="button"
                                 onClick={() => updateCartQty(product.id, 1)}
-                                className="p-1 rounded-lg border border-gray-300 dark:border-white/15 cursor-pointer"
+                                className="p-1.5 rounded-[4px] bg-[#f4f4f4] hover:bg-[#e5e5e5] dark:bg-neutral-800 transition-colors cursor-pointer"
                               >
                                 <Plus className="w-3.5 h-3.5" />
                               </button>
                               <button
                                 type="button"
                                 onClick={() => removeFromCart(product.id)}
-                                className="p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg cursor-pointer ml-1"
+                                className="p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-[4px] transition-colors cursor-pointer ml-1"
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>
@@ -1489,21 +1519,21 @@ export default function LojaPage() {
                         ))}
                       </div>
                       <div className="flex items-center justify-between pt-1">
-                        <span className="text-sm font-bold text-gray-600 dark:text-gray-400">
+                        <span className="text-sm font-medium text-[#5c5e62] dark:text-gray-400">
                           Total da Encomenda
                         </span>
-                        <span className="text-xl font-black">
+                        <span className="text-xl font-semibold tracking-tight text-[#171a20] dark:text-white">
                           {cartTotal.toLocaleString('pt-MZ')} MZN
                         </span>
                       </div>
-                      <div className="flex justify-end pt-2 border-t border-gray-100 dark:border-white/10">
+                      <div className="flex justify-end pt-3 border-t border-neutral-100 dark:border-white/10">
                         <button
                           type="button"
                           onClick={() => {
                             setStepError('');
                             setCheckoutStep(2);
                           }}
-                          className="px-6 py-2.5 rounded-xl bg-neutral-950 dark:bg-white text-white dark:text-neutral-950 text-xs font-bold hover:opacity-90 transition cursor-pointer"
+                          className="px-6 py-2.5 rounded-[4px] bg-[#3e6ae1] hover:bg-[#3457b1] text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer"
                         >
                           Continuar
                         </button>
@@ -1514,49 +1544,51 @@ export default function LojaPage() {
                   {/* PASSO 2: DADOS DO CLIENTE */}
                   {checkoutStep === 2 && (
                     <div className="space-y-4 animate-in fade-in duration-200">
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#5c5e62]">
                         Os Seus Dados de Contacto
                       </h3>
 
                       <div className="space-y-3.5">
                         <div>
-                          <label className="block text-xs font-semibold mb-1">
+                          <label className="block text-xs font-medium text-[#393c41] dark:text-gray-300 mb-1">
                             Nome Completo *
                           </label>
                           <div className="relative">
-                            <UserIcon className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                            <UserIcon className="w-4 h-4 text-[#5c5e62] absolute left-3 top-1/2 -translate-y-1/2" />
                             <input
                               type="text"
                               required
                               value={customerName}
                               onChange={(e) => setCustomerName(e.target.value)}
                               placeholder="Seu nome completo"
-                              className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm"
+                              className="w-full pl-9 pr-3 py-2.5 rounded-[4px] border border-transparent focus:border-[#171a20] bg-[#f4f4f4] focus:bg-white dark:bg-neutral-950 text-sm focus:outline-none transition-colors"
                             />
                           </div>
                         </div>
 
                         <div>
-                          <label className="block text-xs font-semibold mb-1">E-mail *</label>
+                          <label className="block text-xs font-medium text-[#393c41] dark:text-gray-300 mb-1">
+                            E-mail *
+                          </label>
                           <div className="relative">
-                            <Mail className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                            <Mail className="w-4 h-4 text-[#5c5e62] absolute left-3 top-1/2 -translate-y-1/2" />
                             <input
                               type="email"
                               required
                               value={customerEmail}
                               onChange={(e) => setCustomerEmail(e.target.value)}
                               placeholder="email@exemplo.com"
-                              className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm"
+                              className="w-full pl-9 pr-3 py-2.5 rounded-[4px] border border-transparent focus:border-[#171a20] bg-[#f4f4f4] focus:bg-white dark:bg-neutral-950 text-sm focus:outline-none transition-colors"
                             />
                           </div>
                         </div>
 
                         <div>
-                          <label className="block text-xs font-semibold mb-1">
+                          <label className="block text-xs font-medium text-[#393c41] dark:text-gray-300 mb-1">
                             Telefone / WhatsApp *
                           </label>
                           <div className="relative">
-                            <Phone className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                            <Phone className="w-4 h-4 text-[#5c5e62] absolute left-3 top-1/2 -translate-y-1/2" />
                             <input
                               type="tel"
                               required
@@ -1567,20 +1599,20 @@ export default function LojaPage() {
                                   ? `${animatedPhonePlaceholder}|`
                                   : '+258 84 000 0000'
                               }
-                              className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm"
+                              className="w-full pl-9 pr-3 py-2.5 rounded-[4px] border border-transparent focus:border-[#171a20] bg-[#f4f4f4] focus:bg-white dark:bg-neutral-950 text-sm focus:outline-none transition-colors"
                             />
                           </div>
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between pt-2 border-t border-gray-100 dark:border-white/10">
+                      <div className="flex items-center justify-between pt-3 border-t border-neutral-100 dark:border-white/10">
                         <button
                           type="button"
                           onClick={() => {
                             setStepError('');
                             setCheckoutStep(1);
                           }}
-                          className="px-4 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 text-xs font-bold hover:bg-gray-50 dark:hover:bg-neutral-800 cursor-pointer"
+                          className="px-5 py-2.5 rounded-[4px] bg-[#f4f4f4] hover:bg-[#e5e5e5] dark:bg-neutral-800 text-[#171a20] dark:text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer"
                         >
                           Voltar
                         </button>
@@ -1602,7 +1634,7 @@ export default function LojaPage() {
                             setStepError('');
                             setCheckoutStep(3);
                           }}
-                          className="px-6 py-2.5 rounded-xl bg-neutral-950 dark:bg-white text-white dark:text-neutral-950 text-xs font-bold hover:opacity-90 transition cursor-pointer"
+                          className="px-6 py-2.5 rounded-[4px] bg-[#3e6ae1] hover:bg-[#3457b1] text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer"
                         >
                           Continuar
                         </button>
@@ -1613,15 +1645,15 @@ export default function LojaPage() {
                   {/* PASSO 3: PROVÍNCIA E ENTREGA */}
                   {checkoutStep === 3 && (
                     <div className="space-y-4 animate-in fade-in duration-200">
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#5c5e62]">
                         Local de Entrega
                       </h3>
 
                       <div>
-                        <label className="block text-xs font-semibold mb-1.5 flex items-center gap-1.5">
-                          <MapPin className="w-3.5 h-3.5 text-primary-600" />
+                        <label className="block text-xs font-medium text-[#393c41] dark:text-gray-300 mb-1.5 flex items-center gap-1.5">
+                          <MapPin className="w-3.5 h-3.5 text-[#3e6ae1]" />
                           <span>Província *</span>
-                          <span className="text-[11px] font-normal text-gray-500">
+                          <span className="text-[11px] font-normal text-[#5c5e62]">
                             (deslize e selecione)
                           </span>
                         </label>
@@ -1633,10 +1665,10 @@ export default function LojaPage() {
                                 key={prov}
                                 type="button"
                                 onClick={() => setCustomerCity(prov)}
-                                className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 border transition cursor-pointer ${
+                                className={`px-3.5 py-2 rounded-[4px] text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                                   selected
-                                    ? 'bg-primary-600 text-white border-primary-600 shadow-xs'
-                                    : 'bg-white dark:bg-neutral-950 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-white/15 hover:bg-gray-100 dark:hover:bg-neutral-800'
+                                    ? 'bg-[#3e6ae1] text-white'
+                                    : 'bg-[#f4f4f4] dark:bg-neutral-950 text-[#393c41] dark:text-gray-300 hover:bg-[#e5e5e5] dark:hover:bg-neutral-800'
                                 }`}
                               >
                                 {prov}
@@ -1648,19 +1680,19 @@ export default function LojaPage() {
 
                       <div>
                         <div className="flex items-center justify-between gap-2 mb-1">
-                          <label className="block text-xs font-semibold">
+                          <label className="block text-xs font-medium text-[#393c41] dark:text-gray-300">
                             Endereço Completo de Entrega *
                           </label>
                           <button
                             type="button"
                             onClick={handleUseCurrentLocation}
                             disabled={locatingGps}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary-50 dark:bg-primary-950/50 text-primary-700 dark:text-primary-300 border border-primary-200 dark:border-primary-800 text-[11px] font-bold hover:opacity-90 disabled:opacity-50 transition cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] bg-[#f4f4f4] hover:bg-[#e5e5e5] dark:bg-neutral-800 text-[#171a20] dark:text-white text-[11px] font-medium disabled:opacity-50 transition-colors cursor-pointer"
                           >
                             {locatingGps ? (
                               <Loader2 className="w-3 h-3 animate-spin" />
                             ) : (
-                              <MapPin className="w-3 h-3" />
+                              <MapPin className="w-3 h-3 text-[#3e6ae1]" />
                             )}
                             <span>
                               {locatingGps ? 'A localizar...' : 'Usar localização atual'}
@@ -1677,20 +1709,20 @@ export default function LojaPage() {
                               ? `${animatedAddressPlaceholder}|`
                               : 'Bairro, Avenida/Rua, número da casa ou ponto de referência'
                           }
-                          className="w-full px-3 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm"
+                          className="w-full px-3 py-2.5 rounded-[4px] border border-transparent focus:border-[#171a20] bg-[#f4f4f4] focus:bg-white dark:bg-neutral-950 text-sm focus:outline-none transition-colors"
                         />
 
                         {locationCoords && (
-                          <div className="mt-2.5 rounded-xl overflow-hidden border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/20">
+                          <div className="mt-2.5 rounded-lg overflow-hidden border border-neutral-200 dark:border-white/10 bg-[#f7f7f8] dark:bg-neutral-950/20">
                             <div className="px-3 py-1.5 flex items-center justify-between text-[11px]">
-                              <span className="font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
-                                <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span className="font-medium text-[#171a20] dark:text-gray-200 flex items-center gap-1">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-[#3e6ae1]" />
                                 Localização GPS marcada ({locationCoords.lat}, {locationCoords.lng})
                               </span>
                               <button
                                 type="button"
                                 onClick={() => setLocationCoords(null)}
-                                className="text-gray-400 hover:text-red-500 font-semibold cursor-pointer"
+                                className="text-[#5c5e62] hover:text-red-500 font-medium cursor-pointer"
                               >
                                 Remover
                               </button>
@@ -1707,7 +1739,7 @@ export default function LojaPage() {
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold mb-1">
+                        <label className="block text-xs font-medium text-[#393c41] dark:text-gray-300 mb-1">
                           Observações da Encomenda (opcional)
                         </label>
                         <textarea
@@ -1715,18 +1747,18 @@ export default function LojaPage() {
                           value={customerNotes}
                           onChange={(e) => setCustomerNotes(e.target.value)}
                           placeholder="Horário preferido para entrega ou instruções adicionais..."
-                          className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm"
+                          className="w-full px-3 py-2 rounded-[4px] border border-transparent focus:border-[#171a20] bg-[#f4f4f4] focus:bg-white dark:bg-neutral-950 text-sm focus:outline-none transition-colors"
                         />
                       </div>
 
-                      <div className="flex items-center justify-between pt-2 border-t border-gray-100 dark:border-white/10">
+                      <div className="flex items-center justify-between pt-3 border-t border-neutral-100 dark:border-white/10">
                         <button
                           type="button"
                           onClick={() => {
                             setStepError('');
                             setCheckoutStep(2);
                           }}
-                          className="px-4 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 text-xs font-bold hover:bg-gray-50 dark:hover:bg-neutral-800 cursor-pointer"
+                          className="px-5 py-2.5 rounded-[4px] bg-[#f4f4f4] hover:bg-[#e5e5e5] dark:bg-neutral-800 text-[#171a20] dark:text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer"
                         >
                           Voltar
                         </button>
@@ -1740,7 +1772,7 @@ export default function LojaPage() {
                             setStepError('');
                             setCheckoutStep(4);
                           }}
-                          className="px-6 py-2.5 rounded-xl bg-neutral-950 dark:bg-white text-white dark:text-neutral-950 text-xs font-bold hover:opacity-90 transition cursor-pointer"
+                          className="px-6 py-2.5 rounded-[4px] bg-[#3e6ae1] hover:bg-[#3457b1] text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer"
                         >
                           Continuar
                         </button>
@@ -1751,20 +1783,22 @@ export default function LojaPage() {
                   {/* PASSO 4: PAGAMENTO */}
                   {checkoutStep === 4 && (
                     <div className="space-y-4 animate-in fade-in duration-200">
-                      <div className="p-3 rounded-xl bg-gray-50 dark:bg-neutral-950/60 border border-gray-200/80 dark:border-white/10 flex items-center justify-between gap-2 text-xs">
+                      <div className="p-3.5 rounded-lg bg-[#f7f7f8] dark:bg-neutral-950/60 border border-neutral-200/80 dark:border-white/10 flex items-center justify-between gap-2 text-xs">
                         <div className="min-w-0">
-                          <p className="font-bold truncate">{customerName}</p>
-                          <p className="text-gray-500 truncate">
+                          <p className="font-semibold text-[#171a20] dark:text-white truncate">
+                            {customerName}
+                          </p>
+                          <p className="text-[#5c5e62] truncate">
                             {customerCity} - {customerAddress}
                           </p>
                         </div>
-                        <span className="font-black text-base shrink-0">
+                        <span className="font-semibold text-base text-[#171a20] dark:text-white shrink-0">
                           {cartTotal.toLocaleString('pt-MZ')} MZN
                         </span>
                       </div>
 
                       <div className="space-y-2.5">
-                        <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">
+                        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#5c5e62]">
                           Forma de Pagamento
                         </h3>
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -1790,21 +1824,23 @@ export default function LojaPage() {
                                     | 'cash_on_delivery'
                                 )
                               }
-                              className={`text-left p-2.5 rounded-xl border transition cursor-pointer ${
+                              className={`text-left p-3 rounded-[4px] border transition-colors cursor-pointer ${
                                 paymentMethod === m.id
-                                  ? 'border-primary-600 bg-primary-50/70 dark:bg-primary-950/40 ring-1 ring-primary-500'
-                                  : 'border-gray-200 dark:border-white/15 hover:bg-gray-50 dark:hover:bg-neutral-800'
+                                  ? 'border-[#3e6ae1] bg-[#3e6ae1]/5 dark:bg-[#3e6ae1]/15'
+                                  : 'border-neutral-200 dark:border-white/15 hover:bg-[#f7f7f8] dark:hover:bg-neutral-800'
                               }`}
                             >
-                              <p className="text-xs font-extrabold">{m.label}</p>
-                              <p className="text-[10px] text-gray-500 dark:text-gray-400">{m.sub}</p>
+                              <p className="text-xs font-semibold text-[#171a20] dark:text-white">
+                                {m.label}
+                              </p>
+                              <p className="text-[10px] text-[#5c5e62] dark:text-gray-400">{m.sub}</p>
                             </button>
                           ))}
                         </div>
 
                         {paymentMethod === 'mpesa' && (
                           <div>
-                            <label className="block text-xs font-semibold mb-1">
+                            <label className="block text-xs font-medium text-[#393c41] dark:text-gray-300 mb-1">
                               Número M-Pesa (84 / 85) *
                             </label>
                             <input
@@ -1813,20 +1849,20 @@ export default function LojaPage() {
                               value={mpesaNumber || customerPhone}
                               onChange={(e) => setMpesaNumber(e.target.value)}
                               placeholder="84 000 0000"
-                              className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm"
+                              className="w-full px-3 py-2.5 rounded-[4px] border border-transparent focus:border-[#171a20] bg-[#f4f4f4] focus:bg-white dark:bg-neutral-950 text-sm focus:outline-none transition-colors"
                             />
                           </div>
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-gray-100 dark:border-white/10">
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-neutral-100 dark:border-white/10">
                         <button
                           type="button"
                           onClick={() => {
                             setStepError('');
                             setCheckoutStep(3);
                           }}
-                          className="px-4 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 text-xs font-bold hover:bg-gray-50 dark:hover:bg-neutral-800 cursor-pointer"
+                          className="px-5 py-2.5 rounded-[4px] bg-[#f4f4f4] hover:bg-[#e5e5e5] dark:bg-neutral-800 text-[#171a20] dark:text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer"
                         >
                           Voltar
                         </button>
@@ -1834,7 +1870,7 @@ export default function LojaPage() {
                         <button
                           type="submit"
                           disabled={submittingOrder}
-                          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs sm:text-sm font-bold shadow-sm disabled:opacity-50 transition cursor-pointer"
+                          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-[4px] bg-[#3e6ae1] hover:bg-[#3457b1] text-white text-xs sm:text-sm font-medium disabled:opacity-50 transition-colors cursor-pointer"
                         >
                           {submittingOrder ? (
                             <>
@@ -1867,17 +1903,19 @@ export default function LojaPage() {
 
       {/* Modal Acompanhar Encomenda */}
       {showTrackModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-white/15 rounded-2xl shadow-2xl w-full max-w-lg">
-            <div className="px-6 py-4 border-b border-gray-200 dark:border-white/10 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Truck className="w-5 h-5 text-primary-600" />
-                <h2 className="text-base font-black">Acompanhar Encomenda</h2>
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-white/15 rounded-lg shadow-2xl w-full max-w-lg">
+            <div className="px-6 py-4 border-b border-neutral-200/80 dark:border-white/10 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Truck className="w-5 h-5 text-[#3e6ae1]" />
+                <h2 className="text-base font-semibold tracking-tight text-[#171a20] dark:text-white">
+                  Acompanhar Encomenda
+                </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setShowTrackModal(false)}
-                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-white cursor-pointer"
+                className="p-1.5 rounded-[4px] text-[#5c5e62] hover:text-[#171a20] hover:bg-[#f4f4f4] dark:hover:text-white dark:hover:bg-neutral-800 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1886,18 +1924,20 @@ export default function LojaPage() {
             <div className="p-6 space-y-5">
               <form onSubmit={handleTrackOrder} className="space-y-3">
                 <div>
-                  <label className="block text-xs font-bold mb-1">Código da Encomenda *</label>
+                  <label className="block text-xs font-medium text-[#393c41] dark:text-gray-300 mb-1">
+                    Código da Encomenda *
+                  </label>
                   <input
                     type="text"
                     required
                     value={trackOrderId}
                     onChange={(e) => setTrackOrderId(e.target.value)}
                     placeholder="Ex.: ORD-LOJA-123456AB"
-                    className="w-full px-3 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm font-mono uppercase"
+                    className="w-full px-3 py-2.5 rounded-[4px] border border-transparent focus:border-[#171a20] bg-[#f4f4f4] focus:bg-white dark:bg-neutral-950 text-sm font-mono uppercase focus:outline-none transition-colors"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold mb-1">
+                  <label className="block text-xs font-medium text-[#393c41] dark:text-gray-300 mb-1">
                     E-mail ou Telefone usado na encomenda *
                   </label>
                   <input
@@ -1906,18 +1946,18 @@ export default function LojaPage() {
                     value={trackContact}
                     onChange={(e) => setTrackContact(e.target.value)}
                     placeholder="email@exemplo.com ou 84 000 0000"
-                    className="w-full px-3 py-2.5 rounded-xl border border-gray-300 dark:border-white/15 bg-white dark:bg-neutral-950 text-sm"
+                    className="w-full px-3 py-2.5 rounded-[4px] border border-transparent focus:border-[#171a20] bg-[#f4f4f4] focus:bg-white dark:bg-neutral-950 text-sm focus:outline-none transition-colors"
                   />
                 </div>
                 {trackError && (
-                  <p className="text-xs font-semibold text-red-600 bg-red-50 dark:bg-red-950/30 px-3 py-2 rounded-lg">
+                  <p className="text-xs font-medium text-red-600 bg-red-50 dark:bg-red-950/30 px-3 py-2 rounded-[4px]">
                     {trackError}
                   </p>
                 )}
                 <button
                   type="submit"
                   disabled={trackingLoading}
-                  className="w-full py-2.5 rounded-xl bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-xs font-bold hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                  className="w-full py-2.5 rounded-[4px] bg-[#3e6ae1] hover:bg-[#3457b1] text-white text-xs sm:text-sm font-medium disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   {trackingLoading ? 'A consultar...' : 'Consultar Estado'}
                 </button>
@@ -1946,23 +1986,23 @@ export default function LojaPage() {
                   : 0;
 
                 return (
-                  <div className="border-t border-gray-200 dark:border-white/10 pt-4 space-y-4">
+                  <div className="border-t border-neutral-200/80 dark:border-white/10 pt-4 space-y-4">
                     <div className="flex items-center justify-between">
                       <div>
-                        <p className="text-xs font-mono font-bold text-primary-600">
+                        <p className="text-xs font-mono font-semibold text-[#3e6ae1]">
                           {trackedOrder.id}
                         </p>
-                        <p className="text-xs text-gray-500">
+                        <p className="text-xs text-[#5c5e62]">
                           {trackedOrder.clientName} • {trackedOrder.city}
                         </p>
                       </div>
-                      <span className="text-base font-black">
+                      <span className="text-base font-semibold text-[#171a20] dark:text-white">
                         {trackedOrder.amount.toLocaleString('pt-MZ')} MZN
                       </span>
                     </div>
 
                     {isCancelled ? (
-                      <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 text-xs font-bold">
+                      <div className="p-3 rounded-[4px] bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 text-xs font-medium">
                         Esta encomenda foi cancelada.
                       </div>
                     ) : (
@@ -1972,15 +2012,15 @@ export default function LojaPage() {
                           return (
                             <div key={st.key} className="space-y-1">
                               <div
-                                className={`h-2 rounded-full ${
+                                className={`h-1.5 rounded-full ${
                                   done
-                                    ? 'bg-emerald-500'
-                                    : 'bg-gray-200 dark:bg-white/10'
+                                    ? 'bg-[#3e6ae1]'
+                                    : 'bg-neutral-200 dark:bg-white/10'
                                 }`}
                               />
                               <p
-                                className={`text-[10px] font-bold leading-tight ${
-                                  done ? 'text-emerald-700 dark:text-emerald-400' : 'text-gray-400'
+                                className={`text-[10px] font-medium leading-tight ${
+                                  done ? 'text-[#171a20] dark:text-white' : 'text-neutral-400'
                                 }`}
                               >
                                 {st.label}
@@ -1992,13 +2032,13 @@ export default function LojaPage() {
                     )}
 
                     {trackedOrder.items.length > 0 && (
-                      <ul className="text-xs space-y-1 bg-gray-50 dark:bg-neutral-950/50 rounded-xl p-3">
+                      <ul className="text-xs space-y-1 bg-[#f7f7f8] dark:bg-neutral-950/50 rounded-lg p-3">
                         {trackedOrder.items.map((it, idx) => (
                           <li key={idx} className="flex justify-between">
                             <span>
                               {it.quantity}× {it.name}
                             </span>
-                            <span className="font-bold">
+                            <span className="font-semibold">
                               {Number(it.subtotalMzn).toLocaleString('pt-MZ')} MZN
                             </span>
                           </li>
@@ -2011,7 +2051,7 @@ export default function LojaPage() {
                         href={trackedOrder.whatsappUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[4px] bg-[#171a20] hover:bg-[#2c2f36] text-white text-xs font-medium transition-colors"
                       >
                         <Phone className="w-4 h-4" />
                         <span>Falar sobre esta encomenda no WhatsApp</span>
