@@ -4,6 +4,7 @@ export interface IUser extends Document {
   id: string;
   name: string;
   email: string;
+  phone?: string;
   password?: string;
   plan: 'none' | 'basic' | 'pro' | 'enterprise';
   status: 'active' | 'pending' | 'suspended';
@@ -28,6 +29,7 @@ const UserSchema = new Schema<IUser>({
   id: { type: String, required: true, unique: true },
   name: { type: String, required: true },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+  phone: { type: String, default: '' },
   password: { type: String },
   plan: { type: String, enum: ['none', 'basic', 'pro', 'enterprise'], default: 'none' },
   status: { type: String, enum: ['active', 'pending', 'suspended'], default: 'active' },

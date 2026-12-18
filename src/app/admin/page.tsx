@@ -275,6 +275,29 @@ export default function AdminPage() {
   const [passwordModalUser, setPasswordModalUser] = useState<User | null>(null);
   const [newPasswordValue, setNewPasswordValue] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
+
+  // Modal Redefinir Dados da Conta do Cliente
+  const [editAccountUser, setEditAccountUser] = useState<User | null>(null);
+  const [editAccountForm, setEditAccountForm] = useState<{
+    name: string;
+    email: string;
+    phone: string;
+    plan: 'none' | 'basic' | 'pro' | 'enterprise';
+    status: 'active' | 'pending' | 'suspended';
+    dueDate: string;
+    newPassword: string;
+  }>({
+    name: '',
+    email: '',
+    phone: '',
+    plan: 'none',
+    status: 'active',
+    dueDate: '',
+    newPassword: '',
+  });
+  const [showEditAccountPassword, setShowEditAccountPassword] = useState(false);
+  const [savingEditAccount, setSavingEditAccount] = useState(false);
+  const [editAccountError, setEditAccountError] = useState('');
   const [newPassword, setNewPassword] = useState('@Admin123@');
   const [newPlan, setNewPlan] = useState<'basic' | 'pro' | 'enterprise'>('pro');
   const [newDueDate, setNewDueDate] = useState<number>(() => new Date().getDate());
@@ -3436,6 +3459,27 @@ return (
 
                               <button
                                 onClick={() => {
+                                  setEditAccountUser(user);
+                                  setEditAccountError('');
+                                  setShowEditAccountPassword(false);
+                                  setEditAccountForm({
+                                    name: user.name || '',
+                                    email: user.email || '',
+                                    phone: (user as any).phone || '',
+                                    plan: (user.plan as 'none' | 'basic' | 'pro' | 'enterprise') || 'none',
+                                    status: (user.status as 'active' | 'pending' | 'suspended') || 'active',
+                                    dueDate: user.dueDate ? String(user.dueDate) : '',
+                                    newPassword: '',
+                                  });
+                                }}
+                                className="p-1 sm:p-1.5 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 rounded-md transition cursor-pointer"
+                                title={`Redefinir dados da conta de ${user.name}`}
+                              >
+                                <Edit className="h-3 w-3 sm:h-4 sm:w-4" />
+                              </button>
+
+                              <button
+                                onClick={() => {
                                   setPasswordModalUser(user);
                                   setNewPasswordValue('');
                                 }}
@@ -4798,6 +4842,240 @@ return (
           onConfirm={confirmModalData.onConfirm}
           onCancel={() => setConfirmModalData(null)}
         />
+      )}
+
+      {/* Modal Redefinir Dados da Conta do Cliente */}
+      {editAccountUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-gray-100 relative my-auto">
+            <div className="flex items-center justify-between mb-4 border-b border-gray-100 pb-3">
+              <div className="flex items-center space-x-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                  <Edit className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-gray-900">Redefinir Conta do Cliente</h3>
+                  <p className="text-xs text-gray-500 font-medium truncate">{editAccountUser.email}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditAccountUser(null)}
+                className="text-gray-400 hover:text-gray-600 p-1.5 rounded-lg hover:bg-gray-100 transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {editAccountError && (
+              <div className="mb-3 px-3 py-2 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-700">
+                {editAccountError}
+              </div>
+            )}
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setEditAccountError('');
+                setSavingEditAccount(true);
+                try {
+                  const res = await fetch('/api/admin/users/reset-account', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({
+                      userId: editAccountUser.id,
+                      currentEmail: editAccountUser.email,
+                      name: editAccountForm.name,
+                      email: editAccountForm.email,
+                      phone: editAccountForm.phone,
+                      plan: editAccountForm.plan,
+                      status: editAccountForm.status,
+                      dueDate: editAccountForm.dueDate === '' ? '' : Number(editAccountForm.dueDate),
+                      newPassword: editAccountForm.newPassword,
+                    }),
+                  });
+                  const data = await res.json();
+                  if (!res.ok || !data.success) {
+                    setEditAccountError(data.error || 'Erro ao redefinir conta.');
+                    return;
+                  }
+
+                  setUsers((prev) =>
+                    prev.map((u) =>
+                      u.id === editAccountUser.id
+                        ? {
+                            ...u,
+                            name: data.user?.name ?? editAccountForm.name,
+                            email: data.user?.email ?? editAccountForm.email,
+                            phone: data.user?.phone ?? editAccountForm.phone,
+                            plan: data.user?.plan ?? editAccountForm.plan,
+                            status: data.user?.status ?? editAccountForm.status,
+                            dueDate: data.user?.dueDate,
+                          }
+                        : u
+                    )
+                  );
+
+                  setToastMsg({
+                    title: 'Conta Redefinida',
+                    message: `Dados da conta de ${editAccountForm.name} atualizados com sucesso.${editAccountForm.newPassword ? ' Nova senha aplicada.' : ''}`,
+                    type: 'success',
+                  });
+                  setEditAccountUser(null);
+                } catch {
+                  setEditAccountError('Erro de ligação ao servidor.');
+                } finally {
+                  setSavingEditAccount(false);
+                }
+              }}
+              className="space-y-3.5"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                    Nome Completo
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editAccountForm.name}
+                    onChange={(e) => setEditAccountForm((f) => ({ ...f, name: e.target.value }))}
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                    Telefone / WhatsApp
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ex: 84xxxxxxx"
+                    value={editAccountForm.phone}
+                    onChange={(e) => setEditAccountForm((f) => ({ ...f, phone: e.target.value }))}
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                  E-mail da Conta
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={editAccountForm.email}
+                  onChange={(e) => setEditAccountForm((f) => ({ ...f, email: e.target.value }))}
+                  className="w-full px-3 py-2 text-sm border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                    Plano
+                  </label>
+                  <select
+                    value={editAccountForm.plan}
+                    onChange={(e) => setEditAccountForm((f) => ({ ...f, plan: e.target.value as any }))}
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-xl bg-white focus:ring-2 focus:ring-indigo-500 outline-none cursor-pointer"
+                  >
+                    <option value="none">Sem Plano</option>
+                    <option value="basic">Básico</option>
+                    <option value="pro">Profissional</option>
+                    <option value="enterprise">Empresarial</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                    Status
+                  </label>
+                  <select
+                    value={editAccountForm.status}
+                    onChange={(e) => setEditAccountForm((f) => ({ ...f, status: e.target.value as any }))}
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-xl bg-white focus:ring-2 focus:ring-indigo-500 outline-none cursor-pointer"
+                  >
+                    <option value="active">Ativo</option>
+                    <option value="pending">Pendente</option>
+                    <option value="suspended">Suspenso</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                    Vencimento
+                  </label>
+                  <select
+                    value={editAccountForm.dueDate}
+                    onChange={(e) => setEditAccountForm((f) => ({ ...f, dueDate: e.target.value }))}
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-xl bg-white focus:ring-2 focus:ring-indigo-500 outline-none cursor-pointer"
+                  >
+                    <option value="">Sem vencimento</option>
+                    {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => (
+                      <option key={day} value={String(day)}>
+                        Dia {day}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider">
+                    Nova Senha (opcional)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789@#';
+                      let gen = '';
+                      for (let i = 0; i < 10; i++) gen += chars[Math.floor(Math.random() * chars.length)];
+                      setEditAccountForm((f) => ({ ...f, newPassword: gen }));
+                      setShowEditAccountPassword(true);
+                    }}
+                    className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                  >
+                    Gerar senha
+                  </button>
+                </div>
+                <div className="relative">
+                  <input
+                    type={showEditAccountPassword ? 'text' : 'password'}
+                    placeholder="Deixe vazio para manter a senha atual"
+                    value={editAccountForm.newPassword}
+                    onChange={(e) => setEditAccountForm((f) => ({ ...f, newPassword: e.target.value }))}
+                    className="w-full px-3 py-2 pr-10 text-sm border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowEditAccountPassword((s) => !s)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                  >
+                    {showEditAccountPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setEditAccountUser(null)}
+                  className="px-4 py-2 text-xs sm:text-sm font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl transition cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEditAccount}
+                  className="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 rounded-xl shadow-sm transition cursor-pointer"
+                >
+                  {savingEditAccount ? 'A guardar...' : 'Guardar Alterações'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {/* Modal Definir Senha de Utilizador */}
