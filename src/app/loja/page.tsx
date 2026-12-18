@@ -28,6 +28,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
+import { trackAffiliateEvent } from '@/lib/affiliateEventsClient';
 import Navbar from '@/components/Navbar';
 import Toast from '@/components/Toast';
 import { auth } from '@/lib/auth';
@@ -412,6 +413,11 @@ export default function LojaPage() {
       }
       return [...prev, { product, quantity: 1 }];
     });
+    trackAffiliateEvent('add_to_cart', {
+      page: '/loja',
+      productName: product.name,
+      metadata: { priceMzn: product.priceMzn, source: 'loja' },
+    });
     if (cartPromptTimerRef.current) {
       clearTimeout(cartPromptTimerRef.current);
       cartPromptTimerRef.current = null;
@@ -430,6 +436,15 @@ export default function LojaPage() {
       }, 3000);
     }
   };
+
+  useEffect(() => {
+    if (!showCheckoutModal) return;
+    trackAffiliateEvent('checkout_start', {
+      page: '/loja',
+      productName: 'Checkout Loja',
+      metadata: { source: 'loja_checkout', itemsCount: cart.length },
+    });
+  }, [showCheckoutModal]);
 
   const updateCartQty = (productId: string, delta: number) => {
     setCart((prev) =>

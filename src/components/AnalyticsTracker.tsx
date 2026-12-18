@@ -54,18 +54,39 @@ export default function AnalyticsTracker() {
 
     // Rastrear eventos de jornada de afiliado (apenas se o visitante tiver cookie de afiliado)
     if (hasAffiliateReferralCookie() && pathname && !pathname.startsWith('/admin') && !pathname.startsWith('/dashboard/affiliates')) {
-      const isStorePage = pathname === '/loja' || pathname.startsWith('/loja/');
+      const isStorePage =
+        pathname === '/loja' ||
+        pathname.startsWith('/loja/') ||
+        pathname.startsWith('/loja-online') ||
+        pathname.startsWith('/produtos-digitais') ||
+        pathname.startsWith('/plr') ||
+        pathname.startsWith('/dropshipping');
+
       const isProductPage =
+        pathname.startsWith('/hospedagem') ||
         pathname.startsWith('/hosting') ||
+        pathname.startsWith('/dominios') ||
+        pathname.startsWith('/dominio-co-mz') ||
         pathname.startsWith('/domains') ||
         pathname.startsWith('/vps') ||
+        pathname.startsWith('/criar-site') ||
+        pathname.startsWith('/ai-website-builder') ||
+        pathname.startsWith('/site-quote') ||
         pathname.startsWith('/websites') ||
         pathname.startsWith('/services') ||
+        pathname.startsWith('/email-corporativo') ||
+        pathname.startsWith('/email-profissional') ||
         pathname.startsWith('/email') ||
         pathname.startsWith('/ssl') ||
         pathname.startsWith('/planos') ||
         pathname.startsWith('/systems') ||
-        pathname.startsWith('/academy');
+        pathname.startsWith('/sistema-erp') ||
+        pathname.startsWith('/academy') ||
+        pathname.startsWith('/tools') ||
+        pathname.startsWith('/pagamentos-online') ||
+        pathname.startsWith('/vendas-online') ||
+        pathname.startsWith('/scalepay') ||
+        pathname.startsWith('/cashvibe');
 
       const isCheckoutPage = pathname.startsWith('/checkout');
 
@@ -78,7 +99,7 @@ export default function AnalyticsTracker() {
         const storeSegment = pathname.replace(/^\/loja\/?/, '').split('/')[0];
         trackAffiliateEvent('store_visit', {
           page: pathname,
-          productName: storeSegment ? `Loja: ${storeSegment}` : 'Loja WEHOSTHERE',
+          productName: storeSegment && pathname.startsWith('/loja/') ? `Loja: ${storeSegment}` : 'Loja WEHOSTHERE',
         });
       } else if (isProductPage) {
         trackAffiliateEvent('product_view', {
