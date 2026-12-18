@@ -109,7 +109,7 @@ export default function WhatsAppSideTab() {
       onMouseLeave={() => {
         isHoveredRef.current = false;
       }}
-      className={`fixed left-0 top-1/2 -translate-y-1/2 z-40 group/tab transition-all duration-500 ease-out ${
+      className={`fixed left-0 top-[62%] lg:top-1/2 -translate-y-1/2 z-40 group/tab transition-all duration-500 ease-out ${
         isCycleVisible
           ? 'translate-x-0 opacity-100 pointer-events-auto'
           : '-translate-x-full opacity-0 pointer-events-none'
@@ -121,9 +121,9 @@ export default function WhatsAppSideTab() {
         onClick={handleHide}
         aria-label="Esconder botão do WhatsApp"
         title="Esconder WhatsApp"
-        className="absolute -top-2 -right-2 z-10 w-4 h-4 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xs text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center justify-center opacity-85 hover:opacity-100 transition-all duration-200 cursor-pointer active:scale-90"
+        className="absolute -top-1.5 -right-1.5 z-10 w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xs text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center justify-center opacity-85 hover:opacity-100 transition-all duration-200 cursor-pointer active:scale-90"
       >
-        <X className="w-2.5 h-2.5" />
+        <X className="w-2 h-2 sm:w-2.5 sm:h-2.5" />
       </button>
 
       <a
@@ -132,26 +132,26 @@ export default function WhatsAppSideTab() {
         rel="noopener noreferrer"
         aria-label="Falar connosco pelo WhatsApp (+258 84 833 5618)"
         title="Falar connosco pelo WhatsApp (+258 84 833 5618)"
-        className="group flex flex-col items-center bg-white/95 hover:bg-white dark:bg-slate-900/95 dark:hover:bg-slate-900 text-slate-800 dark:text-slate-100 py-2 px-1.5 rounded-r-lg border-y border-r border-slate-200 dark:border-slate-700 shadow-[0_4px_16px_-4px_rgba(0,0,0,0.1)] hover:border-primary-300 dark:hover:border-primary-500 transition-all duration-300 hover:translate-x-0.5 active:scale-95 cursor-pointer backdrop-blur-md"
+        className="group flex flex-col items-center bg-white/95 hover:bg-white dark:bg-slate-900/95 dark:hover:bg-slate-900 text-slate-800 dark:text-slate-100 py-1.5 px-1 sm:py-1.5 sm:px-1 md:py-2 md:px-1.5 rounded-r-md sm:rounded-r-lg border-y border-r border-slate-200 dark:border-slate-700 shadow-[0_4px_16px_-4px_rgba(0,0,0,0.1)] hover:border-primary-300 dark:hover:border-primary-500 transition-all duration-300 hover:translate-x-0.5 active:scale-95 cursor-pointer backdrop-blur-md"
       >
         {/* Indicador de Status Online Pulsante em Azul do Sistema */}
-        <span className="w-1 h-1 rounded-full bg-[#0284c7] mb-1.5 shadow-[0_0_6px_rgba(2,132,199,0.7)] animate-pulse" />
+        <span className="w-1 h-1 rounded-full bg-[#0284c7] mb-1 shadow-[0_0_6px_rgba(2,132,199,0.7)] animate-pulse" />
 
         {/* Texto Vertical "WhatsApp" */}
         <span
-          className="text-[8px] sm:text-[9px] font-bold uppercase text-slate-800 dark:text-slate-100 group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors select-none mb-1.5 font-sans"
+          className="text-[6.5px] sm:text-[7.5px] md:text-[8.5px] font-bold uppercase text-slate-800 dark:text-slate-100 group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors select-none mb-1 font-sans"
           style={{
             writingMode: 'vertical-rl',
-            letterSpacing: '0.1em',
+            letterSpacing: '0.06em',
           }}
         >
           WhatsApp
         </span>
 
         {/* Ícone Redondo Oficial do WhatsApp com Fundo em Azul do Sistema */}
-        <div className="w-5 h-5 rounded-full bg-gradient-to-br from-[#0ea5e9] to-[#0284c7] group-hover:from-[#0284c7] group-hover:to-[#0369a1] text-white flex items-center justify-center transition-all duration-300 group-hover:scale-105 shadow-2xs">
+        <div className="w-3.5 h-3.5 sm:w-4 sm:h-4 md:w-5 md:h-5 rounded-full bg-gradient-to-br from-[#0ea5e9] to-[#0284c7] group-hover:from-[#0284c7] group-hover:to-[#0369a1] text-white flex items-center justify-center transition-all duration-300 group-hover:scale-105 shadow-2xs">
           <svg
-            className="w-3 h-3 fill-white"
+            className="w-2.5 h-2.5 md:w-3 md:h-3 fill-white"
             viewBox="0 0 24 24"
             xmlns="http://www.w3.org/2000/svg"
           >

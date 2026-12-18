@@ -998,39 +998,40 @@ export default function AffiliatesPage() {
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
       <div className="max-w-7xl mx-auto px-4 py-8">
         {/* Header */}
-        <div className="bg-white rounded-2xl shadow-xl border border-gray-200 p-8 mb-6">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div className="flex items-center space-x-4">
-              <Link href="/dashboard" className="flex items-center space-x-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 rounded-xl transition font-semibold shadow-sm">
-                <ArrowLeft className="h-4 w-4" />
+        <div className="bg-white rounded-2xl shadow-xl border border-gray-200 p-4 sm:p-6 lg:p-8 mb-6">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 sm:gap-4">
+            <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
+              <Link href="/dashboard" className="flex items-center space-x-1.5 sm:space-x-2 px-2.5 py-1.5 sm:px-4 sm:py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 rounded-xl transition text-xs sm:text-sm font-semibold shadow-sm shrink-0">
+                <ArrowLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 <span>Voltar</span>
               </Link>
-              <div className="flex items-center space-x-3">
-                <div className="w-12 h-12 bg-gradient-to-br from-primary-500 to-primary-600 rounded-xl flex items-center justify-center">
-                  <Users className="h-6 w-6 text-white" />
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <div className="w-9 h-9 sm:w-11 sm:h-11 lg:w-12 lg:h-12 bg-gradient-to-br from-primary-500 to-primary-600 rounded-xl flex items-center justify-center shrink-0">
+                  <Users className="h-4 w-4 sm:h-5 sm:w-5 lg:h-6 lg:w-6 text-white" />
                 </div>
-                <div>
-                  <h1 className="text-3xl font-bold text-gray-900">Programa de Afiliados</h1>
-                  <p className="text-gray-600">
-                    Status: <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusColor(affiliate.status)}`}>
+                <div className="min-w-0">
+                  <h1 className="text-base sm:text-lg md:text-xl lg:text-2xl font-bold text-gray-900 whitespace-nowrap leading-tight">Programa de Afiliados</h1>
+                  <div className="flex flex-wrap items-center gap-1.5 mt-1 text-xs sm:text-sm text-gray-600">
+                    <span>Status:</span>
+                    <span className={`px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-semibold ${getStatusColor(affiliate.status)}`}>
                       {affiliate.status === 'active' ? 'Ativo' : affiliate.status}
                     </span>
                     {affiliate.payoutDetails?.mpesaPhone ? (
-                      <span className="ml-2 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-semibold bg-emerald-100 text-emerald-800">
                         ✓ Telefone Verificado
                       </span>
                     ) : (
-                      <span className="ml-2 px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-semibold bg-amber-100 text-amber-800">
                         ⚠ Telefone não verificado
                       </span>
                     )}
-                  </p>
+                  </div>
                 </div>
               </div>
             </div>
             <button
               onClick={fetchAffiliateData}
-              className="flex items-center space-x-2 px-6 py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 rounded-xl transition font-semibold shadow-sm"
+              className="flex items-center justify-center space-x-2 px-4 py-2 sm:px-6 sm:py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 rounded-xl transition text-sm font-semibold shadow-sm shrink-0"
             >
               <RefreshCw className="h-4 w-4" />
               <span>Atualizar</span>
