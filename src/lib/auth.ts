@@ -205,6 +205,7 @@ export const auth = {
       const res = await fetch(apiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ action: 'register', user: userWithPassword, referralCode, inviteToken })
       });
       

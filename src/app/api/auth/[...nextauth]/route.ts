@@ -1,8 +1,11 @@
 import NextAuth from 'next-auth';
 import GoogleProvider from 'next-auth/providers/google';
+import { cookies } from 'next/headers';
 import { sendWelcomeEmail, sendLoginNotificationEmail } from '@/lib/sendgrid';
 import { connectDB } from '@/lib/mongodb';
 import UserModel from '@/lib/models/User';
+import Affiliate from '@/lib/models/Affiliate';
+import AffiliateEvent, { buildAnonymizedVisitorLabel } from '@/lib/models/AffiliateEvent';
 import { generateNumericCode } from '@/lib/serverAuth';
 
 // Validar configuração do NextAuth
@@ -154,7 +157,25 @@ export const GET = NextAuth({
         const confirmationCode = generateNumericCode(6);
         const confirmationCodeExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 
-        const newUser = {
+        // 🎯 Verificar se o novo utilizador Google veio de um link de afiliado
+        let matchedAffiliate: any = null;
+        let affSessionId = '';
+        try {
+          const cookieStore = cookies();
+          const rawRefCode = cookieStore.get('affiliate_code')?.value?.trim() || '';
+          affSessionId = cookieStore.get('wh_aff_sid')?.value?.trim() || '';
+          if (rawRefCode) {
+            const escapedCode = rawRefCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            matchedAffiliate = await Affiliate.findOne({
+              affiliateCode: { $regex: new RegExp(`^${escapedCode}$`, 'i') },
+              status: 'active',
+            }).lean();
+          }
+        } catch (cookieErr) {
+          console.warn('[Google OAuth] Falha ao ler cookie de afiliado:', cookieErr);
+        }
+
+        const newUser: any = {
           id: `USER-${Date.now()}`,
           name: user.name || 'Utilizador Google',
           email: cleanEmail,
@@ -165,10 +186,47 @@ export const GET = NextAuth({
           createdAt: new Date().toISOString(),
           confirmationCode,
           confirmationCodeExpiresAt,
+          ...(matchedAffiliate ? { referredBy: matchedAffiliate.affiliateCode } : {}),
         };
 
         await UserModel.create(newUser);
-        console.log('[Google OAuth] Utilizador criado com sucesso no MongoDB:', cleanEmail);
+        console.log('[Google OAuth] Utilizador criado com sucesso no MongoDB:', cleanEmail, matchedAffiliate ? `(afiliado: ${matchedAffiliate.affiliateCode})` : '');
+
+        // Registar evento de signup + incrementar leads + notificar afiliado
+        if (matchedAffiliate) {
+          try {
+            const sid = affSessionId || `google_${Date.now().toString(36)}`;
+            const visitorLabel = buildAnonymizedVisitorLabel(sid);
+            await Promise.all([
+              Affiliate.findByIdAndUpdate(matchedAffiliate._id, {
+                $inc: { totalReferredUsers: 1 },
+              }),
+              AffiliateEvent.create({
+                affiliateId: matchedAffiliate.userId,
+                affiliateCode: matchedAffiliate.affiliateCode,
+                sessionId: sid,
+                visitorLabel,
+                eventType: 'signup',
+                page: '/register',
+                metadata: { source: 'google_oauth' },
+                createdAt: new Date().toISOString(),
+              }),
+            ]);
+
+            import('@/lib/pushService')
+              .then(({ sendPushToUser }) =>
+                sendPushToUser(matchedAffiliate.userId, {
+                  title: '🎉 Nova Conta pelo Seu Link!',
+                  message: `${visitorLabel} acabou de criar conta com Google através do seu link de afiliado.`,
+                  url: '/dashboard/affiliates',
+                  tag: `aff-google-signup-${sid}`,
+                })
+              )
+              .catch(() => {});
+          } catch (affTrackErr) {
+            console.warn('[Google OAuth] Falha não impeditiva ao atribuir afiliado:', affTrackErr);
+          }
+        }
 
         // Enviar email de boas-vindas com código de confirmação
         sendWelcomeEmail(newUser.email, newUser.name, newUser.plan, confirmationCode).catch((err: any) => {

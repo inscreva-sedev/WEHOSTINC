@@ -1053,14 +1053,25 @@ export async function POST(req: Request) {
 
       // 🎯 Extrair código de afiliado (do body ou do cookie)
       const cookieHeader = req.headers.get('cookie') || '';
-      let affiliateCode = body.referredBy || body.user?.referredBy || '';
-      if (!affiliateCode && cookieHeader.includes('affiliate_code=')) {
+      let rawAffiliateCode = body.referredBy || body.referralCode || body.user?.referredBy || '';
+      if (!rawAffiliateCode && cookieHeader.includes('affiliate_code=')) {
         const match = cookieHeader.match(/affiliate_code=([^;]+)/);
-        if (match) affiliateCode = decodeURIComponent(match[1].trim());
+        if (match) rawAffiliateCode = decodeURIComponent(match[1].trim());
       }
 
-      if (affiliateCode) {
-        userData.referredBy = affiliateCode;
+      let affiliateCode = '';
+      let matchedAffiliateDoc: any = null;
+      if (rawAffiliateCode) {
+        const cleanCode = String(rawAffiliateCode).trim();
+        const escapedCode = cleanCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        matchedAffiliateDoc = await Affiliate.findOne({
+          affiliateCode: { $regex: new RegExp(`^${escapedCode}$`, 'i') },
+          status: 'active',
+        }).lean();
+        if (matchedAffiliateDoc) {
+          affiliateCode = matchedAffiliateDoc.affiliateCode;
+          userData.referredBy = affiliateCode;
+        }
       }
 
       userData.email = cleanEmail;
@@ -1089,23 +1100,33 @@ export async function POST(req: Request) {
             link: '/admin?tab=users'
           });
 
-          // 🎯 Registar evento anonimizado de registo na jornada de afiliado
-          if (affiliateCode) {
+          // 🎯 Registar evento anonimizado de registo na jornada de afiliado + Push de Lead Quente
+          if (affiliateCode && matchedAffiliateDoc) {
             try {
-              const affDoc = await Affiliate.findOne({ affiliateCode: String(affiliateCode).trim().toUpperCase() }).lean();
-              if (affDoc) {
-                const sidMatch = cookieHeader.match(/wh_aff_sid=([^;]+)/);
-                const affSessionId = sidMatch ? decodeURIComponent(sidMatch[1].trim()) : `reg_${Date.now().toString(36)}`;
-                await AffiliateEvent.create({
-                  affiliateId: (affDoc as any)._id,
-                  affiliateCode: (affDoc as any).affiliateCode,
-                  sessionId: affSessionId,
-                  visitorLabel: buildAnonymizedVisitorLabel(affSessionId),
-                  eventType: 'signup',
-                  page: '/register',
-                  metadata: { source: 'registration' },
-                });
-              }
+              const sidMatch = cookieHeader.match(/wh_aff_sid=([^;]+)/);
+              const affSessionId = sidMatch ? decodeURIComponent(sidMatch[1].trim()) : `reg_${Date.now().toString(36)}`;
+              const visitorLabel = buildAnonymizedVisitorLabel(affSessionId);
+              await AffiliateEvent.create({
+                affiliateId: matchedAffiliateDoc.userId,
+                affiliateCode: matchedAffiliateDoc.affiliateCode,
+                sessionId: affSessionId,
+                visitorLabel,
+                eventType: 'signup',
+                page: '/register',
+                metadata: { source: 'registration' },
+                createdAt: new Date().toISOString(),
+              });
+
+              import('@/lib/pushService')
+                .then(({ sendPushToUser }) =>
+                  sendPushToUser(matchedAffiliateDoc.userId, {
+                    title: '🎉 Nova Conta pelo Seu Link!',
+                    message: `${visitorLabel} acabou de criar conta na WEHOSTHERE através do seu link de afiliado.`,
+                    url: '/dashboard/affiliates',
+                    tag: `aff-signup-${affSessionId}`,
+                  })
+                )
+                .catch(() => {});
             } catch (affErr) {
               console.warn('[Users API] Falha não impeditiva ao registar evento de afiliado:', affErr);
             }

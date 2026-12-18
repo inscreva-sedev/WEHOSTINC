@@ -89,8 +89,9 @@ export async function GET(request: NextRequest) {
 
       // 🎯 Buscar utilizadores cadastrados pelo link deste afiliado (Leads)
       const UserModel = (await import('@/lib/models/User')).default;
+      const escapedAffCode = String(affiliate.affiliateCode || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const referredUsersDocs = await UserModel.find({
-        referredBy: affiliate.affiliateCode
+        referredBy: { $regex: new RegExp(`^${escapedAffCode}$`, 'i') }
       }).sort({ createdAt: -1 }).limit(100).lean();
 
       const referredUsers = referredUsersDocs.map((u: any) => {
