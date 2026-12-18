@@ -9,6 +9,10 @@ import {
 import { extractRegistrableDomain } from '@/lib/domainTools/validators';
 
 export const AGENT_BASE_URL = 'https://www.wehosthere.com';
+const AGENT_MZN_PER_USD = 63.9;
+const AGENT_MZN_PER_EUR = 69.5;
+const toUsd = (mzn: number) => Number((mzn / AGENT_MZN_PER_USD).toFixed(2));
+const toEur = (mzn: number) => Number((mzn / AGENT_MZN_PER_EUR).toFixed(2));
 
 export interface AgentCatalogOptions {
   category?: string;
@@ -47,7 +51,11 @@ export async function getAgentCatalog(options: AgentCatalogOptions = {}) {
             name: p.name,
             description: `Plano ${p.name} - ${p.features.sites} site(s), ${p.features.emails} e-mails, ${p.features.storage}GB SSD NVMe`,
             priceMonthlyMzn: p.price,
+            priceMonthlyUsd: toUsd(p.price),
+            priceMonthlyEur: toEur(p.price),
             priceAnnualMzn: p.priceAnnual,
+            priceAnnualUsd: toUsd(p.priceAnnual),
+            priceAnnualEur: toEur(p.priceAnnual),
             currency: 'MZN',
             popular: p.id === 'pro',
             features: p.features,
@@ -64,6 +72,8 @@ export async function getAgentCatalog(options: AgentCatalogOptions = {}) {
           type: 'domain',
           tld: d.extension,
           priceAnnualMzn: d.price,
+          priceAnnualUsd: toUsd(d.price),
+          priceAnnualEur: toEur(d.price),
           currency: 'MZN',
           popular: Boolean(d.popular),
           description: `Registo oficial de domínio ${d.extension} (${d.label})`,
@@ -85,6 +95,8 @@ export async function getAgentCatalog(options: AgentCatalogOptions = {}) {
             category: String(p.category || 'Equipamentos'),
             description: String(p.description || ''),
             priceMzn: Number(p.priceMzn || 0),
+            priceUsd: toUsd(Number(p.priceMzn || 0)),
+            priceEur: toEur(Number(p.priceMzn || 0)),
             compareAtPriceMzn: p.compareAtPriceMzn ? Number(p.compareAtPriceMzn) : null,
             currency: 'MZN',
             stock: Number(p.stock ?? 0),
@@ -101,7 +113,8 @@ export async function getAgentCatalog(options: AgentCatalogOptions = {}) {
       url: AGENT_BASE_URL,
       country: 'MZ',
       currency: 'MZN',
-      paymentMethods: ['M-Pesa', 'e-Mola', 'Visa/Mastercard', 'Transferência Bancária'],
+      supportedCurrencies: ['MZN', 'USD', 'EUR'],
+      paymentMethods: ['M-Pesa', 'e-Mola', 'Visa/Mastercard (Stripe USD/EUR)', 'Transferência Bancária'],
       checkoutModel: 'agent-to-human-handoff',
       supportWhatsApp: '+258 84 833 5618',
       affiliateProgram: {

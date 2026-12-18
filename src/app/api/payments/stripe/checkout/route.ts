@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 const DEFAULT_MZN_PER_USD = 63.9;
+const DEFAULT_MZN_PER_EUR = 69.5;
 
 export async function POST(request: NextRequest) {
   try {
@@ -34,12 +35,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const currency = (process.env.STRIPE_CURRENCY || 'usd').toLowerCase();
-    const rate = Number(process.env.MZN_TO_USD_RATE || DEFAULT_MZN_PER_USD) || DEFAULT_MZN_PER_USD;
+    const requestedCurrency = typeof body.currency === 'string' ? body.currency.trim().toLowerCase() : '';
+    const currency =
+      requestedCurrency === 'eur' || requestedCurrency === 'usd' || requestedCurrency === 'mzn'
+        ? requestedCurrency
+        : (process.env.STRIPE_CURRENCY || 'usd').toLowerCase();
+    const usdRate = Number(process.env.MZN_TO_USD_RATE || DEFAULT_MZN_PER_USD) || DEFAULT_MZN_PER_USD;
+    const eurRate = Number(process.env.MZN_TO_EUR_RATE || DEFAULT_MZN_PER_EUR) || DEFAULT_MZN_PER_EUR;
     const unitAmount =
       currency === 'mzn'
         ? Math.max(5000, Math.round(amountMzn * 100))
-        : Math.max(50, Math.round((amountMzn / rate) * 100)); // Stripe minimum $0.50 USD
+        : currency === 'eur'
+        ? Math.max(50, Math.round((amountMzn / eurRate) * 100)) // Stripe minimum €0.50 EUR
+        : Math.max(50, Math.round((amountMzn / usdRate) * 100)); // Stripe minimum $0.50 USD
 
     const params = new URLSearchParams();
     params.append('mode', 'payment');

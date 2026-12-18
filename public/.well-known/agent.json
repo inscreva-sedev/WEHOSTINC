@@ -5,7 +5,8 @@
   "url": "https://www.wehosthere.com",
   "country": "MZ",
   "currency": "MZN",
-  "languages": ["pt-MZ", "en"],
+  "supported_currencies": ["MZN", "USD", "EUR"],
+  "languages": ["pt-MZ", "pt-PT", "en"],
   "commerce": {
     "model": "agent-to-human-handoff",
     "payment_methods": ["M-Pesa", "e-Mola", "Visa/Mastercard", "Bank Transfer"],

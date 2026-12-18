@@ -79,7 +79,7 @@ function CheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [language, setLanguageState] = useState<Language>('pt');
-  const { formatPrice } = useCurrency();
+  const { formatPrice, currency, isInternational, suggestedDdi } = useCurrency();
   const t = useTranslation('pt');
   const analytics = useAnalytics();
   const rawPlanId = searchParams.get('plan');
@@ -128,6 +128,16 @@ function CheckoutContent() {
   const whatsappPlaceholderTyped = useTypewriterPlaceholder(WHATSAPP_PLACEHOLDERS);
   const affiliatePhonePlaceholderTyped = useTypewriterPlaceholder(AFFILIATE_PHONE_PLACEHOLDERS);
   const [paymentMethod, setPaymentMethod] = useState<'mpesa' | 'emola' | 'card' | 'vpay' | 'bank_transfer'>('mpesa');
+  const [hasAppliedIntlDefaults, setHasAppliedIntlDefaults] = useState(false);
+
+  useEffect(() => {
+    if (hasAppliedIntlDefaults || !isInternational) return;
+    setPaymentMethod('card');
+    if (suggestedDdi && suggestedDdi !== '+258') {
+      setDdi(suggestedDdi);
+    }
+    setHasAppliedIntlDefaults(true);
+  }, [isInternational, suggestedDdi, hasAppliedIntlDefaults]);
   const [vpayRedirecting, setVpayRedirecting] = useState(false);
   const [vpayVerifyState, setVpayVerifyState] = useState<'verifying' | 'pending' | 'error' | null>(null);
   const [vpayPendingRef, setVpayPendingRef] = useState<string | null>(null);
@@ -1698,6 +1708,7 @@ function CheckoutContent() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             amountMzn: grandTotal,
+            currency: currency === 'EUR' ? 'eur' : 'usd',
             serviceName: stripeServiceName,
             customerEmail: email,
             orderReference: cardRef,
@@ -2546,10 +2557,14 @@ function CheckoutContent() {
                           }`}
                         >
                           <option value="+258">+258 (Moçambique)</option>
-                          <option value="+244">+244 (Angola)</option>
                           <option value="+351">+351 (Portugal)</option>
+                          <option value="+34">+34 (Espanha)</option>
+                          <option value="+1">+1 (EUA / Canadá)</option>
                           <option value="+55">+55 (Brasil)</option>
-                          <option value="+1">+1 (EUA)</option>
+                          <option value="+244">+244 (Angola)</option>
+                          <option value="+44">+44 (Reino Unido)</option>
+                          <option value="+33">+33 (França)</option>
+                          <option value="+27">+27 (África do Sul)</option>
                         </select>
                         <input
                           id="whatsapp"
