@@ -39,18 +39,18 @@ export async function getAgentCatalog(options: AgentCatalogOptions = {}) {
     category === 'all' || category === 'hosting' || category === 'hospedagem'
       ? hostingPlans
           .filter((p) =>
-            filterByQuery(`${p.id} ${p.name} ${p.description} ${(p.features || []).join(' ')}`)
+            filterByQuery(`${p.id} ${p.name} ${p.features.bandwidth} ${p.features.storage}GB`)
           )
           .map((p) => ({
             id: p.id,
             type: 'hosting',
             name: p.name,
-            description: p.description,
+            description: `Plano ${p.name} - ${p.features.sites} site(s), ${p.features.emails} e-mails, ${p.features.storage}GB SSD NVMe`,
             priceMonthlyMzn: p.price,
             priceAnnualMzn: p.priceAnnual,
             currency: 'MZN',
-            popular: Boolean(p.popular),
-            features: p.features || [],
+            popular: p.id === 'pro',
+            features: p.features,
             checkoutUrl: `${AGENT_BASE_URL}/checkout?plan=${encodeURIComponent(p.id)}`,
           }))
       : [];
@@ -58,15 +58,15 @@ export async function getAgentCatalog(options: AgentCatalogOptions = {}) {
   const domains =
     category === 'all' || category === 'domains' || category === 'dominios'
       ? DOMAIN_PRICES.filter((d) =>
-          filterByQuery(`${d.tld} ${d.description || ''}`)
+          filterByQuery(`${d.extension} ${d.label || ''}`)
         ).map((d) => ({
-          id: `domain-${d.tld.replace(/^\./, '')}`,
+          id: `domain-${d.extension.replace(/^\./, '')}`,
           type: 'domain',
-          tld: d.tld,
+          tld: d.extension,
           priceAnnualMzn: d.price,
           currency: 'MZN',
           popular: Boolean(d.popular),
-          description: d.description || `Registo oficial de domínio ${d.tld}`,
+          description: `Registo oficial de domínio ${d.extension} (${d.label})`,
           searchUrl: `${AGENT_BASE_URL}/dominios`,
         }))
       : [];
@@ -259,48 +259,25 @@ export async function getAgentOrderStatus(rawRef: string) {
 
   await connectDB();
   const OrderModel = (await import('@/lib/models/Order')).default;
-  const StoreOrderModel = (await import('@/lib/models/StoreOrder')).default;
 
   const escaped = ref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const rx = new RegExp(`^${escaped}$`, 'i');
 
-  const [serviceOrder, storeOrder] = await Promise.all([
-    OrderModel.findOne({
-      $or: [{ id: rx }, { reference: rx }, { vpayOrderId: rx }],
-    })
-      .select('id reference status amount currency serviceName plan createdAt')
-      .lean() as Promise<any>,
-    StoreOrderModel.findOne({
-      $or: [{ orderId: rx }, { reference: rx }],
-    })
-      .select('orderId status paymentStatus totalMzn deliveryStatus createdAt')
-      .lean() as Promise<any>,
-  ]);
+  const order = (await OrderModel.findOne({
+    $or: [{ id: rx }, { reference: rx }, { vpayOrderId: rx }],
+  })
+    .select('id reference status amount totalPrice plan serviceType createdAt')
+    .lean()) as any;
 
-  if (serviceOrder) {
+  if (order) {
     return {
       success: true,
-      orderType: 'service',
-      orderId: serviceOrder.id || serviceOrder.reference,
-      status: serviceOrder.status || 'pending',
-      service: serviceOrder.serviceName || serviceOrder.plan || 'Serviço WEHOSTHERE',
-      amountMzn: Number(serviceOrder.amount || 0),
-      currency: serviceOrder.currency || 'MZN',
-      createdAt: serviceOrder.createdAt,
-    };
-  }
-
-  if (storeOrder) {
-    return {
-      success: true,
-      orderType: 'store',
-      orderId: storeOrder.orderId,
-      status: storeOrder.status || 'pending',
-      paymentStatus: storeOrder.paymentStatus || 'pending',
-      deliveryStatus: storeOrder.deliveryStatus || 'processing',
-      amountMzn: Number(storeOrder.totalMzn || 0),
+      orderId: order.id || order.reference,
+      status: order.status || 'pending',
+      service: order.serviceType || order.plan || 'Serviço WEHOSTHERE',
+      amountMzn: Number(order.totalPrice || order.amount || 0),
       currency: 'MZN',
-      createdAt: storeOrder.createdAt,
+      createdAt: order.createdAt,
     };
   }
 
