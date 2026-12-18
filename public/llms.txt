@@ -43,6 +43,15 @@
 - [Submeter História / Artigo](https://www.wehosthere.com/revista/submeter): Canal para desenvolvedores e fundadores partilharem experiências e projetos com a comunidade.
 - [Blog Oficial WEHOSTHERE](https://www.wehosthere.com/blog): Tutoriais práticos sobre servidores, SEO, cPanel, segurança cibernética e negócios digitais.
 
+### 5. Loja WEHOSTHERE & Comércio para Agentes de IA (Agentic Commerce)
+*Equipamentos, produtos digitais e APIs abertas para que agentes de IA consultem stock, verifiquem domínios e gerem links seguros de checkout.*
+- [Loja Oficial WEHOSTHERE](https://www.wehosthere.com/loja): Loja online com entrega rápida em Moçambique e pagamento via M-Pesa, e-Mola e Cartão.
+- [Manifesto de Agente (JSON)](https://www.wehosthere.com/.well-known/agent.json): Descoberta automática de capacidades de comércio e protocolo MCP.
+- [Servidor MCP Oficial (JSON-RPC 2.0)](https://www.wehosthere.com/api/mcp): Ferramentas `list_catalog`, `check_domain`, `create_checkout_link` e `check_order_status`.
+- [Catálogo Estruturado JSON](https://www.wehosthere.com/api/agent/catalog): Preços oficiais em MZN e stock em tempo real de hospedagem, domínios e produtos da loja.
+- [Gerador de Link de Checkout Seguro](https://www.wehosthere.com/api/agent/checkout-link): Endpoint POST (Agent-to-Human handoff) com suporte a `affiliateCode` (30% de comissão).
+- [Especificação OpenAPI 3.1](https://www.wehosthere.com/agent-openapi.json): Documentação estruturada da API pública de comércio para agentes.
+
 ---
 
 ## Contacto & Identidade Oficial

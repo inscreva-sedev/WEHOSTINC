@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "name": "WEHOSTHERE",
+  "description": "Plataforma líder em Moçambique de hospedagem web, domínios (.co.mz, .com), email corporativo, servidores VPS, sistemas e loja online com pagamentos locais (M-Pesa, e-Mola, Visa/Mastercard).",
+  "url": "https://www.wehosthere.com",
+  "country": "MZ",
+  "currency": "MZN",
+  "languages": ["pt-MZ", "en"],
+  "commerce": {
+    "model": "agent-to-human-handoff",
+    "payment_methods": ["M-Pesa", "e-Mola", "Visa/Mastercard", "Bank Transfer"],
+    "affiliate_commission_percent": 30,
+    "catalog_endpoint": "https://www.wehosthere.com/api/agent/catalog",
+    "checkout_link_endpoint": "https://www.wehosthere.com/api/agent/checkout-link",
+    "openapi_spec": "https://www.wehosthere.com/agent-openapi.json"
+  },
+  "mcp": {
+    "transport": "streamable-http",
+    "protocol_version": "2024-11-05",
+    "endpoint": "https://www.wehosthere.com/api/mcp",
+    "tools": [
+      "list_catalog",
+      "check_domain",
+      "create_checkout_link",
+      "check_order_status"
+    ]
+  },
+  "documentation": {
+    "llms_txt": "https://www.wehosthere.com/llms.txt",
+    "llms_full_txt": "https://www.wehosthere.com/llms-full.txt"
+  }
+}

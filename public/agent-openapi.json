@@ -1,0 +1,69 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "WEHOSTHERE Agentic Commerce API",
+    "version": "1.0.0",
+    "description": "API pública estruturada para agentes de IA consultarem catálogo (hospedagem, domínios e loja online) e gerarem links seguros de checkout (Agent-to-Human handoff) na WEHOSTHERE."
+  },
+  "servers": [
+    {
+      "url": "https://www.wehosthere.com"
+    }
+  ],
+  "paths": {
+    "/api/agent/catalog": {
+      "get": {
+        "operationId": "listCatalog",
+        "summary": "Consultar catálogo de hospedagem, domínios e produtos da Loja WEHOSTHERE",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["all", "hosting", "domains", "store"]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Catálogo estruturado em JSON com preços oficiais em MZN e stock em tempo real." }
+        }
+      }
+    },
+    "/api/agent/checkout-link": {
+      "post": {
+        "operationId": "createCheckoutLink",
+        "summary": "Gerar link seguro de checkout para o cliente concluir pagamento via M-Pesa, e-Mola ou Cartão",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["type"],
+                "properties": {
+                  "type": { "type": "string", "enum": ["hosting", "domain", "store"] },
+                  "planId": { "type": "string", "example": "pro" },
+                  "domain": { "type": "string", "example": "minhaempresa.co.mz" },
+                  "billingCycle": { "type": "string", "enum": ["monthly", "annual"] },
+                  "productId": { "type": "string" },
+                  "affiliateCode": { "type": "string" },
+                  "coupon": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "URL segura de checkout pronta para handoff ao cliente." },
+          "400": { "description": "Parâmetros inválidos ou produto sem stock." }
+        }
+      }
+    }
+  }
+}
