@@ -166,18 +166,22 @@ export async function POST(req: NextRequest) {
 
     let resolvedAvatar = userAvatar || '';
     let resolvedRole = 'user';
+    let referredByCode = '';
+    let userPlan = 'none';
     let effectiveName = isGuest
       ? (userName && userName.trim() ? userName.trim() : `Visitante #${cleanSession.slice(-4).toUpperCase()}`)
       : (userName && userName.trim() ? userName.trim() : effectiveEmail);
 
-    // Se é um utilizador registado, buscar foto do UserModel caso não venha no body
+    // Se é um utilizador registado, buscar foto e vínculo de afiliado no UserModel
     if (!isGuest && await tryMongo()) {
       try {
-        const dbUser = await UserModel.findOne({ email: effectiveEmail }).select('avatar name role').lean();
+        const dbUser = await UserModel.findOne({ email: effectiveEmail }).select('avatar name role referredBy plan').lean() as any;
         if (dbUser) {
           if (!resolvedAvatar && dbUser.avatar) resolvedAvatar = dbUser.avatar;
           if (dbUser.name && (!userName || userName === effectiveEmail)) effectiveName = dbUser.name;
           if (dbUser.role) resolvedRole = dbUser.role;
+          if (dbUser.referredBy) referredByCode = String(dbUser.referredBy).trim();
+          if (dbUser.plan) userPlan = dbUser.plan;
         }
       } catch (err) {}
     }
@@ -197,11 +201,50 @@ export async function POST(req: NextRequest) {
 
     if (await tryMongo()) {
       try {
+        // Verificar se é um cliente indicado sem compra que voltou após >12h ausente
+        let shouldNotifyAffiliateReturn = false;
+        if (!isGuest && referredByCode && userPlan === 'none') {
+          const prevPresence = await UserPresenceModel.findOne({ userEmail: effectiveEmail })
+            .select('lastSeen')
+            .lean() as any;
+          const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
+          if (prevPresence?.lastSeen) {
+            const elapsed = Date.now() - new Date(prevPresence.lastSeen).getTime();
+            if (elapsed >= TWELVE_HOURS_MS) {
+              shouldNotifyAffiliateReturn = true;
+            }
+          }
+        }
+
         await UserPresenceModel.findOneAndUpdate(
           { userEmail: effectiveEmail },
           presenceData,
           { upsert: true, new: true }
         );
+
+        if (shouldNotifyAffiliateReturn && referredByCode) {
+          (async () => {
+            try {
+              const Affiliate = (await import('@/lib/models/Affiliate')).default;
+              const { sendPushToUser } = await import('@/lib/pushService');
+              const escaped = referredByCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+              const aff = await Affiliate.findOne({
+                affiliateCode: { $regex: new RegExp(`^${escaped}$`, 'i') },
+                status: 'active',
+              }).select('userId').lean() as any;
+              if (aff?.userId) {
+                const firstName = effectiveName.split(' ')[0] || 'Um cliente';
+                await sendPushToUser(aff.userId, {
+                  title: '🟢 Cliente Indicado Voltou Online!',
+                  message: `${firstName} entrou novamente na WEHOSTHERE e ainda não comprou. Ótimo momento para acompanhar!`,
+                  url: '/dashboard/affiliates',
+                  tag: `aff-return-${effectiveEmail}`,
+                });
+              }
+            } catch (_) {}
+          })();
+        }
+
         return NextResponse.json({ success: true });
       } catch (err) {
         console.warn('Presence MongoDB update warning:', err);

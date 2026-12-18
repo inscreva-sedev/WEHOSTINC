@@ -82,6 +82,13 @@ interface ReferredUser {
   status: 'active' | 'pending' | 'suspended';
   plan: 'none' | 'basic' | 'pro' | 'enterprise';
   hasConverted: boolean;
+  isOnline?: boolean;
+  lastSeenAt?: string | null;
+  lastArea?: string;
+  visits30d?: number;
+  visits7d?: number;
+  temperature?: 'hot' | 'warm' | 'cold';
+  isHotLead?: boolean;
 }
 
 interface MarketingMaterial {
@@ -113,6 +120,8 @@ export default function AffiliatesPage() {
   const [affiliate, setAffiliate] = useState<AffiliateData | null>(null);
   const [commissions, setCommissions] = useState<Commission[]>([]);
   const [referredUsers, setReferredUsers] = useState<ReferredUser[]>([]);
+  const [leadsFilter, setLeadsFilter] = useState<'all' | 'online' | 'hot' | 'unconverted' | 'converted'>('all');
+  const [copiedFollowUpId, setCopiedFollowUpId] = useState<string | null>(null);
   const [materials, setMaterials] = useState<MarketingMaterial[]>([]);
   const [stats, setStats] = useState<AffiliateStats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -1933,63 +1942,217 @@ export default function AffiliatesPage() {
                   </button>
                 )}
               </div>
-            ) : (
-              <div className="overflow-x-auto -mx-4 md:mx-0">
-                <table className="w-full min-w-[650px]">
-                  <thead>
-                    <tr className="border-b-2 border-gray-100 text-left">
-                      <th className="py-3 px-4 text-xs font-bold text-gray-700">Utilizador</th>
-                      <th className="py-3 px-4 text-xs font-bold text-gray-700">Email</th>
-                      <th className="py-3 px-4 text-xs font-bold text-gray-700">Data de Registo</th>
-                      <th className="py-3 px-4 text-xs font-bold text-gray-700">Plano Atual</th>
-                      <th className="py-3 px-4 text-xs font-bold text-gray-700">Status de Compra</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {referredUsers.map((user) => (
-                      <tr key={user.id} className="hover:bg-gray-50/80 transition">
-                        <td className="py-3.5 px-4">
-                          <div className="flex items-center space-x-3">
-                            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-indigo-500 to-primary-600 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-xs">
-                              {user.name.charAt(0).toUpperCase()}
-                            </div>
-                            <span className="text-sm font-bold text-gray-900">{user.name}</span>
-                          </div>
-                        </td>
-                        <td className="py-3.5 px-4 font-mono text-xs text-gray-600">
-                          {user.email}
-                        </td>
-                        <td className="py-3.5 px-4 text-xs text-gray-500">
-                          {new Date(user.createdAt).toLocaleDateString('pt-MZ', {
-                            day: '2-digit',
-                            month: 'short',
-                            year: 'numeric'
-                          })}
-                        </td>
-                        <td className="py-3.5 px-4">
-                          <span className="text-xs font-semibold px-2.5 py-1 rounded-md bg-gray-100 text-gray-700 capitalize">
-                            {user.plan === 'none' ? 'Sem Plano' : user.plan}
-                          </span>
-                        </td>
-                        <td className="py-3.5 px-4">
-                          {user.hasConverted ? (
-                            <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                              <span>🎉 Compra Realizada</span>
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                              <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse"></span>
-                              <span>Aguardando 1ª Compra</span>
-                            </span>
-                          )}
-                        </td>
-                      </tr>
+            ) : (() => {
+              const onlineNowCount = referredUsers.filter((u) => u.isOnline).length;
+              const activeWeekCount = referredUsers.filter((u) => (u.visits7d || 0) > 0 || u.isOnline).length;
+              const hotUnconvertedCount = referredUsers.filter((u) => u.isHotLead).length;
+              const convertedCount = referredUsers.filter((u) => u.hasConverted).length;
+
+              const filteredLeads = referredUsers.filter((u) => {
+                if (leadsFilter === 'online') return !!u.isOnline;
+                if (leadsFilter === 'hot') return u.temperature === 'hot' || !!u.isHotLead;
+                if (leadsFilter === 'unconverted') return !u.hasConverted;
+                if (leadsFilter === 'converted') return u.hasConverted;
+                return true;
+              });
+
+              const formatLastSeen = (iso?: string | null) => {
+                if (!iso) return 'Sem registo';
+                const diffMin = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
+                if (diffMin < 5) return 'Online agora';
+                if (diffMin < 60) return `há ${diffMin} min`;
+                if (diffMin < 1440) return `há ${Math.floor(diffMin / 60)}h`;
+                const days = Math.floor(diffMin / 1440);
+                return days === 1 ? 'ontem' : `há ${days} dias`;
+              };
+
+              const handleCopyFollowUp = (u: ReferredUser) => {
+                const firstName = (u.name || '').split(' ')[0] || 'Olá';
+                const affUrl = affiliate?.affiliateLink || (affiliate?.affiliateCode ? `https://www.wehosthere.com/ref/${affiliate.affiliateCode}` : 'https://www.wehosthere.com');
+                const areaHint = u.lastArea && u.lastArea !== 'Página Inicial' && u.lastArea !== 'Painel do Cliente'
+                  ? ` na secção de ${u.lastArea}`
+                  : '';
+                const msg = `Olá ${firstName}! Vi que criou a sua conta na WEHOSTHERE e esteve a explorar${areaHint}. Posso ajudar a ativar o seu serviço ou tirar alguma dúvida? Pode concluir diretamente aqui: ${affUrl}`;
+                navigator.clipboard.writeText(msg).then(() => {
+                  setCopiedFollowUpId(u.id);
+                  setTimeout(() => setCopiedFollowUpId((cur) => (cur === u.id ? null : cur)), 2500);
+                }).catch(() => {});
+              };
+
+              return (
+                <div className="space-y-4">
+                  {/* Mini-Resumo de Atividade */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
+                      <p className="text-[11px] font-semibold text-emerald-800 flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                        <span>Online Agora</span>
+                      </p>
+                      <p className="text-xl font-bold text-emerald-950 mt-0.5">{onlineNowCount}</p>
+                    </div>
+                    <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3">
+                      <p className="text-[11px] font-semibold text-blue-800">Ativos (7 dias)</p>
+                      <p className="text-xl font-bold text-blue-950 mt-0.5">{activeWeekCount}</p>
+                    </div>
+                    <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+                      <p className="text-[11px] font-semibold text-amber-800">Quentes sem Compra</p>
+                      <p className="text-xl font-bold text-amber-950 mt-0.5">{hotUnconvertedCount}</p>
+                    </div>
+                    <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3">
+                      <p className="text-[11px] font-semibold text-indigo-800">Já Compraram</p>
+                      <p className="text-xl font-bold text-indigo-950 mt-0.5">{convertedCount}</p>
+                    </div>
+                  </div>
+
+                  {/* Filtros Rápidos */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[
+                      { id: 'all', label: `Todos (${referredUsers.length})` },
+                      { id: 'online', label: `Online agora (${onlineNowCount})` },
+                      { id: 'hot', label: `Mais ativos (${referredUsers.filter((u) => u.temperature === 'hot' || u.isHotLead).length})` },
+                      { id: 'unconverted', label: `Sem compra (${referredUsers.length - convertedCount})` },
+                      { id: 'converted', label: `Convertidos (${convertedCount})` },
+                    ].map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setLeadsFilter(f.id as any)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                          leadsFilter === f.id
+                            ? 'bg-indigo-600 text-white shadow-sm'
+                            : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
                     ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+                  </div>
+
+                  {filteredLeads.length === 0 ? (
+                    <div className="text-center py-8 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-xs text-slate-500">
+                      Nenhum cliente encontrado neste filtro.
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {filteredLeads.map((user) => (
+                        <div
+                          key={user.id}
+                          className={`rounded-xl border p-3.5 sm:p-4 transition ${
+                            user.isOnline
+                              ? 'border-emerald-300 bg-emerald-50/30'
+                              : user.isHotLead
+                              ? 'border-amber-200 bg-amber-50/20'
+                              : 'border-gray-200 bg-white hover:border-indigo-200'
+                          }`}
+                        >
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className="flex items-start gap-3 min-w-0">
+                              <div className="relative shrink-0">
+                                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 to-primary-600 text-white font-bold text-xs flex items-center justify-center shadow-xs">
+                                  {user.name.charAt(0).toUpperCase()}
+                                </div>
+                                <span
+                                  className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white ${
+                                    user.isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-gray-300'
+                                  }`}
+                                  title={user.isOnline ? 'Online agora' : 'Offline'}
+                                />
+                              </div>
+
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-sm font-bold text-gray-900 truncate">{user.name}</span>
+                                  {user.isOnline ? (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                      Online agora
+                                    </span>
+                                  ) : (
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-gray-100 text-gray-600">
+                                      Visto {formatLastSeen(user.lastSeenAt)}
+                                    </span>
+                                  )}
+                                  {user.temperature === 'hot' && (
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-800">
+                                      🔥 Muito Ativo
+                                    </span>
+                                  )}
+                                  {user.temperature === 'warm' && (
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-100 text-sky-800">
+                                      Ativo
+                                    </span>
+                                  )}
+                                  {user.temperature === 'cold' && (
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-500">
+                                      Inativo
+                                    </span>
+                                  )}
+                                  {user.isHotLead && (
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                      🎯 Quente para Comprar
+                                    </span>
+                                  )}
+                                </div>
+
+                                <p className="font-mono text-[11px] text-gray-500 truncate mt-0.5">{user.email}</p>
+
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-[11px] text-gray-600">
+                                  <span>
+                                    Última área: <strong className="text-gray-800">{user.lastArea || 'Página Inicial'}</strong>
+                                  </span>
+                                  <span>
+                                    Acessos (30d): <strong className="text-indigo-700">{user.visits30d ?? 0}</strong>
+                                  </span>
+                                  <span>
+                                    Plano: <strong className="capitalize text-gray-800">{user.plan === 'none' ? 'Sem Plano' : user.plan}</strong>
+                                  </span>
+                                  <span className="text-gray-400">
+                                    Registo: {new Date(user.createdAt).toLocaleDateString('pt-MZ', { day: '2-digit', month: 'short', year: 'numeric' })}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap sm:flex-col items-center sm:items-end gap-2 shrink-0">
+                              {user.hasConverted ? (
+                                <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                                  <span>🎉 Compra Realizada</span>
+                                </span>
+                              ) : (
+                                <>
+                                  <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                                    <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
+                                    <span>Aguardando 1ª Compra</span>
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopyFollowUp(user)}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold transition cursor-pointer"
+                                  >
+                                    {copiedFollowUpId === user.id ? (
+                                      <>
+                                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                                        <span className="text-emerald-700">Mensagem Copiada!</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Copy className="h-3.5 w-3.5" />
+                                        <span>Copiar Follow-up</span>
+                                      </>
+                                    )}
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         )}
 
