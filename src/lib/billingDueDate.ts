@@ -334,7 +334,7 @@ export function computeUserBillingTruth(params: {
     }
   }
 
-  // Caso 8: Fallback realista — Pagamento Mensal / Site ativo / Dia de criação (sem assumir 29 falso)
+  // Caso 8: Fallback realista - Pagamento Mensal / Site ativo / Dia de criação (sem assumir 29 falso)
   if (paidMonthlyPayments.length > 0) {
     const latestMonthly = paidMonthlyPayments[0];
     const payDate = latestMonthly.paymentDate ? new Date(latestMonthly.paymentDate) : null;

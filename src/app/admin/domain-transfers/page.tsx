@@ -214,7 +214,7 @@ export default function AdminDomainTransfersPage() {
                     <div className="grid sm:grid-cols-2 gap-4 text-xs">
                       <div className="bg-white rounded-xl border border-gray-200 p-3 space-y-1.5">
                         <p className="font-bold text-gray-700">Cliente</p>
-                        <p className="text-gray-600">{detail?.customerName || '—'}</p>
+                        <p className="text-gray-600">{detail?.customerName || '-'}</p>
                         <p className="text-gray-600">{detail?.customerEmail}</p>
                         {detail?.customerPhone && <p className="text-gray-600">📞 {detail.customerPhone}</p>}
                         <p className="text-gray-400">Pedido: {t.id}</p>
@@ -246,7 +246,7 @@ export default function AdminDomainTransfersPage() {
                             <Clock className="h-3 w-3 mt-0.5 shrink-0 text-gray-400" />
                             <span>
                               <strong className="text-gray-700">{STATUS_META[ev.status]?.label || ev.status}</strong>
-                              {ev.note ? ` — ${ev.note}` : ''}
+                              {ev.note ? ` - ${ev.note}` : ''}
                               <span className="text-gray-400"> • {new Date(ev.at).toLocaleString('pt-MZ')} {ev.by ? `• ${ev.by}` : ''}</span>
                             </span>
                           </div>

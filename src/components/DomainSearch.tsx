@@ -6,6 +6,7 @@ import { Search, CheckCircle2, XCircle, Globe, ArrowRight, Sparkles, Loader2, Ro
 import { DOMAIN_PRICES, checkDomainRealAsync, DomainCheckResult } from '@/lib/domains';
 import { hostingPlans } from '@/lib/data';
 import { soundEffects } from '@/lib/soundEffects';
+import { trackAffiliateEvent } from '@/lib/affiliateEventsClient';
 import { useLanguage } from '@/context/LanguageContext';
 
 // Timeout de conexão lenta em ms
@@ -192,6 +193,17 @@ export default function DomainSearch({ onFocusChange }: DomainSearchProps = {}) 
     if (!fullQuery.includes('.')) {
       fullQuery = fullQuery + selectedTld;
     }
+
+    // Rastrear pesquisa de domínio para afiliados (anonimizado: apenas extensão/TLD)
+    try {
+      const tldMatch = fullQuery.toLowerCase().match(/(\.[a-z]{2,}(?:\.[a-z]{2})?)$/);
+      const searchedTld = tldMatch ? tldMatch[1] : selectedTld;
+      trackAffiliateEvent('domain_search', {
+        page: typeof window !== 'undefined' ? window.location.pathname : '/',
+        productName: `Domínio ${searchedTld}`,
+        metadata: { tld: searchedTld },
+      });
+    } catch (_) {}
 
     // Iniciar temporizador de conexão lenta
     slowTimeoutRef.current = setTimeout(() => {

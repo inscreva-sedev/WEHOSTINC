@@ -207,7 +207,7 @@ export async function lookupDnsRecords(
         rows.push(...nodeRecords);
       } catch (nodeErr: any) {
         const code = nodeErr?.code || '';
-        // ENODATA / ENOTFOUND means authoritatively absent for that record type — try DoH only on transient errors
+        // ENODATA / ENOTFOUND means authoritatively absent for that record type - try DoH only on transient errors
         if (code === 'ENODATA' || code === 'ENOTFOUND') {
           return;
         }

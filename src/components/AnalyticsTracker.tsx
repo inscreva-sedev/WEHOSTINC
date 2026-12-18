@@ -54,6 +54,7 @@ export default function AnalyticsTracker() {
 
     // Rastrear eventos de jornada de afiliado (apenas se o visitante tiver cookie de afiliado)
     if (hasAffiliateReferralCookie() && pathname && !pathname.startsWith('/admin') && !pathname.startsWith('/dashboard/affiliates')) {
+      const isStorePage = pathname === '/loja' || pathname.startsWith('/loja/');
       const isProductPage =
         pathname.startsWith('/hosting') ||
         pathname.startsWith('/domains') ||
@@ -62,7 +63,9 @@ export default function AnalyticsTracker() {
         pathname.startsWith('/services') ||
         pathname.startsWith('/email') ||
         pathname.startsWith('/ssl') ||
-        pathname.startsWith('/planos');
+        pathname.startsWith('/planos') ||
+        pathname.startsWith('/systems') ||
+        pathname.startsWith('/academy');
 
       const isCheckoutPage = pathname.startsWith('/checkout');
 
@@ -70,6 +73,12 @@ export default function AnalyticsTracker() {
         trackAffiliateEvent('checkout_start', {
           page: pathname,
           metadata: { source: 'navigation' },
+        });
+      } else if (isStorePage) {
+        const storeSegment = pathname.replace(/^\/loja\/?/, '').split('/')[0];
+        trackAffiliateEvent('store_visit', {
+          page: pathname,
+          productName: storeSegment ? `Loja: ${storeSegment}` : 'Loja WEHOSTHERE',
         });
       } else if (isProductPage) {
         trackAffiliateEvent('product_view', {

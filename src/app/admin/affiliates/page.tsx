@@ -76,7 +76,7 @@ const MATERIAL_TYPE_PRESETS: Record<
     defaultTitle: 'Logótipo Oficial WEHOSTHERE',
     defaultDescription: 'Logótipo oficial em alta resolução para usar nos seus criativos, posts e apresentações.',
     defaultContent:
-      'Conheça a WEHOSTHERE — Hospedagem Web, Domínios .co.mz/.com, E-mail Profissional e Criação de Sites com pagamento via M-Pesa e Cartão: [AFFILIATE_LINK]',
+      'Conheça a WEHOSTHERE - Hospedagem Web, Domínios .co.mz/.com, E-mail Profissional e Criação de Sites com pagamento via M-Pesa e Cartão: [AFFILIATE_LINK]',
   },
   banner: {
     label: 'Banner Promocional',
@@ -91,7 +91,7 @@ const MATERIAL_TYPE_PRESETS: Record<
     label: 'Post para Redes Sociais (Feed)',
     category: 'Redes Sociais',
     platform: 'Instagram, Facebook, LinkedIn',
-    defaultTitle: 'Post Feed — Presença Digital Profissional',
+    defaultTitle: 'Post Feed - Presença Digital Profissional',
     defaultDescription: 'Legenda pronta para publicação em redes sociais com foco em empresas e empreendedores.',
     defaultContent:
       'A sua empresa ainda usa @gmail.com? 💡 Passe mais credibilidade aos seus clientes com um domínio próprio (.co.mz ou .com), e-mail corporativo e site profissional na WEHOSTHERE. Veja os planos aqui: [AFFILIATE_LINK]',
@@ -109,7 +109,7 @@ const MATERIAL_TYPE_PRESETS: Record<
     label: 'Script de Abordagem (WhatsApp)',
     category: 'Vendas Diretas',
     platform: 'WhatsApp',
-    defaultTitle: 'Script WhatsApp — Abordagem a Empresas',
+    defaultTitle: 'Script WhatsApp - Abordagem a Empresas',
     defaultDescription: 'Mensagem pronta para enviar diretamente a clientes e negócios no WhatsApp.',
     defaultContent:
       'Olá! Tudo bem? Reparei que o vosso negócio tem excelente potencial e queria partilhar uma dica: na WEHOSTHERE conseguem registar o domínio .co.mz/.com, criar e-mails profissionais e ter um site completo com pagamento fácil via M-Pesa. Veja aqui os pacotes: [AFFILIATE_LINK]',
@@ -130,7 +130,7 @@ const MATERIAL_TYPE_PRESETS: Record<
     defaultTitle: 'Link Oficial para Bio / Descrição',
     defaultDescription: 'Chamada curta para colocar na bio do Instagram, descrição do YouTube ou botões de página.',
     defaultContent:
-      '🌐 Hospedagem Web, Domínios .co.mz e Criação de Sites — Aceda pelo meu link oficial WEHOSTHERE: [AFFILIATE_LINK]',
+      '🌐 Hospedagem Web, Domínios .co.mz e Criação de Sites - Aceda pelo meu link oficial WEHOSTHERE: [AFFILIATE_LINK]',
   },
   video: {
     label: 'Vídeo / Reels / TikTok',
@@ -157,7 +157,7 @@ const MATERIAL_TYPE_PRESETS: Record<
     defaultTitle: 'Kit Oficial da Marca WEHOSTHERE',
     defaultDescription: 'Recursos visuais e guia rápido da marca para parceiros e afiliados.',
     defaultContent:
-      'Parceiro Oficial WEHOSTHERE — Soluções completas de Hospedagem, Domínios, VPS e Websites: [AFFILIATE_LINK]',
+      'Parceiro Oficial WEHOSTHERE - Soluções completas de Hospedagem, Domínios, VPS e Websites: [AFFILIATE_LINK]',
   },
 };
 

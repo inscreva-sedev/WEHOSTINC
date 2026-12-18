@@ -1228,7 +1228,7 @@ export async function dispatchMessage(payload: SendMessagePayload): Promise<{ su
                 </a>
               </div>
               <hr style="border:none;border-top:1px solid #e5e7eb;margin:0 0 10px;">
-              <p style="color:#6b7280;font-size:11px;margin:0;">WEHOSTHERE &mdash; Suporte &amp; Comunicação Automática</p>
+              <p style="color:#6b7280;font-size:11px;margin:0;">WEHOSTHERE - Suporte &amp; Comunicação Automática</p>
               <p style="color:#cbd5e1;font-size:11px;margin:4px 0 0;"><a href="https://wehosthere.com" style="color:#111827;text-decoration:none;">wehosthere.com</a></p>
             </div>
           </div>

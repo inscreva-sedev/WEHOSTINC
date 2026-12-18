@@ -133,7 +133,7 @@ export function calculateDomainHealthScore(inputs: DomainHealthRawInputs): Domai
     summary: sslSummary,
   });
 
-  // 3. Email Authentication (MX, SPF, DKIM, DMARC — Weight: 20)
+  // 3. Email Authentication (MX, SPF, DKIM, DMARC - Weight: 20)
   const emailScore = inputs.email?.deliverabilityScore ?? 0;
   const emailPoints = Math.round((emailScore / 100) * 20);
   const emailStatus: DomainHealthCheckItem['status'] =

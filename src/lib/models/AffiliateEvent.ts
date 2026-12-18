@@ -3,6 +3,8 @@ import mongoose, { Schema, Document, Model } from 'mongoose';
 export type AffiliateEventType =
   | 'link_click'
   | 'page_view'
+  | 'store_visit'
+  | 'domain_search'
   | 'product_view'
   | 'signup'
   | 'add_to_cart'
@@ -33,6 +35,8 @@ const AffiliateEventSchema = new Schema<IAffiliateEvent>(
       enum: [
         'link_click',
         'page_view',
+        'store_visit',
+        'domain_search',
         'product_view',
         'signup',
         'add_to_cart',

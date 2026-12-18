@@ -212,7 +212,7 @@ export default function AffiliateServicesGuidePage() {
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-extrabold text-neutral-950">3. Desenvolvimento de Websites &amp; Lojas</h2>
-              <p className="text-xs text-neutral-500">Maiores comissões por venda — ideal para empresas, lojas, clínicas e instituições.</p>
+              <p className="text-xs text-neutral-500">Maiores comissões por venda - ideal para empresas, lojas, clínicas e instituições.</p>
             </div>
           </div>
 

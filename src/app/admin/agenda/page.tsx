@@ -1646,7 +1646,7 @@ export default function AdminAgendaPage() {
                                 })}
                               </div>
                             ) : (
-                              <span className="text-[11px] text-slate-400">—</span>
+                              <span className="text-[11px] text-slate-400">-</span>
                             )}
                             {meeting.outcomeFeedback && meeting.status === 'concluida' && (
                               <div className="mt-1">

@@ -594,7 +594,7 @@ function CheckoutContent() {
           });
           const data = await response.json().catch(() => ({ status: 'pending' }));
 
-          // Resposta HTTP recebida com sucesso — zerar contador de falhas consecutivas de rede
+          // Resposta HTTP recebida com sucesso - zerar contador de falhas consecutivas de rede
           consecutiveErrors = 0;
           pollCount++;
           console.log('[PAYMENT POLLING] Status:', data.status, 'Poll:', pollCount);
@@ -673,7 +673,7 @@ function CheckoutContent() {
             setLoading(false);
             setPushStatus('expired');
             setRetryCount(0);
-            setError('Erro de conexão ao verificar o estado do pagamento. Se já introduziu o PIN, clique em "Já paguei — Verificar novamente".');
+            setError('Erro de conexão ao verificar o estado do pagamento. Se já introduziu o PIN, clique em "Já paguei - Verificar novamente".');
             fetch(apiEndpoint('/api/payments/notify-failure'), {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -703,7 +703,7 @@ function CheckoutContent() {
         setLoading(false);
         setPushStatus('expired');
         setRetryCount(0);
-        setError('Tempo de verificação expirado. Se você já pagou, clique em "Já paguei — Verificar novamente".');
+        setError('Tempo de verificação expirado. Se você já pagou, clique em "Já paguei - Verificar novamente".');
       }, 180000);
 
       return () => {
@@ -2217,7 +2217,7 @@ function CheckoutContent() {
                             className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
                           >
                             <CheckCircle2 className="h-4 w-4" />
-                            <span>Já paguei — Verificar novamente</span>
+                            <span>Já paguei - Verificar novamente</span>
                           </button>
                         )}
                         <button

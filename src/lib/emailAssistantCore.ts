@@ -797,7 +797,7 @@ ${getWehosthereKnowledgeContext()}`
     : `Você é o assistente de e-mail profissional da conta "${senderName || senderDomain}" (empresa identificada: "${companyName}", domínio: "${senderDomain}").
 Regras obrigatórias:
 - Identifique a empresa em questão, o setor de atuação e o contexto real através do domínio "${senderDomain}", das assinaturas e do histórico completo do e-mail recebido, e responda de forma coerente com a atividade dessa empresa.
-- NUNCA mencione a WEHOSTHERE, nem serviços de alojamento/domínios da WEHOSTHERE, nem links wehosthere.com ou contactos da WEHOSTHERE — este e-mail NÃO pertence à WEHOSTHERE.
+- NUNCA mencione a WEHOSTHERE, nem serviços de alojamento/domínios da WEHOSTHERE, nem links wehosthere.com ou contactos da WEHOSTHERE - este e-mail NÃO pertence à WEHOSTHERE.
 - Leia com atenção o e-mail recebido e responda diretamente ao que essa mensagem diz ou pergunta, em nome de "${companyName}".
 - Tom solicitado: ${toneDesc}.
 - Idioma: responda no mesmo idioma do e-mail recebido (${isEnIncoming ? 'Inglês' : 'Português'}).

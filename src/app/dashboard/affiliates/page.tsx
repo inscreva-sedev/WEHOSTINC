@@ -156,12 +156,40 @@ export default function AffiliatesPage() {
     totalEvents: number;
     uniqueSessions: number;
     linkClicks: number;
+    storeVisits: number;
+    uniqueStoreVisitors: number;
+    domainSearches: number;
+    uniqueDomainSearchers: number;
     productViews: number;
+    uniqueProductVisitors: number;
     signups: number;
     addToCarts: number;
+    uniqueCartVisitors: number;
     checkoutStarts: number;
+    uniqueCheckoutVisitors: number;
     purchases: number;
+    uniquePurchasers: number;
   } | null>(null);
+  const [trafficSources, setTrafficSources] = useState<Array<{
+    source: string;
+    clicks: number;
+    uniqueVisitors: number;
+    checkouts: number;
+  }>>([]);
+  const [topInterests, setTopInterests] = useState<Array<{
+    label: string;
+    count: number;
+    uniqueVisitors: number;
+  }>>([]);
+  const [recentFeed, setRecentFeed] = useState<Array<{
+    _id: string;
+    visitorLabel: string;
+    eventType: string;
+    actionLabel: string;
+    productName?: string;
+    page: string;
+    createdAt: string;
+  }>>([]);
   const [eventJourneys, setEventJourneys] = useState<Array<{
     sessionId: string;
     visitorLabel: string;
@@ -171,6 +199,12 @@ export default function AffiliatesPage() {
     firstSeenAt: string;
     lastActivityAt: string;
     lastPage: string;
+    visitedStore?: boolean;
+    searchedDomain?: boolean;
+    reachedCheckout?: boolean;
+    addedToCart?: boolean;
+    viewedServices?: boolean;
+    completedPurchase?: boolean;
     events: Array<{
       _id: string;
       eventType: string;
@@ -257,6 +291,9 @@ export default function AffiliatesPage() {
       const data = await res.json();
       if (data.success) {
         setEventsSummary(data.summary || null);
+        setTrafficSources(data.trafficSources || []);
+        setTopInterests(data.topInterests || []);
+        setRecentFeed(data.recentFeed || []);
         setEventJourneys(data.journeys || []);
       }
     } catch (err) {
@@ -267,8 +304,8 @@ export default function AffiliatesPage() {
   };
 
   useEffect(() => {
-    if (activeTab === 'events' && affiliate) {
-      fetchAffiliateEvents(eventFilter);
+    if (affiliate && (activeTab === 'overview' || activeTab === 'events')) {
+      fetchAffiliateEvents(activeTab === 'events' ? eventFilter : 'all');
     }
   }, [activeTab, eventFilter, affiliate]);
 
@@ -711,8 +748,8 @@ export default function AffiliatesPage() {
                   <ShieldCheck className="h-4 w-4 text-emerald-600 flex-shrink-0" />
                   <p className="leading-snug text-xs font-medium">
                     {errorMessage.includes('já é afiliado')
-                      ? 'A sua conta de afiliado já está criada — entre no painel para verificar o seu número quando desejar.'
-                      : 'Inscrição gratuita — ative a verificação de pagamentos M-Pesa mais tarde dentro do seu painel.'}
+                      ? 'A sua conta de afiliado já está criada - entre no painel para verificar o seu número quando desejar.'
+                      : 'Inscrição gratuita - ative a verificação de pagamentos M-Pesa mais tarde dentro do seu painel.'}
                   </p>
                 </div>
               </div>
@@ -1107,6 +1144,24 @@ export default function AffiliatesPage() {
               <Gift className="h-4 w-4 sm:h-5 sm:w-5" />
               <span className="text-xs sm:text-sm">Materiais</span>
             </button>
+            <button
+              onClick={() => setActiveTab('events')}
+              className={`flex flex-col items-center justify-center space-y-1 px-3 py-2.5 sm:px-4 sm:py-3 rounded-xl transition font-medium cursor-pointer ${
+                activeTab === 'events'
+                  ? 'bg-gradient-to-r from-violet-500 to-violet-600 text-white shadow-md'
+                  : 'text-gray-600 hover:bg-gray-100'
+              }`}
+            >
+              <Activity className="h-4 w-4 sm:h-5 sm:w-5" />
+              <span className="text-xs sm:text-sm flex items-center space-x-1">
+                <span>Atividade</span>
+                {eventsSummary && eventsSummary.uniqueCheckoutVisitors > 0 && (
+                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${activeTab === 'events' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-700'}`}>
+                    {eventsSummary.uniqueCheckoutVisitors}
+                  </span>
+                )}
+              </span>
+            </button>
           </div>
         </div>
 
@@ -1176,6 +1231,295 @@ export default function AffiliatesPage() {
         {/* Content based on active tab */}
         {activeTab === 'overview' && (
           <div className="space-y-6">
+            {/* Funil de Atividade dos Cliques */}
+            <div className="bg-white rounded-2xl shadow-xl border border-gray-200 p-4 sm:p-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                <div>
+                  <h3 className="text-base sm:text-lg font-bold text-gray-900 flex items-center gap-2">
+                    <Activity className="h-4 w-4 sm:h-5 sm:w-5 text-violet-600 shrink-0" />
+                    <span>Ações dos Seus Visitantes</span>
+                  </h3>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Veja em tempo real quem entrou na loja, explorou serviços ou chegou ao checkout pelo seu link.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('events')}
+                  className="inline-flex items-center gap-1.5 self-start sm:self-auto px-3 py-1.5 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-700 text-xs font-semibold transition cursor-pointer shrink-0"
+                >
+                  <span>Ver Jornada Completa</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3">
+                <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3 sm:p-3.5">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-[11px] sm:text-xs font-semibold text-sky-800">Entraram na Loja</span>
+                    <ShoppingCart className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-sky-600 shrink-0" />
+                  </div>
+                  <p className="text-lg sm:text-xl font-bold text-sky-950">
+                    {eventsSummary?.uniqueStoreVisitors ?? 0}
+                    <span className="text-[11px] font-medium text-sky-700 ml-1">pessoas</span>
+                  </p>
+                  <p className="text-[11px] text-sky-700/80 mt-0.5">
+                    {eventsSummary?.storeVisits ?? 0} {(eventsSummary?.storeVisits ?? 0) === 1 ? 'visita' : 'visitas'} à loja
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-cyan-200 bg-cyan-50/70 p-3 sm:p-3.5">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-[11px] sm:text-xs font-semibold text-cyan-800">Pesq. Domínios</span>
+                    <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-cyan-600 shrink-0" />
+                  </div>
+                  <p className="text-lg sm:text-xl font-bold text-cyan-950">
+                    {eventsSummary?.uniqueDomainSearchers ?? 0}
+                    <span className="text-[11px] font-medium text-cyan-700 ml-1">pessoas</span>
+                  </p>
+                  <p className="text-[11px] text-cyan-700/80 mt-0.5">
+                    {eventsSummary?.domainSearches ?? 0} {(eventsSummary?.domainSearches ?? 0) === 1 ? 'pesquisa' : 'pesquisas'}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3 sm:p-3.5">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-[11px] sm:text-xs font-semibold text-indigo-800">Viram Serviços</span>
+                    <Eye className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-indigo-600 shrink-0" />
+                  </div>
+                  <p className="text-lg sm:text-xl font-bold text-indigo-950">
+                    {eventsSummary?.uniqueProductVisitors ?? 0}
+                    <span className="text-[11px] font-medium text-indigo-700 ml-1">pessoas</span>
+                  </p>
+                  <p className="text-[11px] text-indigo-700/80 mt-0.5">
+                    {eventsSummary?.productViews ?? 0} {(eventsSummary?.productViews ?? 0) === 1 ? 'visualização' : 'visualizações'}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 sm:p-3.5">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-[11px] sm:text-xs font-semibold text-emerald-800">No Carrinho</span>
+                    <CheckCircle2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-emerald-600 shrink-0" />
+                  </div>
+                  <p className="text-lg sm:text-xl font-bold text-emerald-950">
+                    {eventsSummary?.uniqueCartVisitors ?? 0}
+                    <span className="text-[11px] font-medium text-emerald-700 ml-1">pessoas</span>
+                  </p>
+                  <p className="text-[11px] text-emerald-700/80 mt-0.5">
+                    {eventsSummary?.addToCarts ?? 0} {(eventsSummary?.addToCarts ?? 0) === 1 ? 'adição' : 'adições'} ao carrinho
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 sm:p-3.5 col-span-2 sm:col-span-1">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-[11px] sm:text-xs font-semibold text-amber-800">Foram ao Checkout</span>
+                    <CreditCard className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-amber-600 shrink-0" />
+                  </div>
+                  <p className="text-lg sm:text-xl font-bold text-amber-950">
+                    {eventsSummary?.uniqueCheckoutVisitors ?? 0}
+                    <span className="text-[11px] font-medium text-amber-700 ml-1">pessoas</span>
+                  </p>
+                  <p className="text-[11px] text-amber-700/80 mt-0.5">
+                    {eventsSummary?.checkoutStarts ?? 0} {(eventsSummary?.checkoutStarts ?? 0) === 1 ? 'vez' : 'vezes'} no checkout
+                  </p>
+                </div>
+              </div>
+
+              {/* Funil Visual com Percentagens + Meta de Saque */}
+              {(() => {
+                const totalClicksBase = Math.max(stats?.totalClicks || 0, eventsSummary?.linkClicks || 0, eventsSummary?.uniqueSessions || 0);
+                const pct = (val: number) => (totalClicksBase > 0 ? Math.min(100, Math.round((val / totalClicksBase) * 100)) : 0);
+                const storePct = pct(eventsSummary?.uniqueStoreVisitors ?? 0);
+                const checkoutPct = pct(eventsSummary?.uniqueCheckoutVisitors ?? 0);
+                const salesPct = pct(stats?.totalConversions || eventsSummary?.purchases || 0);
+                const minPayout = affiliateSettings.minPayoutAmount || 1000;
+                const availBal = stats?.availableBalance || 0;
+                const payoutProgress = Math.min(100, Math.round((availBal / minPayout) * 100));
+                const remainingForPayout = Math.max(0, minPayout - availBal);
+
+                return (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 mt-4 pt-4 border-t border-gray-100">
+                    <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5">
+                      <p className="text-xs font-bold text-slate-800 mb-2.5 flex items-center justify-between">
+                        <span>Funil de Conversão</span>
+                        <span className="text-[11px] font-normal text-slate-500">Base: {totalClicksBase} cliques</span>
+                      </p>
+                      <div className="space-y-2">
+                        {[
+                          { label: 'Cliques', value: totalClicksBase, percent: totalClicksBase > 0 ? 100 : 0, color: 'bg-blue-500' },
+                          { label: 'Entraram na Loja', value: eventsSummary?.uniqueStoreVisitors ?? 0, percent: storePct, color: 'bg-sky-500' },
+                          { label: 'Chegaram ao Checkout', value: eventsSummary?.uniqueCheckoutVisitors ?? 0, percent: checkoutPct, color: 'bg-amber-500' },
+                          { label: 'Vendas Concluídas', value: stats?.totalConversions || eventsSummary?.purchases || 0, percent: salesPct, color: 'bg-emerald-500' },
+                        ].map((step) => (
+                          <div key={step.label}>
+                            <div className="flex items-center justify-between text-[11px] mb-0.5">
+                              <span className="text-slate-700 font-medium">{step.label}</span>
+                              <span className="text-slate-600 font-semibold">{step.value} ({step.percent}%)</span>
+                            </div>
+                            <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                              <div className={`h-full rounded-full transition-all duration-500 ${step.color}`} style={{ width: `${step.percent}%` }} />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200/80 p-3.5 flex flex-col justify-between">
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <p className="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
+                            <Rocket className="h-3.5 w-3.5 text-emerald-600" />
+                            <span>Meta do Próximo Saque</span>
+                          </p>
+                          <span className="text-xs font-bold text-emerald-700">{payoutProgress}%</span>
+                        </div>
+                        <p className="text-[11px] text-emerald-800/80">
+                          {remainingForPayout === 0
+                            ? '🎉 Parabéns! Já atingiu o mínimo e pode solicitar o seu saque.'
+                            : `Faltam ${remainingForPayout.toLocaleString('pt-MZ')} MZN para atingir o saque mínimo de ${minPayout.toLocaleString('pt-MZ')} MZN.`}
+                        </p>
+                      </div>
+                      <div className="mt-3">
+                        <div className="flex items-center justify-between text-[11px] font-semibold text-emerald-900 mb-1">
+                          <span>{availBal.toLocaleString('pt-MZ')} MZN</span>
+                          <span>{minPayout.toLocaleString('pt-MZ')} MZN</span>
+                        </div>
+                        <div className="w-full h-2.5 bg-emerald-200/80 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full transition-all duration-500"
+                            style={{ width: `${payoutProgress}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Feed Ao Vivo + Origem dos Cliques + Interesses Mais Procurados */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 mt-3">
+                {/* Feed Ao Vivo */}
+                <div className="rounded-xl border border-gray-200 bg-white p-3.5">
+                  <div className="flex items-center justify-between mb-2.5">
+                    <h4 className="text-xs font-bold text-gray-900 flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                      <span>Feed Ao Vivo</span>
+                    </h4>
+                    <span className="text-[10px] text-gray-400">Últimas ações</span>
+                  </div>
+                  {recentFeed.length === 0 ? (
+                    <p className="text-xs text-gray-400 py-3 text-center">Ainda sem ações recentes.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {recentFeed.slice(0, 5).map((item) => {
+                        const diffMin = Math.max(0, Math.floor((Date.now() - new Date(item.createdAt).getTime()) / 60000));
+                        const relTime =
+                          diffMin < 1 ? 'agora' :
+                          diffMin < 60 ? `há ${diffMin} min` :
+                          diffMin < 1440 ? `há ${Math.floor(diffMin / 60)}h` :
+                          `há ${Math.floor(diffMin / 1440)}d`;
+                        return (
+                          <div key={item._id} className="flex items-start justify-between gap-2 text-[11px] pb-1.5 border-b border-gray-100 last:border-0 last:pb-0">
+                            <div className="min-w-0">
+                              <span className="font-semibold text-gray-900">{item.visitorLabel}</span>{' '}
+                              <span className="text-gray-600">{item.actionLabel}</span>
+                              {item.productName ? (
+                                <span className="text-violet-700 font-medium"> ({item.productName})</span>
+                              ) : null}
+                            </div>
+                            <span className="text-[10px] text-gray-400 whitespace-nowrap shrink-0">{relTime}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Origem dos Cliques */}
+                <div className="rounded-xl border border-gray-200 bg-white p-3.5">
+                  <div className="flex items-center justify-between mb-2.5">
+                    <h4 className="text-xs font-bold text-gray-900 flex items-center gap-1.5">
+                      <Share2 className="h-3.5 w-3.5 text-blue-600" />
+                      <span>Origem dos Cliques</span>
+                    </h4>
+                    <span className="text-[10px] text-gray-400">Canais</span>
+                  </div>
+                  {trafficSources.length === 0 ? (
+                    <p className="text-xs text-gray-400 py-3 text-center">Os canais aparecerão com os próximos cliques.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {trafficSources.map((src) => (
+                        <div key={src.source} className="flex items-center justify-between text-xs pb-1.5 border-b border-gray-100 last:border-0 last:pb-0">
+                          <span className="font-semibold text-gray-800">{src.source}</span>
+                          <div className="flex items-center gap-2 text-[11px]">
+                            <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-semibold">
+                              {src.clicks} {src.clicks === 1 ? 'clique' : 'cliques'}
+                            </span>
+                            {src.checkouts > 0 && (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-semibold">
+                                {src.checkouts} checkout
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Serviços/Produtos Mais Procurados */}
+                <div className="rounded-xl border border-gray-200 bg-white p-3.5">
+                  <div className="flex items-center justify-between mb-2.5">
+                    <h4 className="text-xs font-bold text-gray-900 flex items-center gap-1.5">
+                      <TrendingUp className="h-3.5 w-3.5 text-indigo-600" />
+                      <span>Mais Procurados</span>
+                    </h4>
+                    <span className="text-[10px] text-gray-400">Interesse</span>
+                  </div>
+                  {topInterests.length === 0 ? (
+                    <p className="text-xs text-gray-400 py-3 text-center">Ainda sem dados de interesse registados.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {topInterests.map((interest) => (
+                        <div key={interest.label} className="flex items-center justify-between text-xs pb-1.5 border-b border-gray-100 last:border-0 last:pb-0">
+                          <span className="font-medium text-gray-800 truncate pr-2">{interest.label}</span>
+                          <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-semibold whitespace-nowrap shrink-0">
+                            {interest.count}x ({interest.uniqueVisitors} {interest.uniqueVisitors === 1 ? 'pessoa' : 'pessoas'})
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Acesso Rápido: Drive Oficial de Materiais (Copies, VSL & Tutoriais) */}
+            <div className="bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 rounded-2xl shadow-lg p-4 sm:p-5 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start sm:items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-white/15 backdrop-blur-sm flex items-center justify-center shrink-0">
+                  <Download className="h-5 w-5 text-white" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-bold leading-tight">
+                    Drive Completo de Materiais (Copies, VSLs &amp; Tutoriais)
+                  </h3>
+                  <p className="text-xs text-blue-100 mt-0.5">
+                    Aceda a todos os textos prontos, scripts, vídeos VSL e tutoriais exclusivos para vender mais.
+                  </p>
+                </div>
+              </div>
+              <a
+                href="https://drive.google.com/drive/folders/1lPGXCLYmS4N16uoB6okoWZ1xmx5Gsweq?usp=drive_link"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white hover:bg-blue-50 text-indigo-700 font-bold text-xs sm:text-sm rounded-xl shadow-sm transition shrink-0"
+              >
+                <span>Abrir Google Drive</span>
+                <ArrowUpRight className="h-4 w-4" />
+              </a>
+            </div>
+
             {/* Affiliate Link */}
             <div className="bg-white rounded-2xl shadow-xl border border-gray-200 p-8">
               <div className="flex items-center space-x-3 mb-4">
@@ -1660,6 +2004,32 @@ export default function AffiliatesPage() {
               </div>
               <span className="text-xs md:text-sm text-gray-500 bg-gray-100 px-3 py-1 rounded-full">Use [AFFILIATE_LINK] nos materiais</span>
             </div>
+            {/* Banner Principal: Pasta Oficial no Google Drive (Copies, VSL & Tutoriais) */}
+            <div className="mb-4 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 text-white shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start sm:items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                  <Download className="h-5 w-5 text-white" />
+                </div>
+                <div className="min-w-0">
+                  <h4 className="text-sm sm:text-base font-extrabold leading-tight">
+                    Biblioteca Completa no Google Drive - Copies, VSLs &amp; Tutoriais
+                  </h4>
+                  <p className="text-xs text-blue-100 mt-0.5">
+                    Clique para aceder à pasta oficial com materiais de texto, copies prontas, VSLs, criativos e tutoriais passo a passo.
+                  </p>
+                </div>
+              </div>
+              <a
+                href="https://drive.google.com/drive/folders/1lPGXCLYmS4N16uoB6okoWZ1xmx5Gsweq?usp=drive_link"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white hover:bg-blue-50 text-indigo-700 text-xs font-bold rounded-full text-center shrink-0 shadow-sm transition"
+              >
+                <span>Aceder ao Drive</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </a>
+            </div>
+
             {/* Banner Permanente: Guia Completo de Serviços, Preços & Comissões */}
             <div className="mb-6 p-4 sm:p-5 rounded-2xl bg-neutral-50 border border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
@@ -1818,7 +2188,7 @@ export default function AffiliatesPage() {
                     `🚀 Aprenda a criar sites e projetos digitais passo a passo (pagamento fácil via M-Pesa):\n${finalAffiliateLink}`,
                   ],
                   email: [
-                    `Assunto: Cursos Práticos com Certificado Oficial — Academia WEHOSTHERE\n\nOlá,\n\nRecomendo conhecer os cursos práticos da Academia WEHOSTHERE, com acesso imediato e certificado oficial de conclusão:\n${finalAffiliateLink}\n\nMelhores cumprimentos`,
+                    `Assunto: Cursos Práticos com Certificado Oficial - Academia WEHOSTHERE\n\nOlá,\n\nRecomendo conhecer os cursos práticos da Academia WEHOSTHERE, com acesso imediato e certificado oficial de conclusão:\n${finalAffiliateLink}\n\nMelhores cumprimentos`,
                   ],
                 },
               };
@@ -2275,10 +2645,12 @@ export default function AffiliatesPage() {
                   <option value="all">Todos os Eventos</option>
                   <option value="link_click">Clique no Link</option>
                   <option value="page_view">Navegação</option>
+                  <option value="store_visit">Entrada na Loja</option>
+                  <option value="domain_search">Pesquisa de Domínio</option>
                   <option value="product_view">Visualização de Serviço</option>
                   <option value="signup">Registo de Conta</option>
                   <option value="add_to_cart">Adição ao Carrinho</option>
-                  <option value="checkout_start">Início de Checkout</option>
+                  <option value="checkout_start">Chegou ao Checkout</option>
                   <option value="purchase_completed">Compra Concluída</option>
                 </select>
                 <button
@@ -2293,30 +2665,36 @@ export default function AffiliatesPage() {
             </div>
 
             {eventsSummary && (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
-                  <p className="text-xs text-slate-500 font-medium">Sessões Únicas</p>
+                  <p className="text-xs text-slate-500 font-medium">Pessoas Únicas</p>
                   <p className="text-xl font-bold text-slate-900 mt-1">{eventsSummary.uniqueSessions}</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">{eventsSummary.linkClicks} cliques</p>
                 </div>
-                <div className="bg-blue-50 border border-blue-200 rounded-xl p-3">
-                  <p className="text-xs text-blue-700 font-medium">Cliques no Link</p>
-                  <p className="text-xl font-bold text-blue-900 mt-1">{eventsSummary.linkClicks}</p>
+                <div className="bg-sky-50 border border-sky-200 rounded-xl p-3">
+                  <p className="text-xs text-sky-700 font-medium">Entraram na Loja</p>
+                  <p className="text-xl font-bold text-sky-900 mt-1">{eventsSummary.uniqueStoreVisitors ?? 0}</p>
+                  <p className="text-[11px] text-sky-700/80 mt-0.5">{eventsSummary.storeVisits ?? 0} visitas</p>
                 </div>
                 <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-3">
                   <p className="text-xs text-indigo-700 font-medium">Serviços Vistos</p>
-                  <p className="text-xl font-bold text-indigo-900 mt-1">{eventsSummary.productViews}</p>
+                  <p className="text-xl font-bold text-indigo-900 mt-1">{eventsSummary.uniqueProductVisitors ?? 0}</p>
+                  <p className="text-[11px] text-indigo-700/80 mt-0.5">{eventsSummary.productViews} visualizações</p>
                 </div>
                 <div className="bg-violet-50 border border-violet-200 rounded-xl p-3">
-                  <p className="text-xs text-violet-700 font-medium">Contas Criadas</p>
-                  <p className="text-xl font-bold text-violet-900 mt-1">{eventsSummary.signups}</p>
+                  <p className="text-xs text-violet-700 font-medium">No Carrinho</p>
+                  <p className="text-xl font-bold text-violet-900 mt-1">{eventsSummary.uniqueCartVisitors ?? 0}</p>
+                  <p className="text-[11px] text-violet-700/80 mt-0.5">{eventsSummary.addToCarts} adições</p>
                 </div>
                 <div className="bg-amber-50 border border-amber-200 rounded-xl p-3">
-                  <p className="text-xs text-amber-700 font-medium">Checkouts Iniciados</p>
-                  <p className="text-xl font-bold text-amber-900 mt-1">{eventsSummary.checkoutStarts}</p>
+                  <p className="text-xs text-amber-700 font-medium">Foram ao Checkout</p>
+                  <p className="text-xl font-bold text-amber-900 mt-1">{eventsSummary.uniqueCheckoutVisitors ?? 0}</p>
+                  <p className="text-[11px] text-amber-700/80 mt-0.5">{eventsSummary.checkoutStarts} vezes</p>
                 </div>
                 <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
                   <p className="text-xs text-emerald-700 font-medium">Compras Concluídas</p>
                   <p className="text-xl font-bold text-emerald-900 mt-1">{eventsSummary.purchases}</p>
+                  <p className="text-[11px] text-emerald-700/80 mt-0.5">{eventsSummary.signups} contas criadas</p>
                 </div>
               </div>
             )}
@@ -2348,10 +2726,12 @@ export default function AffiliatesPage() {
                   const eventLabels: Record<string, string> = {
                     link_click: 'Clicou no link de afiliado',
                     page_view: 'Navegou na plataforma',
+                    store_visit: 'Entrou na Loja WEHOSTHERE',
+                    domain_search: 'Pesquisou um domínio',
                     product_view: 'Visualizou produto/serviço',
                     signup: 'Criou conta na plataforma',
                     add_to_cart: 'Adicionou ao carrinho',
-                    checkout_start: 'Iniciou o checkout',
+                    checkout_start: 'Chegou ao checkout',
                     purchase_completed: 'Concluiu uma compra',
                     other: 'Outra ação relevante',
                   };
@@ -2367,11 +2747,31 @@ export default function AffiliatesPage() {
                             {journey.eventsCount}x
                           </div>
                           <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-bold text-gray-900">{journey.visitorLabel}</span>
-                              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-violet-100 text-violet-800">
-                                Etapa atual: {journey.currentStage}
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-bold text-gray-900 text-sm">{journey.visitorLabel}</span>
+                              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-violet-100 text-violet-800">
+                                {journey.currentStage}
                               </span>
+                              {journey.visitedStore && (
+                                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-100 text-sky-800">
+                                  Loja ✓
+                                </span>
+                              )}
+                              {journey.searchedDomain && (
+                                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-cyan-100 text-cyan-800">
+                                  Domínio ✓
+                                </span>
+                              )}
+                              {journey.reachedCheckout && (
+                                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">
+                                  Checkout ✓
+                                </span>
+                              )}
+                              {journey.completedPurchase && (
+                                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">
+                                  Comprou ✓
+                                </span>
+                              )}
                             </div>
                             <p className="text-xs text-gray-500 mt-0.5">
                               Última página: <span className="font-medium text-gray-700">{journey.lastPage || '/'}</span> • Última atividade: {new Date(journey.lastActivityAt).toLocaleString('pt-MZ')}

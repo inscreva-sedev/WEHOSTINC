@@ -3,7 +3,39 @@ import { connectDB } from '@/lib/mongodb';
 import Affiliate from '@/lib/models/Affiliate';
 import AffiliateClick from '@/lib/models/AffiliateClick';
 import AffiliateEvent, { buildAnonymizedVisitorLabel } from '@/lib/models/AffiliateEvent';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
+
+function detectTrafficSource(utmSource: string, referer: string, userAgent: string): string {
+  const utm = utmSource.toLowerCase();
+  const ref = referer.toLowerCase();
+  const ua = userAgent.toLowerCase();
+
+  if (utm.includes('whatsapp') || utm === 'wa' || ref.includes('whatsapp') || ref.includes('wa.me') || ua.includes('whatsapp')) {
+    return 'WhatsApp';
+  }
+  if (utm.includes('instagram') || utm === 'ig' || ref.includes('instagram.com') || ua.includes('instagram')) {
+    return 'Instagram';
+  }
+  if (utm.includes('facebook') || utm === 'fb' || ref.includes('facebook.com') || ref.includes('fb.com') || ua.includes('fban') || ua.includes('fbav') || ua.includes('fb_iab')) {
+    return 'Facebook';
+  }
+  if (utm.includes('tiktok') || ref.includes('tiktok.com') || ua.includes('tiktok') || ua.includes('bytedancewebview')) {
+    return 'TikTok';
+  }
+  if (utm.includes('youtube') || utm === 'yt' || ref.includes('youtube.com') || ref.includes('youtu.be')) {
+    return 'YouTube';
+  }
+  if (utm.includes('linkedin') || ref.includes('linkedin.com') || ref.includes('lnkd.in')) {
+    return 'LinkedIn';
+  }
+  if (utm.includes('google') || ref.includes('google.')) {
+    return 'Google';
+  }
+  if (utm.includes('twitter') || utm === 'x' || ref.includes('t.co') || ref.includes('twitter.com') || ref.includes('x.com')) {
+    return 'X / Twitter';
+  }
+  return 'Direto';
+}
 
 // SEO FIX: Esta página anteriormente redirecionava para /api/affiliates/[code]
 // gerando uma cadeia de 2 redirects: /ref → /api → /
@@ -13,7 +45,7 @@ export default async function ReferralPage({
   searchParams,
 }: {
   params: { code: string };
-  searchParams?: { to?: string };
+  searchParams?: { to?: string; utm_source?: string; src?: string };
 }) {
   const { code } = params;
   const rawTo = searchParams?.to || '/';
@@ -27,6 +59,12 @@ export default async function ReferralPage({
     if (affiliate && affiliate.status === 'active') {
       // Identificador de sessão anonimizado para monitorização de jornada
       const cookieStore = cookies();
+      const hdrs = headers();
+      const referer = hdrs.get('referer') || '';
+      const userAgent = hdrs.get('user-agent') || '';
+      const utmSource = searchParams?.utm_source || searchParams?.src || '';
+      const trafficSource = detectTrafficSource(utmSource, referer, userAgent);
+
       const existingSid = cookieStore.get('wh_aff_sid')?.value;
       const sessionId =
         existingSid ||
@@ -39,8 +77,8 @@ export default async function ReferralPage({
           affiliateCode: code,
           clickedAt: new Date().toISOString(),
           ipAddress: 'unknown',
-          userAgent: 'unknown',
-          referrer: 'unknown',
+          userAgent: userAgent ? userAgent.slice(0, 180) : 'unknown',
+          referrer: trafficSource,
           convertedToSale: false,
           landingPage: targetPath,
         });
@@ -57,7 +95,7 @@ export default async function ReferralPage({
           visitorLabel: buildAnonymizedVisitorLabel(sessionId),
           eventType: 'link_click',
           page: targetPath,
-          metadata: { source: 'referral_link' },
+          metadata: { source: 'referral_link', trafficSource },
           createdAt: new Date().toISOString(),
         });
       } catch (trackErr) {

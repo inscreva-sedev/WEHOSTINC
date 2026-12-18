@@ -638,7 +638,7 @@ function WebmailContent() {
           ? 'Falha ao consultar o servidor.'
           : messages.length > 0
           ? `Sincronização concluída (${messages.length} mensagens)`
-          : 'Servidor consultado — ainda não há mensagens.'
+          : 'Servidor consultado - ainda não há mensagens.'
       );
       setSyncPercentage(100);
       fadeTimeout = setTimeout(() => {

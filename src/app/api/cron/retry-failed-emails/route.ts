@@ -73,7 +73,7 @@ export async function GET(req: Request) {
                   </a>
                 </div>
                 <hr style="border:none;border-top:1px solid #f1f5f9;margin:0 0 10px;">
-                <p style="color:#94a3b8;font-size:11px;margin:0;">WEHOSTHERE &mdash; Suporte &amp; Comunicação Automática</p>
+                <p style="color:#94a3b8;font-size:11px;margin:0;">WEHOSTHERE - Suporte &amp; Comunicação Automática</p>
                 <p style="color:#cbd5e1;font-size:11px;margin:4px 0 0;"><a href="https://wehosthere.com" style="color:#3b82f6;text-decoration:none;">wehosthere.com</a></p>
               </div>
             </div>

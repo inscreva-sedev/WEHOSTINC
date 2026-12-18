@@ -925,7 +925,7 @@ export async function sendDomainSearchAlertEmail(toEmail: string, data: DomainSe
         </div>
 
         <div style="background:#f9fafb;padding:20px 28px;text-align:center;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;">
-          <p style="margin:0 0 4px;">WEHOSTHERE &mdash; Plataforma de Hospedagem Profissional em Moçambique</p>
+          <p style="margin:0 0 4px;">WEHOSTHERE - Plataforma de Hospedagem Profissional em Moçambique</p>
           <p style="margin:0;">Notificação interna automática gerada pelo sistema de inteligência de domínios.</p>
         </div>
       </div>`,
@@ -1050,7 +1050,7 @@ export async function sendDomainLeadAlertEmail(toEmail: string, data: DomainLead
         </div>
 
         <div style="background:#f9fafb;padding:20px 28px;text-align:center;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;">
-          <p style="margin:0 0 4px;">WEHOSTHERE &mdash; Gestão Inteligente de Vendas e Leads</p>
+          <p style="margin:0 0 4px;">WEHOSTHERE - Gestão Inteligente de Vendas e Leads</p>
           <p style="margin:0;">Notificação gerada automaticamente para recuperação de carrinho e leads quentes.</p>
         </div>
       </div>
@@ -1180,7 +1180,7 @@ export async function sendSiteQuoteAlertEmail(toEmail: string, data: SiteQuoteAl
         </div>
 
         <div style="background:#f9fafb;padding:20px 28px;text-align:center;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;">
-          <p style="margin:0 0 4px;">WEHOSTHERE &mdash; Gestão Inteligente de Projetos e Vendas</p>
+          <p style="margin:0 0 4px;">WEHOSTHERE - Gestão Inteligente de Projetos e Vendas</p>
           <p style="margin:0;">Alerta gerado automaticamente ao cotar desenvolvimento de site.</p>
         </div>
       </div>
@@ -1290,7 +1290,7 @@ export async function sendAnalyticsMilestoneEmail(data: AnalyticsMilestoneEmailD
         </div>
 
         <div style="background:#f9fafb;padding:18px 28px;text-align:center;border-top:1px solid #e5e7eb;font-size:11px;color:#6b7280;line-height:1.5;">
-          <p style="margin:0 0 3px;font-weight:600;color:#6b7280;">WEHOSTHERE &mdash; Monitoramento de Tráfego &amp; Audiência</p>
+          <p style="margin:0 0 3px;font-weight:600;color:#6b7280;">WEHOSTHERE - Monitoramento de Tráfego &amp; Audiência</p>
           <p style="margin:0;">Notificação automática gerada a cada marco de +100 visualizações e +100 visitantes únicos.</p>
         </div>
       </div>
@@ -1487,7 +1487,7 @@ export async function sendBirthdayEmail(opts: BirthdayEmailOptions): Promise<{ s
         <!-- Rodapé Corporativo -->
         <div style="background:#f9fafb;padding:22px 28px;border-top:1px solid #e5e7eb;text-align:center;">
           <p style="color:#111827;font-weight:700;font-size:13px;margin:0 0 4px;">
-            Equipa WEHOSTHERE &mdash; Moçambique
+            Equipa WEHOSTHERE - Moçambique
           </p>
           <p style="color:#6b7280;font-size:12px;margin:0 0 12px;">
             A apoiar a sua presença digital e os seus projetos todos os dias do ano.
@@ -1612,7 +1612,7 @@ export async function sendSeasonalGreetingEmail(
 
         <div style="background:#f9fafb;padding:22px 28px;border-top:1px solid #e5e7eb;text-align:center;">
           <p style="color:#111827;font-weight:700;font-size:13px;margin:0 0 4px;">
-            Equipa WEHOSTHERE &mdash; Moçambique
+            Equipa WEHOSTHERE - Moçambique
           </p>
           <p style="color:#6b7280;font-size:12px;margin:0 0 12px;">
             A apoiar a sua presença digital e os seus projetos todos os dias do ano.

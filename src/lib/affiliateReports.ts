@@ -247,7 +247,7 @@ export function buildAffiliateEncouragementHtml(params: {
           Esta semana pode ser o seu ponto de viragem, ${firstName}!
         </h1>
         <p style="color:#6b7280;font-size:13px;margin:0;">
-          Notámos uma semana tranquila sem novos cliques ou inscrições — estamos aqui para ajudar.
+          Notámos uma semana tranquila sem novos cliques ou inscrições - estamos aqui para ajudar.
         </p>
       </div>
 

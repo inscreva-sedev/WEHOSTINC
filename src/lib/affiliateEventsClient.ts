@@ -1,6 +1,8 @@
 export type ClientAffiliateEventType =
   | 'link_click'
   | 'page_view'
+  | 'store_visit'
+  | 'domain_search'
   | 'product_view'
   | 'signup'
   | 'add_to_cart'
@@ -13,8 +15,23 @@ export function hasAffiliateReferralCookie(): boolean {
   return document.cookie.includes('wh_has_ref=1');
 }
 
+function getCookieValue(name: string): string {
+  if (typeof document === 'undefined') return '';
+  const prefix = `${name}=`;
+  const parts = document.cookie.split(';');
+  for (const part of parts) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(prefix)) {
+      return decodeURIComponent(trimmed.slice(prefix.length));
+    }
+  }
+  return '';
+}
+
 export function getClientSessionId(): string {
   if (typeof window === 'undefined') return '';
+  const cookieSid = getCookieValue('wh_aff_sid');
+  if (cookieSid) return cookieSid;
   let sid = sessionStorage.getItem('_whsid');
   if (!sid) {
     sid = Date.now().toString(36) + Math.random().toString(36).substring(2, 10);

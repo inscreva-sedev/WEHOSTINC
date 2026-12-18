@@ -327,7 +327,7 @@ export default function DomainTransferPage() {
                                 <Clock className="h-3 w-3 mt-0.5 shrink-0 text-gray-400" />
                                 <span>
                                   <strong className="text-gray-700">{STATUS_META[ev.status as TransferStatus]?.label || ev.status}</strong>
-                                  {ev.note ? ` — ${ev.note}` : ''}
+                                  {ev.note ? ` - ${ev.note}` : ''}
                                   <span className="text-gray-400"> • {new Date(ev.at).toLocaleString('pt-MZ')}</span>
                                 </span>
                               </div>
