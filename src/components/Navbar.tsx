@@ -109,7 +109,7 @@ export default function Navbar() {
       {showLogoutToast && (
         <div
           role="status"
-          className="fixed top-16 right-4 sm:right-6 z-50 max-w-xs bg-white/95 backdrop-blur-md border border-neutral-200/90 rounded-2xl shadow-lg px-3.5 py-2.5 flex items-center gap-2.5 animate-in fade-in slide-in-from-top-2 duration-200"
+          className="fixed top-[132px] sm:top-[148px] right-4 sm:right-6 z-50 max-w-xs bg-white/95 backdrop-blur-md border border-neutral-200/90 rounded-2xl shadow-lg px-3.5 py-2.5 flex items-center gap-2.5 animate-in fade-in slide-in-from-top-2 duration-200"
         >
           <span className="w-6 h-6 rounded-full bg-neutral-950 text-white flex items-center justify-center shrink-0">
             <Check className="w-3.5 h-3.5 stroke-[2.5]" />

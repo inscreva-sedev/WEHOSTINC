@@ -1,5 +1,5 @@
 // Service Worker para WEHOSTHERE PWA
-const CACHE_NAME = 'wehosthere-v8';
+const CACHE_NAME = 'wehosthere-v9';
 const urlsToCache = [
   '/',
   '/webmail',
@@ -158,8 +158,11 @@ self.addEventListener('push', (event) => {
     icon: icon,
     badge: badge,
     vibrate: [200, 100, 200, 100, 200],
+    silent: false,
     tag: tag,
     renotify: true,
+    requireInteraction: true,
+    timestamp: Date.now(),
     data: {
       url: targetUrl,
       dateOfArrival: Date.now()

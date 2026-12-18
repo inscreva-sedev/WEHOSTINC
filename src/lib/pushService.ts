@@ -58,7 +58,10 @@ export async function sendPushToAdmins(payload: PushNotificationPayload) {
             endpoint: sub.endpoint,
             keys: sub.keys
           };
-          await webpush.sendNotification(pushConfig, notificationData);
+          await webpush.sendNotification(pushConfig, notificationData, {
+            urgency: 'high',
+            TTL: 86400
+          });
           sentCount++;
         } catch (err: any) {
           console.warn(`[Push Service] Falha ao enviar para ${sub.endpoint.slice(0, 30)}...:`, err.statusCode || err.message);
@@ -126,7 +129,10 @@ export async function sendPushToUser(userIdentifier: string, payload: PushNotifi
             endpoint: sub.endpoint,
             keys: sub.keys
           };
-          await webpush.sendNotification(pushConfig, notificationData);
+          await webpush.sendNotification(pushConfig, notificationData, {
+            urgency: 'high',
+            TTL: 86400
+          });
           sentCount++;
         } catch (err: any) {
           if (err.statusCode === 410 || err.statusCode === 404) {
