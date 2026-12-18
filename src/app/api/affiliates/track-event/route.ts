@@ -189,25 +189,41 @@ export async function GET(request: NextRequest) {
     }
 
     const effectiveUserId = requestedUserId || sessionUser.id;
+    const candidateIds = Array.from(
+      new Set(
+        [
+          effectiveUserId,
+          effectiveUserId.toLowerCase(),
+          !requestedUserId ? sessionUser.email : '',
+          !requestedUserId ? sessionUser.email?.toLowerCase() : '',
+        ].filter(Boolean)
+      )
+    );
     const affiliate = await Affiliate.findOne({
-      $or: [{ userId: effectiveUserId }, { userId: effectiveUserId.toLowerCase() }],
+      userId: { $in: candidateIds },
     }).select('userId affiliateCode');
 
     if (!affiliate) {
       return NextResponse.json({ success: false, error: 'Afiliado não encontrado' }, { status: 404 });
     }
 
-    const query: Record<string, any> = { affiliateId: affiliate.userId };
-    if (eventTypeFilter && VALID_EVENT_TYPES.has(eventTypeFilter as AffiliateEventType)) {
-      query.eventType = eventTypeFilter;
-    }
+    const baseAffiliateFilter: Record<string, any> = {
+      $or: [
+        { affiliateId: affiliate.userId },
+        { affiliateCode: affiliate.affiliateCode },
+      ],
+    };
+    const query: Record<string, any> =
+      eventTypeFilter && VALID_EVENT_TYPES.has(eventTypeFilter as AffiliateEventType)
+        ? { $and: [baseAffiliateFilter, { eventType: eventTypeFilter }] }
+        : baseAffiliateFilter;
 
     const [events, allAffiliateEvents] = await Promise.all([
       AffiliateEvent.find(query)
         .sort({ createdAt: -1 })
         .limit(limit)
         .lean(),
-      AffiliateEvent.find({ affiliateId: affiliate.userId })
+      AffiliateEvent.find(baseAffiliateFilter)
         .select('sessionId eventType page productName metadata visitorLabel createdAt')
         .sort({ createdAt: -1 })
         .limit(1000)
@@ -286,6 +302,7 @@ export async function GET(request: NextRequest) {
       const sid = ev.sessionId || 'anon';
       uniqueAll.add(sid);
       const isStoreEv = ev.eventType === 'store_visit' || (typeof ev.page === 'string' && ev.page.startsWith('/loja'));
+      const isDomainEv = ev.eventType === 'domain_search' || (ev.eventType === 'other' && typeof ev.productName === 'string' && ev.productName.toLowerCase().startsWith('domínio'));
       const isCheckoutEv = ev.eventType === 'checkout_start' || (typeof ev.page === 'string' && ev.page.startsWith('/checkout'));
 
       if (ev.eventType === 'link_click') {
@@ -301,7 +318,7 @@ export async function GET(request: NextRequest) {
         storeVisits++;
         uniqueStore.add(sid);
       }
-      if (ev.eventType === 'domain_search') {
+      if (isDomainEv) {
         domainSearches++;
         uniqueDomain.add(sid);
       }
