@@ -787,124 +787,124 @@ export default function AdminAffiliatesPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50">
-      <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto py-4 sm:py-6 lg:py-8 px-3 sm:px-6 lg:px-8">
         {/* Header */}
-        <div className="mb-8">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div className="flex items-center space-x-4">
+        <div className="mb-4 sm:mb-6">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 sm:gap-4">
+            <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
               <Link
                 href="/admin"
-                className="inline-flex items-center space-x-2 px-4 py-2 bg-white/80 backdrop-blur-sm border border-gray-200 rounded-xl hover:bg-white transition shadow-sm hover:shadow-md"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 bg-white/80 backdrop-blur-sm border border-gray-200 rounded-lg sm:rounded-xl hover:bg-white transition shadow-sm hover:shadow-md text-xs sm:text-sm shrink-0"
               >
-                <ArrowLeft className="h-4 w-4 text-gray-600" />
+                <ArrowLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-gray-600" />
                 <span className="font-medium text-gray-700">Voltar</span>
               </Link>
-              <div>
-                <h1 className="text-4xl font-extrabold text-gray-900 mb-2 tracking-tight">
+              <div className="min-w-0">
+                <h1 className="text-base sm:text-lg md:text-xl lg:text-2xl font-bold text-gray-900 tracking-tight whitespace-nowrap leading-tight">
                   Gestão de Afiliados
                 </h1>
-                <p className="text-lg text-gray-600">
+                <p className="text-xs sm:text-sm text-gray-600 mt-0.5 truncate">
                   Gerencie o programa de afiliados da WEHOSTHERE
                 </p>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <Link
                 href="/dashboard/affiliates"
-                className="inline-flex items-center space-x-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white px-5 py-3 rounded-xl transition shadow-sm hover:shadow-md text-sm font-semibold"
+                className="inline-flex items-center gap-1.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg sm:rounded-xl transition shadow-sm hover:shadow-md text-xs sm:text-sm font-semibold"
               >
-                <Share2 className="h-4 w-4" />
+                <Share2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 <span>Meu Painel de Afiliado</span>
               </Link>
               <button
                 onClick={fetchData}
-                className="inline-flex items-center space-x-2 bg-white/80 backdrop-blur-sm border border-gray-200 px-5 py-3 rounded-xl hover:bg-white transition shadow-sm hover:shadow-md cursor-pointer"
+                className="inline-flex items-center gap-1.5 bg-white/80 backdrop-blur-sm border border-gray-200 px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg sm:rounded-xl hover:bg-white transition shadow-sm hover:shadow-md cursor-pointer text-xs sm:text-sm"
               >
-                <RefreshCw className="h-4 w-4 text-gray-600" />
-                <span className="font-medium text-gray-700 text-sm">Atualizar</span>
+                <RefreshCw className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-gray-600" />
+                <span className="font-medium text-gray-700">Atualizar</span>
               </button>
             </div>
           </div>
         </div>
 
         {/* Tabs */}
-        <div className="bg-white/80 backdrop-blur-xl rounded-2xl shadow-xl border border-white/50 p-2 mb-8">
-          <div className="flex flex-wrap gap-2">
+        <div className="bg-white/80 backdrop-blur-xl rounded-xl sm:rounded-2xl shadow-lg border border-white/50 p-1.5 sm:p-2 mb-4 sm:mb-6">
+          <div className="flex flex-wrap gap-1 sm:gap-1.5 lg:gap-2">
             <button
               onClick={() => setActiveTab('affiliates')}
-              className={`flex-1 sm:flex-none flex items-center justify-center space-x-2 px-6 py-3 rounded-xl transition-all duration-300 font-semibold ${
+              className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 lg:px-5 lg:py-2.5 rounded-lg sm:rounded-xl transition-all duration-300 text-xs sm:text-sm font-semibold whitespace-nowrap ${
                 activeTab === 'affiliates'
-                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg'
+                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md'
                   : 'text-gray-600 hover:bg-gray-100'
               }`}
             >
-              <Users className="h-5 w-5" />
+              <Users className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
               <span>Afiliados</span>
             </button>
             <button
               onClick={() => setActiveTab('commissions')}
-              className={`flex-1 sm:flex-none flex items-center justify-center space-x-2 px-6 py-3 rounded-xl transition-all duration-300 font-semibold ${
+              className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 lg:px-5 lg:py-2.5 rounded-lg sm:rounded-xl transition-all duration-300 text-xs sm:text-sm font-semibold whitespace-nowrap ${
                 activeTab === 'commissions'
-                  ? 'bg-gradient-to-r from-emerald-600 to-green-600 text-white shadow-lg'
+                  ? 'bg-gradient-to-r from-emerald-600 to-green-600 text-white shadow-md'
                   : 'text-gray-600 hover:bg-gray-100'
               }`}
             >
-              <DollarSign className="h-5 w-5" />
+              <DollarSign className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
               <span>Comissões</span>
             </button>
             <button
               onClick={() => setActiveTab('payouts')}
-              className={`flex-1 sm:flex-none flex items-center justify-center space-x-2 px-6 py-3 rounded-xl transition-all duration-300 font-semibold ${
+              className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 lg:px-5 lg:py-2.5 rounded-lg sm:rounded-xl transition-all duration-300 text-xs sm:text-sm font-semibold whitespace-nowrap ${
                 activeTab === 'payouts'
-                  ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-lg'
+                  ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-md'
                   : 'text-gray-600 hover:bg-gray-100'
               }`}
             >
-              <Wallet className="h-5 w-5" />
+              <Wallet className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
               <span>Saques</span>
             </button>
             <button
               onClick={() => setActiveTab('materials')}
-              className={`flex-1 sm:flex-none flex items-center justify-center space-x-2 px-6 py-3 rounded-xl transition-all duration-300 font-semibold ${
+              className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 lg:px-5 lg:py-2.5 rounded-lg sm:rounded-xl transition-all duration-300 text-xs sm:text-sm font-semibold whitespace-nowrap ${
                 activeTab === 'materials'
-                  ? 'bg-gradient-to-r from-amber-600 to-orange-600 text-white shadow-lg'
+                  ? 'bg-gradient-to-r from-amber-600 to-orange-600 text-white shadow-md'
                   : 'text-gray-600 hover:bg-gray-100'
               }`}
             >
-              <ImageIcon className="h-5 w-5" />
+              <ImageIcon className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
               <span>Materiais</span>
             </button>
             <button
               onClick={() => setActiveTab('reports')}
-              className={`flex-1 sm:flex-none flex items-center justify-center space-x-2 px-6 py-3 rounded-xl transition-all duration-300 font-semibold ${
+              className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 lg:px-5 lg:py-2.5 rounded-lg sm:rounded-xl transition-all duration-300 text-xs sm:text-sm font-semibold whitespace-nowrap ${
                 activeTab === 'reports'
-                  ? 'bg-gradient-to-r from-teal-600 to-cyan-600 text-white shadow-lg'
+                  ? 'bg-gradient-to-r from-teal-600 to-cyan-600 text-white shadow-md'
                   : 'text-gray-600 hover:bg-gray-100'
               }`}
             >
-              <TrendingUp className="h-5 w-5" />
+              <TrendingUp className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
               <span>Relatórios</span>
             </button>
             <button
               onClick={() => setActiveTab('consistency')}
-              className={`flex-1 sm:flex-none flex items-center justify-center space-x-2 px-6 py-3 rounded-xl transition-all duration-300 font-semibold ${
+              className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 lg:px-5 lg:py-2.5 rounded-lg sm:rounded-xl transition-all duration-300 text-xs sm:text-sm font-semibold whitespace-nowrap ${
                 activeTab === 'consistency'
-                  ? 'bg-gradient-to-r from-rose-600 to-pink-600 text-white shadow-lg'
+                  ? 'bg-gradient-to-r from-rose-600 to-pink-600 text-white shadow-md'
                   : 'text-gray-600 hover:bg-gray-100'
               }`}
             >
-              <Shield className="h-5 w-5" />
+              <Shield className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
               <span>Consistência</span>
             </button>
             <button
               onClick={() => setActiveTab('migration')}
-              className={`flex-1 sm:flex-none flex items-center justify-center space-x-2 px-6 py-3 rounded-xl transition-all duration-300 font-semibold ${
+              className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 lg:px-5 lg:py-2.5 rounded-lg sm:rounded-xl transition-all duration-300 text-xs sm:text-sm font-semibold whitespace-nowrap ${
                 activeTab === 'migration'
-                  ? 'bg-gradient-to-r from-slate-600 to-gray-700 text-white shadow-lg'
+                  ? 'bg-gradient-to-r from-slate-600 to-gray-700 text-white shadow-md'
                   : 'text-gray-600 hover:bg-gray-100'
               }`}
             >
-              <RefreshCw className="h-5 w-5" />
+              <RefreshCw className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
               <span>Migração</span>
             </button>
           </div>
@@ -942,7 +942,7 @@ export default function AdminAffiliatesPage() {
               </button>
             </div>
           </div>
-          <div className="p-6">
+          <div className="p-4 sm:p-6">
             {loading ? (
               <div className="flex items-center justify-center py-12">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
@@ -953,34 +953,39 @@ export default function AdminAffiliatesPage() {
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-gray-200 text-xs font-semibold text-gray-500 uppercase">
-                      <th className="py-3 pr-4">Utilizador</th>
-                      <th className="py-3 pr-4">Código & Link</th>
-                      <th className="py-3 pr-4">Cliques / Conv.</th>
-                      <th className="py-3 pr-4">Ganhos / Saldo</th>
-                      <th className="py-3 pr-4">Status</th>
-                      <th className="py-3 text-right">Ações</th>
+                    <tr className="border-b border-gray-200 text-[11px] sm:text-xs font-semibold text-gray-500 uppercase whitespace-nowrap">
+                      <th className="py-2.5 sm:py-3 pr-3 sm:pr-4">Utilizador</th>
+                      <th className="py-2.5 sm:py-3 pr-3 sm:pr-4">Código & Link</th>
+                      <th className="py-2.5 sm:py-3 pr-3 sm:pr-4">
+                        Cliques<span className="hidden lg:inline"> / Conv.</span>
+                      </th>
+                      <th className="py-2.5 sm:py-3 pr-3 sm:pr-4">
+                        Ganhos<span className="hidden lg:inline"> / Saldo</span>
+                      </th>
+                      <th className="py-2.5 sm:py-3 pr-3 sm:pr-4">Status</th>
+                      <th className="py-2.5 sm:py-3 text-right">Ações</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-100 text-sm">
+                  <tbody className="divide-y divide-gray-100 text-xs sm:text-sm">
                     {affiliates.map((aff) => (
                       <tr key={aff._id} className="hover:bg-gray-50/70 transition-colors">
-                        <td className="py-3.5 pr-4">
+                        <td className="py-3 sm:py-3.5 pr-3 sm:pr-4">
                           <div className="font-semibold text-gray-900">{aff.userName}</div>
-                          <div className="text-xs text-gray-500">{aff.userEmail}</div>
+                          <div className="text-[11px] sm:text-xs text-gray-500">{aff.userEmail}</div>
                         </td>
-                        <td className="py-3.5 pr-4">
-                          <span className="inline-block font-mono text-xs font-bold bg-blue-50 text-blue-700 px-2 py-0.5 rounded">
+                        <td className="py-3 sm:py-3.5 pr-3 sm:pr-4">
+                          <span className="inline-block font-mono text-[11px] sm:text-xs font-bold bg-blue-50 text-blue-700 px-2 py-0.5 rounded">
                             {aff.affiliateCode}
                           </span>
-                          <div className="text-[11px] text-gray-400 truncate max-w-[200px] mt-0.5">{aff.affiliateLink}</div>
+                          <div className="text-[11px] text-gray-400 truncate max-w-[150px] sm:max-w-[200px] mt-0.5">{aff.affiliateLink}</div>
                         </td>
-                        <td className="py-3.5 pr-4 text-gray-700">
-                          {aff.totalClicks} cliques • {aff.totalConversions} conv.
+                        <td className="py-3 sm:py-3.5 pr-3 sm:pr-4 text-gray-700 whitespace-nowrap">
+                          <span className="font-medium">{aff.totalClicks} cliques</span>
+                          <span className="hidden lg:inline text-gray-500"> • {aff.totalConversions} conv.</span>
                         </td>
-                        <td className="py-3.5 pr-4">
+                        <td className="py-3 sm:py-3.5 pr-3 sm:pr-4 whitespace-nowrap">
                           <div className="font-semibold text-emerald-700">{(aff.totalEarnings || 0).toLocaleString()} MT</div>
-                          <div className="text-xs text-gray-500">Disp: {(aff.availableBalance || 0).toLocaleString()} MT</div>
+                          <div className="hidden lg:block text-xs text-gray-500">Disp: {(aff.availableBalance || 0).toLocaleString()} MT</div>
                         </td>
                         <td className="py-3.5 pr-4">
                           <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
