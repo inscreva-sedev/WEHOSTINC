@@ -2055,12 +2055,12 @@ function CheckoutContent() {
 
                 <div className="mb-4">
                   <div className="text-2xl font-mono font-bold text-gray-800 tracking-wider">
-                    00:{countdown < 10 ? `0${countdown}` : countdown}
+                    {String(Math.floor(countdown / 60)).padStart(2, '0')}:{String(countdown % 60).padStart(2, '0')}
                   </div>
-                  <div className="w-full bg-gray-100 rounded-full h-1.5 mt-2">
+                  <div className="w-full bg-gray-100 rounded-full h-1.5 mt-2 overflow-hidden">
                     <div 
                       className="bg-red-600 h-1.5 rounded-full transition-all duration-1000 ease-linear"
-                      style={{ width: `${(countdown / 60) * 100}%` }}
+                      style={{ width: `${Math.min(100, Math.max(0, (countdown / 120) * 100))}%` }}
                     ></div>
                   </div>
                 </div>
