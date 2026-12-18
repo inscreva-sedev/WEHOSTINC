@@ -2970,7 +2970,7 @@ return (
               <table className="w-full text-left text-[10px] sm:text-xs">
                 <thead className="bg-gray-50 text-gray-500 font-bold uppercase border-b border-gray-200">
                   <tr>
-                    <th className="py-2.5 px-3">Status</th>
+                    <th className="py-2.5 px-3 text-center">Status</th>
                     <th className="py-2.5 px-3">Cliente</th>
                     <th className="py-2.5 px-3">Localização</th>
                     <th className="py-2.5 px-3">Ação Exibida</th>
@@ -2981,15 +2981,20 @@ return (
                 <tbody className="divide-y divide-gray-100">
                   {socialProofs.map((sp) => (
                     <tr key={sp.id} className="hover:bg-purple-50/30 transition">
-                      <td className="py-2.5 px-3">
+                      <td className="py-2.5 px-3 text-center">
                         <button
+                          type="button"
                           onClick={() => handleToggleSocialProof(sp.id)}
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer ${sp.active
-                            ? 'bg-emerald-100 text-emerald-700 border-emerald-300'
-                            : 'bg-gray-100 text-gray-500 border-gray-300'
+                          title={sp.active ? 'Ativa (clique para pausar)' : 'Inativa (clique para ativar)'}
+                          aria-label={sp.active ? 'Ativa' : 'Inativa'}
+                          className={`w-6 h-6 rounded-full border inline-flex items-center justify-center transition cursor-pointer ${sp.active
+                            ? 'bg-emerald-50 border-emerald-300 hover:bg-emerald-100'
+                            : 'bg-red-50 border-red-300 hover:bg-red-100'
                             }`}
                         >
-                          {sp.active ? '🟢 Ativa' : '⚪ Pausada'}
+                          <span
+                            className={`w-2.5 h-2.5 rounded-full ${sp.active ? 'bg-emerald-500' : 'bg-red-500'}`}
+                          />
                         </button>
                       </td>
                       <td className="py-2.5 px-3 font-bold text-gray-900">{sp.userName}</td>
