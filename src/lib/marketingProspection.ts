@@ -239,7 +239,7 @@ export function renderMarketingTemplate(
 export const DEFAULT_PROSPECTION_TEMPLATES: ProspectionTemplate[] = [
   {
     id: 'dezembro_completo',
-    name: 'Campanha Dezembro — E-mail Corporativo, Domínio & Plataformas',
+    name: 'Campanha Dezembro - E-mail Corporativo, Domínio & Plataformas',
     badge: 'Recomendado',
     subject: '{{nome_empresa}}: comece {{ano_proximo}} com e-mail corporativo ({{sugestao_email}})',
     body: `Olá equipa da {{nome_empresa}},
@@ -254,12 +254,12 @@ Na WEHOSTHERE, ajudamos empresas em Moçambique a profissionalizar a sua presen�
 • E-mails corporativos profissionais (geral@, comercial@, financeiro@) com webmail rápido e seguro
 • Desenvolvimento de websites e plataformas digitais à medida para atrair e converter mais clientes
 
-Como estamos em dezembro, preparámos condições especiais de arranque para que a {{nome_empresa}} entre em {{ano_proximo}} com imagem corporativa completa e sem complicações técnicas — tratamos de toda a configuração por vós.
+Como estamos em dezembro, preparámos condições especiais de arranque para que a {{nome_empresa}} entre em {{ano_proximo}} com imagem corporativa completa e sem complicações técnicas - tratamos de toda a configuração por vós.
 
 Podemos enviar-vos uma proposta simples (ou marcar uma chamada de 10 minutos) esta semana? Basta responder a este e-mail.
 
 Com os melhores cumprimentos,
-Equipa Comercial — WEHOSTHERE
+Equipa Comercial - WEHOSTHERE
 https://www.wehosthere.com`,
   },
   {
@@ -273,7 +273,7 @@ Tudo bem?
 
 Reparei que comunicam através de {{email_atual}}. Já consideraram passar para um e-mail corporativo com o vosso próprio domínio, como {{sugestao_email}}?
 
-Na WEHOSTHERE configuramos o domínio, as contas de e-mail corporativo e, caso precisem, o vosso site ou plataforma digital em poucos dias — com suporte local em Moçambique.
+Na WEHOSTHERE configuramos o domínio, as contas de e-mail corporativo e, caso precisem, o vosso site ou plataforma digital em poucos dias - com suporte local em Moçambique.
 
 Se fizer sentido preparar esta melhoria ainda antes de {{ano_proximo}}, respondam a este e-mail com "SIM" e envio os valores e opções sem compromisso.
 
@@ -295,7 +295,7 @@ Sei que dezembro é um mês corrido, por isso só queria confirmar se este tema 
 Fico ao dispor caso queiram ver um orçamento rápido.
 
 Com os melhores cumprimentos,
-Equipa Comercial — WEHOSTHERE
+Equipa Comercial - WEHOSTHERE
 https://www.wehosthere.com`,
   },
 ];

@@ -40,7 +40,7 @@ export async function GET(req: Request) {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cancelamento de Comunicações — WEHOSTHERE</title>
+  <title>Cancelamento de Comunicações - WEHOSTHERE</title>
 </head>
 <body style="font-family:'Segoe UI',Arial,sans-serif;background:#f8fafc;color:#0f172a;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px;">
   <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:20px;max-width:460px;width:100%;padding:32px;text-align:center;box-shadow:0 10px 30px rgba(15,23,42,0.06);">

@@ -161,7 +161,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   const [isImporting, setIsImporting] = useState(false);
 
   // Compositor de Campanha
-  const [campaignName, setCampaignName] = useState('Campanha Dezembro — E-mail Corporativo & Domínios');
+  const [campaignName, setCampaignName] = useState('Campanha Dezembro - E-mail Corporativo & Domínios');
   const [selectedTemplateId, setSelectedTemplateId] = useState(DEFAULT_PROSPECTION_TEMPLATES[0].id);
   const [subject, setSubject] = useState(DEFAULT_PROSPECTION_TEMPLATES[0].subject);
   const [body, setBody] = useState(DEFAULT_PROSPECTION_TEMPLATES[0].body);
@@ -617,43 +617,84 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
         onCancel={() => setIsConfirmOpen(false)}
       />
 
-      {/* Cartões de Resumo */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        <div className="bg-white border border-gray-200/80 rounded-2xl p-4 shadow-2xs">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">Total Leads</span>
-          <p className="text-2xl font-black text-gray-900 mt-1">{stats.total}</p>
-        </div>
-        <div className="bg-white border border-gray-200/80 rounded-2xl p-4 shadow-2xs">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-rose-500">Usam Gmail</span>
-          <p className="text-2xl font-black text-rose-600 mt-1">{stats.gmail}</p>
-        </div>
-        <div className="bg-white border border-gray-200/80 rounded-2xl p-4 shadow-2xs">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-amber-600">Prioridade Alta</span>
-          <p className="text-2xl font-black text-amber-600 mt-1">{stats.alta}</p>
-        </div>
-        <div className="bg-white border border-gray-200/80 rounded-2xl p-4 shadow-2xs">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600">Validados</span>
-          <p className="text-2xl font-black text-blue-600 mt-1">{stats.validado}</p>
-        </div>
-        <div className="bg-white border border-gray-200/80 rounded-2xl p-4 shadow-2xs">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Contactados</span>
-          <p className="text-2xl font-black text-indigo-600 mt-1">{stats.contactado}</p>
-        </div>
-        <div className="bg-white border border-gray-200/80 rounded-2xl p-4 shadow-2xs">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Respostas / Fechos</span>
-          <p className="text-2xl font-black text-emerald-600 mt-1">{stats.respondeu + stats.convertido}</p>
+      {/* HERO TESLA-INSPIRED HEADER */}
+      <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-[#171a20] via-[#1e232b] to-[#0f1115] text-white px-6 py-10 sm:py-12 shadow-sm border border-[#2a2f3a]">
+        <div
+          className="pointer-events-none absolute inset-0 opacity-35"
+          style={{
+            background:
+              'radial-gradient(60% 80% at 50% 0%, rgba(62,106,225,0.45) 0%, rgba(23,26,32,0) 70%)',
+          }}
+        />
+        <div className="relative max-w-2xl mx-auto text-center space-y-4">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-300">
+            WEHOSTHERE · Prospeção B2B
+          </p>
+          <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-white">
+            Domínios, E-mail Corporativo &amp; Plataformas
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-300 max-w-xl mx-auto leading-relaxed">
+            Converta empresas que ainda usam @gmail.com em clientes com imagem profissional, domínio próprio e presença digital completa.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => setSubView('campaign')}
+              className="min-w-[180px] px-6 py-2.5 rounded-md bg-[#3e6ae1] hover:bg-[#3457c0] text-white text-xs sm:text-sm font-medium transition cursor-pointer shadow-xs"
+            >
+              Compor Campanha ({eligibleForCampaign.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSubView('leads');
+                setShowImporter(true);
+              }}
+              className="min-w-[180px] px-6 py-2.5 rounded-md bg-white hover:bg-[#f4f4f4] text-[#171a20] text-xs sm:text-sm font-medium transition cursor-pointer shadow-xs"
+            >
+              Importar Lista
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Sub-navegação */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-gray-200/80 rounded-2xl p-3 shadow-2xs">
-        <div className="flex flex-wrap gap-2">
+      {/* Cartões de Resumo (Estilo Minimalista) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <div className="bg-white border border-gray-200 rounded-lg p-4">
+          <span className="text-[11px] font-medium uppercase tracking-wider text-gray-500">Total Leads</span>
+          <p className="text-2xl font-semibold tabular-nums text-[#171a20] mt-1">{stats.total}</p>
+        </div>
+        <div className="bg-white border border-gray-200 rounded-lg p-4">
+          <span className="text-[11px] font-medium uppercase tracking-wider text-gray-500">Usam Gmail</span>
+          <p className="text-2xl font-semibold tabular-nums text-[#3e6ae1] mt-1">{stats.gmail}</p>
+        </div>
+        <div className="bg-white border border-gray-200 rounded-lg p-4">
+          <span className="text-[11px] font-medium uppercase tracking-wider text-gray-500">Prioridade Alta</span>
+          <p className="text-2xl font-semibold tabular-nums text-[#171a20] mt-1">{stats.alta}</p>
+        </div>
+        <div className="bg-white border border-gray-200 rounded-lg p-4">
+          <span className="text-[11px] font-medium uppercase tracking-wider text-gray-500">Validados</span>
+          <p className="text-2xl font-semibold tabular-nums text-[#171a20] mt-1">{stats.validado}</p>
+        </div>
+        <div className="bg-white border border-gray-200 rounded-lg p-4">
+          <span className="text-[11px] font-medium uppercase tracking-wider text-gray-500">Contactados</span>
+          <p className="text-2xl font-semibold tabular-nums text-[#171a20] mt-1">{stats.contactado}</p>
+        </div>
+        <div className="bg-white border border-gray-200 rounded-lg p-4">
+          <span className="text-[11px] font-medium uppercase tracking-wider text-gray-500">Respostas / Fechos</span>
+          <p className="text-2xl font-semibold tabular-nums text-emerald-600 mt-1">{stats.respondeu + stats.convertido}</p>
+        </div>
+      </div>
+
+      {/* Sub-navegação Minimalista */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-gray-200 rounded-lg p-2.5">
+        <div className="flex flex-wrap gap-1.5">
           <button
             onClick={() => setSubView('leads')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
+            className={`px-4 py-2 rounded-md text-xs font-medium flex items-center gap-2 transition cursor-pointer ${
               subView === 'leads'
-                ? 'bg-blue-600 text-white shadow-xs'
-                : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
+                ? 'bg-[#171a20] text-white'
+                : 'bg-transparent text-[#393c41] hover:bg-[#f4f4f4]'
             }`}
           >
             <Building2 className="w-4 h-4" />
@@ -661,21 +702,21 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
           </button>
           <button
             onClick={() => setSubView('campaign')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
+            className={`px-4 py-2 rounded-md text-xs font-medium flex items-center gap-2 transition cursor-pointer ${
               subView === 'campaign'
-                ? 'bg-blue-600 text-white shadow-xs'
-                : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
+                ? 'bg-[#171a20] text-white'
+                : 'bg-transparent text-[#393c41] hover:bg-[#f4f4f4]'
             }`}
           >
             <Send className="w-4 h-4" />
-            Compor & Disparar ({eligibleForCampaign.length})
+            Compor &amp; Disparar ({eligibleForCampaign.length})
           </button>
           <button
             onClick={() => setSubView('history')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
+            className={`px-4 py-2 rounded-md text-xs font-medium flex items-center gap-2 transition cursor-pointer ${
               subView === 'history'
-                ? 'bg-blue-600 text-white shadow-xs'
-                : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
+                ? 'bg-[#171a20] text-white'
+                : 'bg-transparent text-[#393c41] hover:bg-[#f4f4f4]'
             }`}
           >
             <History className="w-4 h-4" />
@@ -687,19 +728,19 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
           <button
             onClick={() => handleExportCsv('responses')}
             disabled={isExporting}
-            className="px-3.5 py-2 rounded-xl bg-white hover:bg-gray-50 disabled:opacity-50 text-gray-800 border border-gray-200 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+            className="px-3.5 py-2 rounded-md bg-[#f4f4f4] hover:bg-gray-200 disabled:opacity-50 text-[#171a20] text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
             title="Exportar empresas que responderam ou converteram em CSV (Excel)"
           >
-            <Download className="w-3.5 h-3.5 text-emerald-600" />
+            <Download className="w-3.5 h-3.5 text-[#3e6ae1]" />
             Relatório de Respostas ({stats.respondeu + stats.convertido})
           </button>
           <button
             onClick={() => handleExportCsv('filtered')}
             disabled={isExporting}
-            className="px-3.5 py-2 rounded-xl bg-white hover:bg-gray-50 disabled:opacity-50 text-gray-700 border border-gray-200 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+            className="px-3.5 py-2 rounded-md bg-[#f4f4f4] hover:bg-gray-200 disabled:opacity-50 text-[#171a20] text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
             title="Exportar lista atual com filtros aplicados em CSV"
           >
-            <Download className="w-3.5 h-3.5 text-blue-600" />
+            <Download className="w-3.5 h-3.5 text-[#393c41]" />
             Exportar CSV
           </button>
           <button
@@ -707,14 +748,14 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
               setSubView('leads');
               setShowImporter((v) => !v);
             }}
-            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+            className="px-3.5 py-2 rounded-md bg-[#3e6ae1] hover:bg-[#3457c0] text-white text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" />
             Importar Lista
           </button>
           <button
             onClick={loadAll}
-            className="p-2 rounded-xl bg-gray-50 hover:bg-gray-100 text-gray-600 border border-gray-200 transition cursor-pointer"
+            className="p-2 rounded-md bg-[#f4f4f4] hover:bg-gray-200 text-[#171a20] transition cursor-pointer"
             title="Recarregar leads"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -806,7 +847,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
           )}
 
           {/* Barra de Filtros e Ações em Massa */}
-          <div className="bg-white border border-gray-200/80 rounded-3xl p-5 shadow-xs space-y-4">
+          <div className="bg-white border border-gray-200 rounded-xl p-5 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               <div className="relative lg:col-span-2">
                 <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -1268,7 +1309,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
               type="button"
               onClick={() => setIsConfirmOpen(true)}
               disabled={isSendingCampaign || eligibleForCampaign.length === 0}
-              className="w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm cursor-pointer transition"
+              className="w-full py-3 rounded-md bg-[#3e6ae1] hover:bg-[#3457c0] disabled:opacity-50 text-white font-medium text-sm flex items-center justify-center gap-2 cursor-pointer transition"
             >
               <Send className="w-4 h-4" />
               {isSendingCampaign
@@ -1401,7 +1442,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                   <div className="flex flex-wrap items-center gap-3 text-[11px] text-gray-400">
                     <span className="inline-flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5" />
-                      {camp.sentAt ? new Date(camp.sentAt).toLocaleString('pt-PT') : '—'}
+                      {camp.sentAt ? new Date(camp.sentAt).toLocaleString('pt-PT') : '-'}
                     </span>
                     {camp.attachments && camp.attachments.length > 0 && (
                       <span className="inline-flex items-center gap-1 text-blue-600 font-semibold">
