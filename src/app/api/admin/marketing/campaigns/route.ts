@@ -298,11 +298,12 @@ export async function POST(req: Request) {
           sentCount++;
           sentLeadEmails.push(lead.email);
 
+          const shouldMarkContacted = lead.status !== 'convertido' && lead.status !== 'respondeu';
           await MarketingLead.updateOne(
             { _id: lead._id },
             {
               $set: {
-                status: 'contactado',
+                ...(shouldMarkContacted ? { status: 'contactado' } : {}),
                 lastContactedAt: new Date(),
               },
               $inc: { contactCount: 1 },

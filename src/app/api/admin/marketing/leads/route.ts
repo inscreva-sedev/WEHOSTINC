@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/serverAuth';
 import { connectDB } from '@/lib/mongodb';
 import MarketingLead from '@/lib/models/MarketingLead';
+import UserModel from '@/lib/models/User';
 import {
   detectEmailProvider,
   inferCommercialPriority,
@@ -16,7 +17,53 @@ export async function GET(req: Request) {
 
   try {
     await connectDB();
-    const leads = await MarketingLead.find({}).sort({ createdAt: -1 }).lean();
+    let leads = await MarketingLead.find({}).sort({ createdAt: -1 }).lean() as any[];
+
+    // Sincronizar automaticamente leads cujo e-mail já existe como conta registada em UserModel
+    const candidateEmails = leads
+      .filter((l) => l.status !== 'convertido' && l.status !== 'opt_out')
+      .map((l) => String(l.email || '').toLowerCase().trim())
+      .filter(Boolean);
+
+    if (candidateEmails.length > 0) {
+      const existingUsers = await UserModel.find({ email: { $in: candidateEmails } })
+        .select('email name createdAt')
+        .lean() as any[];
+
+      if (existingUsers.length > 0) {
+        const userMap = new Map<string, any>();
+        for (const u of existingUsers) {
+          userMap.set(String(u.email || '').toLowerCase().trim(), u);
+        }
+
+        const now = new Date();
+        for (const lead of leads) {
+          const matchedUser = userMap.get(String(lead.email || '').toLowerCase().trim());
+          if (matchedUser && lead.status !== 'convertido' && lead.status !== 'opt_out') {
+            const noteLine = `[Conta identificada]: Já possui conta na WEHOSTHERE (${matchedUser.name || lead.email}).`;
+            const nextNotes = lead.notes && String(lead.notes).includes('[Conta identificada]')
+              ? lead.notes
+              : lead.notes
+              ? `${lead.notes}\n${noteLine}`
+              : noteLine;
+
+            await MarketingLead.updateOne(
+              { _id: lead._id },
+              {
+                $set: {
+                  status: 'convertido',
+                  convertedAt: lead.convertedAt || matchedUser.createdAt || now,
+                  notes: nextNotes,
+                },
+                $addToSet: { tags: 'cliente-registado' },
+              }
+            );
+            lead.status = 'convertido';
+            lead.notes = nextNotes;
+          }
+        }
+      }
+    }
 
     const priorityRank: Record<string, number> = { alta: 0, media: 1, baixa: 2 };
     leads.sort((a: any, b: any) => {
@@ -105,8 +152,10 @@ export async function POST(req: Request) {
             await MarketingLead.updateOne({ _id: existing._id }, updateFields);
           }
         } else {
+          const existingUser = await UserModel.findOne({ email: item.email }).select('email name createdAt').lean() as any;
           const tags = [importTag];
           if (item.emailProvider === 'gmail') tags.push('usa-gmail');
+          if (existingUser) tags.push('cliente-registado');
 
           await MarketingLead.create({
             companyName: item.companyName,
@@ -114,7 +163,9 @@ export async function POST(req: Request) {
             contactName: item.contactName,
             sector: item.sector,
             priority: item.priority,
-            status: initialStatus,
+            status: existingUser ? 'convertido' : initialStatus,
+            convertedAt: existingUser ? (existingUser.createdAt || new Date()) : null,
+            notes: existingUser ? `[Conta identificada]: Já possui conta na WEHOSTHERE (${existingUser.name || item.email}).` : '',
             emailProvider: item.emailProvider,
             suggestedDomain: item.suggestedDomain,
             suggestedEmail: item.suggestedEmail,
