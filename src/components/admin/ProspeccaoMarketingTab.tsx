@@ -1,0 +1,1434 @@
+'use client';
+
+import { useState, useEffect, useMemo } from 'react';
+import {
+  Building2,
+  Upload,
+  Send,
+  Sparkles,
+  Search,
+  CheckCircle2,
+  XCircle,
+  Trash2,
+  RefreshCw,
+  Mail,
+  Eye,
+  ShieldCheck,
+  Clock,
+  AlertTriangle,
+  History,
+  CheckSquare,
+  FileUp,
+  Paperclip,
+  ExternalLink,
+  Download,
+  MessageSquareText,
+} from 'lucide-react';
+import ConfirmModal from '@/components/ConfirmModal';
+import {
+  DEFAULT_PROSPECTION_TEMPLATES,
+  LeadPriority,
+  LeadStatus,
+  parseLeadsText,
+  renderMarketingTemplate,
+} from '@/lib/marketingProspection';
+
+interface MarketingLeadRecord {
+  _id: string;
+  companyName: string;
+  email: string;
+  contactName?: string;
+  sector: string;
+  priority: LeadPriority;
+  status: LeadStatus;
+  emailProvider: string;
+  suggestedDomain: string;
+  suggestedEmail: string;
+  tags: string[];
+  notes?: string;
+  contactCount?: number;
+  lastContactedAt?: string | null;
+  createdAt?: string;
+}
+
+interface MarketingCampaignRecord {
+  _id: string;
+  name: string;
+  subject: string;
+  status: string;
+  totalRecipients: number;
+  sentCount: number;
+  failedCount: number;
+  skippedCount: number;
+  attachments?: string[];
+  failedDetails?: { email: string; error: string }[];
+  sentAt?: string;
+  createdAt?: string;
+}
+
+interface MarketingAttachmentItem {
+  filename: string;
+  sizeBytes: number;
+  sizeLabel: string;
+  publicUrl: string;
+  category: string;
+  description: string;
+}
+
+interface Props {
+  onToast: (toast: { message: string; type: 'success' | 'error' }) => void;
+  onRefreshParent?: () => void;
+}
+
+const STATUS_LABELS: Record<LeadStatus, { label: string; className: string }> = {
+  aguarda_validacao: {
+    label: 'Aguarda validação',
+    className: 'bg-amber-50 text-amber-700 border-amber-200',
+  },
+  validado: {
+    label: 'Validado',
+    className: 'bg-blue-50 text-blue-700 border-blue-200',
+  },
+  contactado: {
+    label: 'Contactado',
+    className: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  },
+  respondeu: {
+    label: 'Respondeu',
+    className: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  },
+  convertido: {
+    label: 'Convertido',
+    className: 'bg-green-100 text-green-800 border-green-300',
+  },
+  opt_out: {
+    label: 'Opt-out',
+    className: 'bg-rose-50 text-rose-700 border-rose-200',
+  },
+};
+
+const PRIORITY_LABELS: Record<LeadPriority, { label: string; className: string }> = {
+  alta: { label: 'Alta', className: 'bg-rose-50 text-rose-700 border-rose-200' },
+  media: { label: 'Média', className: 'bg-slate-100 text-slate-700 border-slate-200' },
+  baixa: { label: 'Baixa', className: 'bg-gray-50 text-gray-500 border-gray-200' },
+};
+
+const VARIABLE_CHIPS = [
+  '{{nome_empresa}}',
+  '{{email_atual}}',
+  '{{sector}}',
+  '{{sugestao_dominio}}',
+  '{{sugestao_email}}',
+  '{{ano_proximo}}',
+];
+
+export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Props) {
+  const [subView, setSubView] = useState<'leads' | 'campaign' | 'history'>('leads');
+  const [loading, setLoading] = useState(true);
+
+  const [leads, setLeads] = useState<MarketingLeadRecord[]>([]);
+  const [sectors, setSectors] = useState<string[]>([]);
+  const [stats, setStats] = useState({
+    total: 0,
+    gmail: 0,
+    alta: 0,
+    aguarda_validacao: 0,
+    validado: 0,
+    contactado: 0,
+    respondeu: 0,
+    convertido: 0,
+    opt_out: 0,
+  });
+  const [campaigns, setCampaigns] = useState<MarketingCampaignRecord[]>([]);
+  const [availableAttachments, setAvailableAttachments] = useState<MarketingAttachmentItem[]>([]);
+  const [selectedAttachments, setSelectedAttachments] = useState<string[]>([]);
+
+  // Filtros da tabela de leads
+  const [search, setSearch] = useState('');
+  const [sectorFilter, setSectorFilter] = useState('all');
+  const [priorityFilter, setPriorityFilter] = useState<'all' | LeadPriority>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | LeadStatus>('all');
+  const [onlyGmail, setOnlyGmail] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  // Importador de lista
+  const [showImporter, setShowImporter] = useState(false);
+  const [rawImportText, setRawImportText] = useState('');
+  const [importTag, setImportTag] = useState('dezembro-2026');
+  const [importInitialStatus, setImportInitialStatus] = useState<'aguarda_validacao' | 'validado'>(
+    'aguarda_validacao'
+  );
+  const [isImporting, setIsImporting] = useState(false);
+
+  // Compositor de Campanha
+  const [campaignName, setCampaignName] = useState('Campanha Dezembro — E-mail Corporativo & Domínios');
+  const [selectedTemplateId, setSelectedTemplateId] = useState(DEFAULT_PROSPECTION_TEMPLATES[0].id);
+  const [subject, setSubject] = useState(DEFAULT_PROSPECTION_TEMPLATES[0].subject);
+  const [body, setBody] = useState(DEFAULT_PROSPECTION_TEMPLATES[0].body);
+  const [fromName, setFromName] = useState('WEHOSTHERE Comercial');
+  const [replyTo, setReplyTo] = useState('');
+  const [delayMs, setDelayMs] = useState(800);
+  const [skipAlreadyContacted, setSkipAlreadyContacted] = useState(true);
+  const [previewLeadId, setPreviewLeadId] = useState('');
+  const [testEmail, setTestEmail] = useState('');
+  const [isSendingTest, setIsSendingTest] = useState(false);
+  const [isSendingCampaign, setIsSendingCampaign] = useState(false);
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  const [editingNoteLead, setEditingNoteLead] = useState<MarketingLeadRecord | null>(null);
+  const [noteDraft, setNoteDraft] = useState('');
+  const [isExporting, setIsExporting] = useState(false);
+
+  const loadAll = async () => {
+    setLoading(true);
+    try {
+      const [leadsRes, campRes, attRes] = await Promise.all([
+        fetch('/api/admin/marketing/leads'),
+        fetch('/api/admin/marketing/campaigns'),
+        fetch('/api/admin/marketing/attachments'),
+      ]);
+
+      if (leadsRes.ok) {
+        const data = await leadsRes.json();
+        if (data.success) {
+          setLeads(data.leads || []);
+          setSectors(data.sectors || []);
+          if (data.stats) setStats(data.stats);
+        }
+      }
+      if (campRes.ok) {
+        const cData = await campRes.json();
+        if (cData.success) {
+          setCampaigns(cData.campaigns || []);
+        }
+      }
+      if (attRes.ok) {
+        const aData = await attRes.json();
+        if (aData.success) {
+          const items: MarketingAttachmentItem[] = aData.attachments || [];
+          setAvailableAttachments(items);
+          setSelectedAttachments((prev) =>
+            prev.length === 0 ? items.map((i) => i.filename) : prev.filter((name) => items.some((i) => i.filename === name))
+          );
+        }
+      }
+    } catch (err) {
+      console.error('Erro ao carregar dados de prospeção:', err);
+      onToast({ message: 'Erro ao carregar leads de marketing.', type: 'error' });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadAll();
+  }, []);
+
+  const parsedPreview = useMemo(() => {
+    if (!rawImportText.trim()) return { leads: [], duplicatesRemoved: 0, skippedLines: 0 };
+    return parseLeadsText(rawImportText);
+  }, [rawImportText]);
+
+  const filteredLeads = useMemo(() => {
+    return leads.filter((lead) => {
+      if (sectorFilter !== 'all' && lead.sector !== sectorFilter) return false;
+      if (priorityFilter !== 'all' && lead.priority !== priorityFilter) return false;
+      if (statusFilter !== 'all' && lead.status !== statusFilter) return false;
+      if (onlyGmail && lead.emailProvider !== 'gmail') return false;
+      if (search.trim()) {
+        const q = search.toLowerCase();
+        const hit =
+          lead.companyName.toLowerCase().includes(q) ||
+          lead.email.toLowerCase().includes(q) ||
+          (lead.sector || '').toLowerCase().includes(q) ||
+          (lead.suggestedDomain || '').toLowerCase().includes(q);
+        if (!hit) return false;
+      }
+      return true;
+    });
+  }, [leads, sectorFilter, priorityFilter, statusFilter, onlyGmail, search]);
+
+  const selectedLeads = useMemo(() => {
+    const set = new Set(selectedIds);
+    return leads.filter((l) => set.has(l._id));
+  }, [leads, selectedIds]);
+
+  const eligibleForCampaign = useMemo(() => {
+    const base = selectedLeads.length > 0 ? selectedLeads : filteredLeads;
+    return base.filter((l) => {
+      if (l.status === 'opt_out') return false;
+      if (
+        skipAlreadyContacted &&
+        (l.status === 'contactado' || l.status === 'respondeu' || l.status === 'convertido')
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [selectedLeads, filteredLeads, skipAlreadyContacted]);
+
+  const previewLead = useMemo(() => {
+    if (previewLeadId) {
+      const found = leads.find((l) => l._id === previewLeadId);
+      if (found) return found;
+    }
+    return (
+      eligibleForCampaign[0] ||
+      leads[0] || {
+        _id: 'demo',
+        companyName: 'ARTSOFT Tecnologia e Inovação',
+        email: 'artsoftmoz@gmail.com',
+        sector: 'Tecnologia',
+        priority: 'alta' as LeadPriority,
+        status: 'validado' as LeadStatus,
+        emailProvider: 'gmail',
+        suggestedDomain: 'artsoft.co.mz',
+        suggestedEmail: 'geral@artsoft.co.mz',
+        tags: [],
+      }
+    );
+  }, [previewLeadId, eligibleForCampaign, leads]);
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      setRawImportText(text);
+    } catch {
+      onToast({ message: 'Não foi possível ler o ficheiro selecionado.', type: 'error' });
+    }
+  };
+
+  const handleImportLeads = async () => {
+    if (!rawImportText.trim()) {
+      onToast({ message: 'Cole a lista de contactos antes de importar.', type: 'error' });
+      return;
+    }
+    setIsImporting(true);
+    try {
+      const res = await fetch('/api/admin/marketing/leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'import_text',
+          rawText: rawImportText,
+          tag: importTag,
+          defaultStatus: importInitialStatus,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        const s = data.summary;
+        onToast({
+          message: `Importação concluída: ${s.inserted} novos leads adicionados (${s.existing} já existiam).`,
+          type: 'success',
+        });
+        setRawImportText('');
+        setShowImporter(false);
+        await loadAll();
+      } else {
+        onToast({ message: data.error || 'Erro ao importar leads.', type: 'error' });
+      }
+    } catch {
+      onToast({ message: 'Erro de comunicação ao importar leads.', type: 'error' });
+    } finally {
+      setIsImporting(false);
+    }
+  };
+
+  const handleUpdateLeadField = async (
+    id: string,
+    updates: Partial<Pick<MarketingLeadRecord, 'status' | 'priority' | 'suggestedDomain' | 'suggestedEmail' | 'notes'>>
+  ) => {
+    try {
+      const res = await fetch('/api/admin/marketing/leads', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, ...updates }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setLeads((prev) => prev.map((l) => (l._id === id ? { ...l, ...updates } : l)));
+        return true;
+      } else {
+        onToast({ message: data.error || 'Erro ao atualizar lead.', type: 'error' });
+        return false;
+      }
+    } catch {
+      onToast({ message: 'Erro ao atualizar lead.', type: 'error' });
+      return false;
+    }
+  };
+
+  const handleSaveNote = async () => {
+    if (!editingNoteLead) return;
+    const ok = await handleUpdateLeadField(editingNoteLead._id, { notes: noteDraft.trim() });
+    if (ok) {
+      onToast({ message: `Observação guardada para ${editingNoteLead.companyName}.`, type: 'success' });
+      setEditingNoteLead(null);
+      setNoteDraft('');
+    }
+  };
+
+  const handleExportCsv = async (scope: 'responses' | 'filtered') => {
+    setIsExporting(true);
+    try {
+      const params = new URLSearchParams();
+      params.set('scope', scope === 'responses' ? 'responses' : 'all');
+      if (scope === 'filtered') {
+        if (statusFilter !== 'all') params.set('status', statusFilter);
+        if (priorityFilter !== 'all') params.set('priority', priorityFilter);
+        if (sectorFilter !== 'all') params.set('sector', sectorFilter);
+        if (onlyGmail) params.set('onlyGmail', 'true');
+      }
+
+      const res = await fetch(`/api/admin/marketing/export?${params.toString()}`);
+      if (!res.ok) {
+        onToast({ message: 'Erro ao exportar relatório CSV.', type: 'error' });
+        return;
+      }
+
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const dateStamp = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download =
+        scope === 'responses'
+          ? `relatorio-respostas-prospeccao-${dateStamp}.csv`
+          : `base-prospeccao-wehosthere-${dateStamp}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+
+      onToast({
+        message:
+          scope === 'responses'
+            ? 'Relatório de respostas e conversões exportado com sucesso!'
+            : 'Lista filtrada exportada em CSV com sucesso!',
+        type: 'success',
+      });
+    } catch {
+      onToast({ message: 'Falha ao transferir o ficheiro CSV.', type: 'error' });
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleBulkStatusUpdate = async (newStatus: LeadStatus) => {
+    if (selectedIds.length === 0) return;
+    try {
+      const res = await fetch('/api/admin/marketing/leads', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: selectedIds, status: newStatus }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        onToast({
+          message: `${selectedIds.length} empresas atualizadas para "${STATUS_LABELS[newStatus].label}".`,
+          type: 'success',
+        });
+        await loadAll();
+      }
+    } catch {
+      onToast({ message: 'Erro ao atualizar estado em massa.', type: 'error' });
+    }
+  };
+
+  const handleDeleteLeads = async (ids: string[]) => {
+    if (ids.length === 0) return;
+    try {
+      const res = await fetch('/api/admin/marketing/leads', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setSelectedIds((prev) => prev.filter((id) => !ids.includes(id)));
+        onToast({ message: `${data.deleted} lead(s) removido(s).`, type: 'success' });
+        await loadAll();
+      }
+    } catch {
+      onToast({ message: 'Erro ao remover lead(s).', type: 'error' });
+    }
+  };
+
+  const toggleSelectAllFiltered = () => {
+    const filteredIds = filteredLeads.map((l) => l._id);
+    const allSelected = filteredIds.length > 0 && filteredIds.every((id) => selectedIds.includes(id));
+    if (allSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !filteredIds.includes(id)));
+    } else {
+      setSelectedIds(Array.from(new Set([...selectedIds, ...filteredIds])));
+    }
+  };
+
+  const handleSelectTemplate = (templateId: string) => {
+    setSelectedTemplateId(templateId);
+    const found = DEFAULT_PROSPECTION_TEMPLATES.find((t) => t.id === templateId);
+    if (found) {
+      setSubject(found.subject);
+      setBody(found.body);
+    }
+  };
+
+  const handleSendTest = async () => {
+    if (!testEmail.trim() || !testEmail.includes('@')) {
+      onToast({ message: 'Indique o seu e-mail para receber o teste.', type: 'error' });
+      return;
+    }
+    setIsSendingTest(true);
+    try {
+      const res = await fetch('/api/admin/marketing/campaigns', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'send_test',
+          testEmail: testEmail.trim(),
+          subject,
+          body,
+          fromName,
+          replyTo,
+          sampleLead: previewLead,
+          attachmentFilenames: selectedAttachments,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        onToast({ message: data.message || 'E-mail de teste enviado!', type: 'success' });
+      } else {
+        onToast({ message: data.error || 'Falha ao enviar teste.', type: 'error' });
+      }
+    } catch {
+      onToast({ message: 'Erro de rede ao enviar teste.', type: 'error' });
+    } finally {
+      setIsSendingTest(false);
+    }
+  };
+
+  const handleSendCampaign = async () => {
+    setIsConfirmOpen(false);
+    if (eligibleForCampaign.length === 0) {
+      onToast({ message: 'Não há leads elegíveis para esta campanha.', type: 'error' });
+      return;
+    }
+
+    setIsSendingCampaign(true);
+    try {
+      const res = await fetch('/api/admin/marketing/campaigns', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'send_campaign',
+          name: campaignName,
+          subject,
+          body,
+          leadIds: eligibleForCampaign.map((l) => l._id),
+          fromName,
+          replyTo,
+          delayMs,
+          skipAlreadyContacted,
+          attachmentFilenames: selectedAttachments,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        const s = data.summary;
+        onToast({
+          message: `Campanha concluída: ${s.sent} enviados, ${s.failed} falhas, ${s.skipped} ignorados.`,
+          type: s.failed > 0 && s.sent === 0 ? 'error' : 'success',
+        });
+        setSelectedIds([]);
+        await loadAll();
+        onRefreshParent?.();
+        setSubView('history');
+      } else {
+        onToast({ message: data.error || 'Erro ao disparar campanha.', type: 'error' });
+      }
+    } catch {
+      onToast({ message: 'Erro de ligação durante o disparo da campanha.', type: 'error' });
+    } finally {
+      setIsSendingCampaign(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Modal de Observação / Resposta do Lead */}
+      {editingNoteLead && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white border border-gray-100 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
+                  <MessageSquareText className="w-4 h-4 text-blue-600" />
+                  Nota / Resposta Comercial
+                </h3>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  {editingNoteLead.companyName} ({editingNoteLead.email})
+                </p>
+              </div>
+              <button
+                onClick={() => setEditingNoteLead(null)}
+                className="text-gray-400 hover:text-gray-600 p-1 rounded-full hover:bg-gray-100 cursor-pointer"
+              >
+                <XCircle className="w-5 h-5" />
+              </button>
+            </div>
+
+            <textarea
+              rows={4}
+              value={noteDraft}
+              onChange={(e) => setNoteDraft(e.target.value)}
+              placeholder="Ex.: Respondeu interessada em 5 contas de e-mail corporativo + domínio .co.mz. Pediu orçamento para segunda-feira."
+              className="w-full bg-gray-50 border border-gray-200 rounded-2xl p-3.5 text-xs text-gray-800 focus:bg-white focus:outline-none focus:border-blue-500"
+            />
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingNoteLead(null)}
+                className="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveNote}
+                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+              >
+                Guardar Nota
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ConfirmModal
+        isOpen={isConfirmOpen}
+        title="Confirmar Disparo de Campanha B2B"
+        message={`Vai enviar e-mails personalizados para ${eligibleForCampaign.length} empresa(s) com ${selectedAttachments.length} anexo(s) PDF e intervalo seguro de ${delayMs}ms entre cada envio. Leads com opt-out são ignorados automaticamente. Deseja continuar?`}
+        confirmText="Sim, Iniciar Disparo"
+        cancelText="Cancelar"
+        onConfirm={handleSendCampaign}
+        onCancel={() => setIsConfirmOpen(false)}
+      />
+
+      {/* Cartões de Resumo */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div className="bg-white border border-gray-200/80 rounded-2xl p-4 shadow-2xs">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">Total Leads</span>
+          <p className="text-2xl font-black text-gray-900 mt-1">{stats.total}</p>
+        </div>
+        <div className="bg-white border border-gray-200/80 rounded-2xl p-4 shadow-2xs">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-rose-500">Usam Gmail</span>
+          <p className="text-2xl font-black text-rose-600 mt-1">{stats.gmail}</p>
+        </div>
+        <div className="bg-white border border-gray-200/80 rounded-2xl p-4 shadow-2xs">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-amber-600">Prioridade Alta</span>
+          <p className="text-2xl font-black text-amber-600 mt-1">{stats.alta}</p>
+        </div>
+        <div className="bg-white border border-gray-200/80 rounded-2xl p-4 shadow-2xs">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600">Validados</span>
+          <p className="text-2xl font-black text-blue-600 mt-1">{stats.validado}</p>
+        </div>
+        <div className="bg-white border border-gray-200/80 rounded-2xl p-4 shadow-2xs">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Contactados</span>
+          <p className="text-2xl font-black text-indigo-600 mt-1">{stats.contactado}</p>
+        </div>
+        <div className="bg-white border border-gray-200/80 rounded-2xl p-4 shadow-2xs">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Respostas / Fechos</span>
+          <p className="text-2xl font-black text-emerald-600 mt-1">{stats.respondeu + stats.convertido}</p>
+        </div>
+      </div>
+
+      {/* Sub-navegação */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-gray-200/80 rounded-2xl p-3 shadow-2xs">
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => setSubView('leads')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
+              subView === 'leads'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
+            }`}
+          >
+            <Building2 className="w-4 h-4" />
+            Base de Empresas ({leads.length})
+          </button>
+          <button
+            onClick={() => setSubView('campaign')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
+              subView === 'campaign'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
+            }`}
+          >
+            <Send className="w-4 h-4" />
+            Compor & Disparar ({eligibleForCampaign.length})
+          </button>
+          <button
+            onClick={() => setSubView('history')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
+              subView === 'history'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
+            }`}
+          >
+            <History className="w-4 h-4" />
+            Campanhas Enviadas ({campaigns.length})
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => handleExportCsv('responses')}
+            disabled={isExporting}
+            className="px-3.5 py-2 rounded-xl bg-white hover:bg-gray-50 disabled:opacity-50 text-gray-800 border border-gray-200 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+            title="Exportar empresas que responderam ou converteram em CSV (Excel)"
+          >
+            <Download className="w-3.5 h-3.5 text-emerald-600" />
+            Relatório de Respostas ({stats.respondeu + stats.convertido})
+          </button>
+          <button
+            onClick={() => handleExportCsv('filtered')}
+            disabled={isExporting}
+            className="px-3.5 py-2 rounded-xl bg-white hover:bg-gray-50 disabled:opacity-50 text-gray-700 border border-gray-200 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+            title="Exportar lista atual com filtros aplicados em CSV"
+          >
+            <Download className="w-3.5 h-3.5 text-blue-600" />
+            Exportar CSV
+          </button>
+          <button
+            onClick={() => {
+              setSubView('leads');
+              setShowImporter((v) => !v);
+            }}
+            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            Importar Lista
+          </button>
+          <button
+            onClick={loadAll}
+            className="p-2 rounded-xl bg-gray-50 hover:bg-gray-100 text-gray-600 border border-gray-200 transition cursor-pointer"
+            title="Recarregar leads"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+        </div>
+      </div>
+
+      {/* SUB-VISTA 1: BASE DE EMPRESAS */}
+      {subView === 'leads' && (
+        <div className="space-y-5">
+          {/* Painel de Importação */}
+          {(showImporter || leads.length === 0) && (
+            <div className="bg-white border border-emerald-200 rounded-3xl p-6 shadow-xs space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
+                <div>
+                  <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
+                    <Upload className="w-4 h-4 text-emerald-600" />
+                    Importar Lista de Empresas (Colar Tabela ou CSV)
+                  </h3>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Suporta diretamente o formato <code className="bg-gray-100 px-1.5 py-0.5 rounded">Nº | Empresa | E-mail | Sector</code>, CSV ou um e-mail por linha. Duplicados são removidos automaticamente.
+                  </p>
+                </div>
+                <label className="px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition">
+                  <FileUp className="w-3.5 h-3.5" />
+                  Carregar CSV / TXT
+                  <input type="file" accept=".csv,.txt,.tsv" onChange={handleFileUpload} className="hidden" />
+                </label>
+              </div>
+
+              <textarea
+                rows={7}
+                value={rawImportText}
+                onChange={(e) => setRawImportText(e.target.value)}
+                placeholder={'Cole aqui a sua lista de empresas, por exemplo:\n01\tARTSOFT Tecnologia e Inovação\tartsoftmoz@gmail.com\tTecnologia\n02\tFilipe Soluções Digitais\tfliptembe@gmail.com\tTecnologia'}
+                className="w-full bg-gray-50 border border-gray-200 rounded-2xl p-4 text-xs font-mono text-gray-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-500 mb-1">Etiqueta da Lista</label>
+                    <input
+                      type="text"
+                      value={importTag}
+                      onChange={(e) => setImportTag(e.target.value)}
+                      className="bg-gray-50 border border-gray-200 rounded-xl px-3 py-1.5 text-xs font-semibold text-gray-800 w-40"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-500 mb-1">Estado Inicial</label>
+                    <select
+                      value={importInitialStatus}
+                      onChange={(e) => setImportInitialStatus(e.target.value as 'aguarda_validacao' | 'validado')}
+                      className="bg-gray-50 border border-gray-200 rounded-xl px-3 py-1.5 text-xs font-semibold text-gray-800"
+                    >
+                      <option value="aguarda_validacao">Aguarda validação</option>
+                      <option value="validado">Já validado</option>
+                    </select>
+                  </div>
+                  {rawImportText.trim() && (
+                    <div className="text-xs bg-emerald-50 border border-emerald-200 text-emerald-800 px-3 py-2 rounded-xl font-semibold">
+                      Detetados: <strong>{parsedPreview.leads.length}</strong> contactos válidos
+                      {parsedPreview.duplicatesRemoved > 0 && ` • ${parsedPreview.duplicatesRemoved} duplicados ignorados`}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {leads.length > 0 && (
+                    <button
+                      onClick={() => setShowImporter(false)}
+                      className="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold cursor-pointer"
+                    >
+                      Fechar
+                    </button>
+                  )}
+                  <button
+                    onClick={handleImportLeads}
+                    disabled={isImporting || parsedPreview.leads.length === 0}
+                    className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-2 cursor-pointer transition"
+                  >
+                    <Upload className="w-4 h-4" />
+                    {isImporting ? 'A importar...' : `Importar ${parsedPreview.leads.length || ''} Empresas`}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Barra de Filtros e Ações em Massa */}
+          <div className="bg-white border border-gray-200/80 rounded-3xl p-5 shadow-xs space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <div className="relative lg:col-span-2">
+                <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Pesquisar empresa, e-mail, sector..."
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-10 pr-3 py-2 text-xs text-gray-800 focus:bg-white focus:outline-none focus:border-blue-500"
+                />
+              </div>
+
+              <select
+                value={sectorFilter}
+                onChange={(e) => setSectorFilter(e.target.value)}
+                className="bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-700"
+              >
+                <option value="all">Todos os Sectores</option>
+                {sectors.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={priorityFilter}
+                onChange={(e) => setPriorityFilter(e.target.value as any)}
+                className="bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-700"
+              >
+                <option value="all">Todas Prioridades</option>
+                <option value="alta">Prioridade Alta</option>
+                <option value="media">Prioridade Média</option>
+                <option value="baixa">Prioridade Baixa</option>
+              </select>
+
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as any)}
+                className="bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-700"
+              >
+                <option value="all">Todos os Estados</option>
+                <option value="aguarda_validacao">Aguarda validação</option>
+                <option value="validado">Validado</option>
+                <option value="contactado">Contactado</option>
+                <option value="respondeu">Respondeu</option>
+                <option value="convertido">Convertido</option>
+                <option value="opt_out">Opt-out</option>
+              </select>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-gray-100">
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={onlyGmail}
+                    onChange={(e) => setOnlyGmail(e.target.checked)}
+                    className="rounded border-gray-300 text-blue-600"
+                  />
+                  Apenas contas @gmail.com
+                </label>
+                <span className="text-xs text-gray-400">
+                  A mostrar <strong className="text-gray-700">{filteredLeads.length}</strong> de {leads.length} empresas
+                </span>
+              </div>
+
+              {selectedIds.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-bold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg">
+                    {selectedIds.length} selecionadas
+                  </span>
+                  <button
+                    onClick={() => handleBulkStatusUpdate('validado')}
+                    className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    <CheckSquare className="w-3.5 h-3.5" />
+                    Marcar Validado
+                  </button>
+                  <button
+                    onClick={() => setSubView('campaign')}
+                    className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    Criar Campanha
+                  </button>
+                  <button
+                    onClick={() => handleDeleteLeads(selectedIds)}
+                    className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Remover
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Tabela */}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-gray-100 text-[11px] uppercase tracking-wider text-gray-400">
+                    <th className="py-3 px-2 w-8">
+                      <input
+                        type="checkbox"
+                        checked={
+                          filteredLeads.length > 0 &&
+                          filteredLeads.every((l) => selectedIds.includes(l._id))
+                        }
+                        onChange={toggleSelectAllFiltered}
+                        className="rounded border-gray-300"
+                      />
+                    </th>
+                    <th className="py-3 px-3">Empresa & Sector</th>
+                    <th className="py-3 px-3">E-mail Atual</th>
+                    <th className="py-3 px-3">Sugestão Corporativa</th>
+                    <th className="py-3 px-3">Prioridade</th>
+                    <th className="py-3 px-3">Estado</th>
+                    <th className="py-3 px-2 text-right">Ações</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 text-xs">
+                  {filteredLeads.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-10 text-center text-gray-400">
+                        Nenhuma empresa encontrada com os filtros atuais.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredLeads.map((lead) => {
+                      const isChecked = selectedIds.includes(lead._id);
+                      return (
+                        <tr key={lead._id} className="hover:bg-gray-50/70 transition">
+                          <td className="py-3 px-2">
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() =>
+                                setSelectedIds((prev) =>
+                                  prev.includes(lead._id)
+                                    ? prev.filter((id) => id !== lead._id)
+                                    : [...prev, lead._id]
+                                )
+                              }
+                              className="rounded border-gray-300"
+                            />
+                          </td>
+                          <td className="py-3 px-3">
+                            <div className="font-bold text-gray-900">{lead.companyName}</div>
+                            <div className="text-[11px] text-gray-500">{lead.sector}</div>
+                          </td>
+                          <td className="py-3 px-3">
+                            <div className="font-mono text-gray-700">{lead.email}</div>
+                            {lead.emailProvider === 'gmail' && (
+                              <span className="inline-block mt-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 border border-rose-100">
+                                Gmail
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3 px-3">
+                            <div className="font-mono text-emerald-700 font-semibold">{lead.suggestedEmail}</div>
+                            <div className="text-[11px] text-gray-400">{lead.suggestedDomain}</div>
+                          </td>
+                          <td className="py-3 px-3">
+                            <select
+                              value={lead.priority}
+                              onChange={(e) =>
+                                handleUpdateLeadField(lead._id, {
+                                  priority: e.target.value as LeadPriority,
+                                })
+                              }
+                              className={`text-[11px] font-bold px-2 py-1 rounded-lg border cursor-pointer ${PRIORITY_LABELS[lead.priority].className}`}
+                            >
+                              <option value="alta">Alta</option>
+                              <option value="media">Média</option>
+                              <option value="baixa">Baixa</option>
+                            </select>
+                          </td>
+                          <td className="py-3 px-3">
+                            <select
+                              value={lead.status}
+                              onChange={(e) =>
+                                handleUpdateLeadField(lead._id, {
+                                  status: e.target.value as LeadStatus,
+                                })
+                              }
+                              className={`text-[11px] font-bold px-2 py-1 rounded-lg border cursor-pointer ${STATUS_LABELS[lead.status].className}`}
+                            >
+                              <option value="aguarda_validacao">Aguarda validação</option>
+                              <option value="validado">Validado</option>
+                              <option value="contactado">Contactado</option>
+                              <option value="respondeu">Respondeu</option>
+                              <option value="convertido">Convertido</option>
+                              <option value="opt_out">Opt-out</option>
+                            </select>
+                          </td>
+                          <td className="py-3 px-2 text-right">
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                onClick={() => {
+                                  setEditingNoteLead(lead);
+                                  setNoteDraft(lead.notes || '');
+                                }}
+                                className={`p-1.5 rounded-lg transition cursor-pointer ${
+                                  lead.notes
+                                    ? 'text-blue-600 bg-blue-50 hover:bg-blue-100'
+                                    : 'text-gray-400 hover:text-blue-600 hover:bg-blue-50'
+                                }`}
+                                title={lead.notes ? `Nota: ${lead.notes}` : 'Registar resposta / observação'}
+                              >
+                                <MessageSquareText className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteLeads([lead._id])}
+                                className="p-1.5 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                                title="Remover lead"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SUB-VISTA 2: COMPOR & DISPARAR CAMPANHA */}
+      {subView === 'campaign' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Editor */}
+          <div className="lg:col-span-7 bg-white border border-gray-200/80 rounded-3xl p-6 shadow-xs space-y-5">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-4">
+              <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-blue-600" />
+                Configurar Campanha de Prospeção
+              </h3>
+              <span className="text-xs font-bold px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                {eligibleForCampaign.length} destinatário(s) elegíveis
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Nome da Campanha</label>
+                <input
+                  type="text"
+                  value={campaignName}
+                  onChange={(e) => setCampaignName(e.target.value)}
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-900"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Modelo de Prospeção</label>
+                <select
+                  value={selectedTemplateId}
+                  onChange={(e) => handleSelectTemplate(e.target.value)}
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-gray-900"
+                >
+                  {DEFAULT_PROSPECTION_TEMPLATES.map((tpl) => (
+                    <option key={tpl.id} value={tpl.id}>
+                      [{tpl.badge}] {tpl.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Nome do Remetente</label>
+                <input
+                  type="text"
+                  value={fromName}
+                  onChange={(e) => setFromName(e.target.value)}
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-900"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Responder para (Reply-To)</label>
+                <input
+                  type="email"
+                  value={replyTo}
+                  onChange={(e) => setReplyTo(e.target.value)}
+                  placeholder="comercial@wehosthere.com"
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-900"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Intervalo entre envios</label>
+                <select
+                  value={delayMs}
+                  onChange={(e) => setDelayMs(Number(e.target.value))}
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-900"
+                >
+                  <option value={600}>0.6s (Rápido)</option>
+                  <option value={800}>0.8s (Recomendado)</option>
+                  <option value={1500}>1.5s (Conservador)</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1">Assunto do E-mail</label>
+              <input
+                type="text"
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+                className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-gray-900"
+              />
+            </div>
+
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <label className="text-xs font-bold text-gray-700">Mensagem Personalizada</label>
+                <div className="flex flex-wrap gap-1">
+                  {VARIABLE_CHIPS.map((chip) => (
+                    <button
+                      type="button"
+                      key={chip}
+                      onClick={() => setBody((prev) => `${prev}${prev.endsWith(' ') ? '' : ' '}${chip}`)}
+                      className="text-[10px] font-mono bg-blue-50 hover:bg-blue-100 text-blue-700 px-2 py-0.5 rounded-md cursor-pointer"
+                    >
+                      {chip}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <textarea
+                rows={12}
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                className="w-full bg-gray-50 border border-gray-200 rounded-2xl p-4 text-xs text-gray-800 leading-relaxed focus:bg-white focus:outline-none focus:border-blue-500"
+              />
+            </div>
+
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={skipAlreadyContacted}
+                onChange={(e) => setSkipAlreadyContacted(e.target.checked)}
+                className="rounded border-gray-300 text-blue-600"
+              />
+              Ignorar empresas já contactadas, que responderam ou convertidas (evita duplicação)
+            </label>
+
+            {/* Seleção de Anexos PDF (public/anexos) */}
+            <div className="bg-blue-50/40 border border-blue-200/80 rounded-2xl p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Paperclip className="w-4 h-4 text-blue-600" />
+                  <span className="text-xs font-bold text-gray-900">
+                    Anexos PDF da Campanha ({selectedAttachments.length}/{availableAttachments.length} selecionados)
+                  </span>
+                </div>
+                {availableAttachments.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedAttachments((prev) =>
+                        prev.length === availableAttachments.length
+                          ? []
+                          : availableAttachments.map((a) => a.filename)
+                      )
+                    }
+                    className="text-[11px] font-bold text-blue-700 hover:underline cursor-pointer"
+                  >
+                    {selectedAttachments.length === availableAttachments.length
+                      ? 'Desmarcar todos'
+                      : 'Selecionar todos'}
+                  </button>
+                )}
+              </div>
+
+              {availableAttachments.length === 0 ? (
+                <p className="text-xs text-gray-500">
+                  Nenhum PDF encontrado em <code>public/anexos</code>.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {availableAttachments.map((att) => {
+                    const checked = selectedAttachments.includes(att.filename);
+                    return (
+                      <div
+                        key={att.filename}
+                        onClick={() =>
+                          setSelectedAttachments((prev) =>
+                            prev.includes(att.filename)
+                              ? prev.filter((f) => f !== att.filename)
+                              : [...prev, att.filename]
+                          )
+                        }
+                        className={`rounded-xl p-3 border transition cursor-pointer flex flex-col justify-between gap-2 ${
+                          checked
+                            ? 'bg-white border-blue-500 ring-2 ring-blue-500/15 shadow-2xs'
+                            : 'bg-white/70 border-gray-200 hover:border-gray-300'
+                        }`}
+                      >
+                        <div className="flex items-start gap-2">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => {}}
+                            className="mt-0.5 rounded border-gray-300 text-blue-600"
+                          />
+                          <div className="min-w-0">
+                            <span className="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 mb-1">
+                              {att.category}
+                            </span>
+                            <div className="text-xs font-bold text-gray-900 truncate" title={att.filename}>
+                              {att.filename}
+                            </div>
+                            <div className="text-[10px] text-gray-500 mt-0.5">{att.sizeLabel}</div>
+                          </div>
+                        </div>
+                        <a
+                          href={att.publicUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-800"
+                        >
+                          <ExternalLink className="w-3 h-3" />
+                          Ver PDF
+                        </a>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Envio de Teste */}
+            <div className="bg-gray-50 border border-gray-200 rounded-2xl p-4 flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
+              <input
+                type="email"
+                value={testEmail}
+                onChange={(e) => setTestEmail(e.target.value)}
+                placeholder="O seu e-mail para teste (ex: nome@wehosthere.com)"
+                className="flex-1 bg-white border border-gray-200 rounded-xl px-3.5 py-2 text-xs text-gray-900"
+              />
+              <button
+                type="button"
+                onClick={handleSendTest}
+                disabled={isSendingTest}
+                className="px-4 py-2 rounded-xl bg-gray-900 hover:bg-black disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Mail className="w-3.5 h-3.5" />
+                {isSendingTest ? 'A enviar teste...' : 'Enviar E-mail de Teste'}
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setIsConfirmOpen(true)}
+              disabled={isSendingCampaign || eligibleForCampaign.length === 0}
+              className="w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm cursor-pointer transition"
+            >
+              <Send className="w-4 h-4" />
+              {isSendingCampaign
+                ? 'A disparar campanha de forma cadenciada...'
+                : `Disparar Campanha para ${eligibleForCampaign.length} Empresa(s)`}
+            </button>
+          </div>
+
+          {/* Pré-visualização em Tempo Real */}
+          <div className="lg:col-span-5 space-y-5">
+            <div className="bg-white border border-gray-200/80 rounded-3xl p-6 shadow-xs space-y-4">
+              <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+                <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                  <Eye className="w-4 h-4 text-emerald-600" />
+                  Pré-visualização Real
+                </h3>
+                {leads.length > 0 && (
+                  <select
+                    value={previewLead._id}
+                    onChange={(e) => setPreviewLeadId(e.target.value)}
+                    className="bg-gray-50 border border-gray-200 rounded-lg px-2 py-1 text-[11px] font-semibold text-gray-700 max-w-[200px]"
+                  >
+                    {leads.slice(0, 50).map((l) => (
+                      <option key={l._id} value={l._id}>
+                        {l.companyName}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              <div className="bg-gray-50 border border-gray-200 rounded-2xl p-4 space-y-3 text-xs">
+                <div className="space-y-1 border-b border-gray-200 pb-3">
+                  <div>
+                    <span className="text-gray-400 font-semibold">Para:</span>{' '}
+                    <span className="font-mono text-gray-800">{previewLead.email}</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-400 font-semibold">Assunto:</span>{' '}
+                    <span className="font-bold text-gray-900">
+                      {renderMarketingTemplate(subject, previewLead)}
+                    </span>
+                  </div>
+                </div>
+                <div className="whitespace-pre-line text-gray-700 leading-relaxed max-h-[380px] overflow-y-auto">
+                  {renderMarketingTemplate(body, previewLead)}
+                </div>
+                {selectedAttachments.length > 0 && (
+                  <div className="pt-3 border-t border-gray-200 space-y-1.5">
+                    <div className="text-[11px] font-bold text-gray-600 flex items-center gap-1.5">
+                      <Paperclip className="w-3.5 h-3.5 text-blue-600" />
+                      Anexos incluídos ({selectedAttachments.length}):
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {selectedAttachments.map((name) => (
+                        <span
+                          key={name}
+                          className="inline-flex items-center gap-1 text-[11px] font-medium bg-white border border-gray-200 text-gray-700 px-2 py-1 rounded-lg"
+                        >
+                          📄 {name}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <div className="pt-3 border-t border-gray-200 text-[11px] text-gray-400">
+                  Rodapé automático incluído: link de cancelamento (Opt-out) + cabeçalho List-Unsubscribe.
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-emerald-50/70 border border-emerald-200 rounded-3xl p-5 space-y-2.5 text-xs text-emerald-900">
+              <div className="font-bold flex items-center gap-2 text-sm">
+                <ShieldCheck className="w-4 h-4 text-emerald-700" />
+                Boas Práticas Anti-Spam Ativas
+              </div>
+              <ul className="space-y-1.5 list-disc pl-4 text-emerald-800">
+                <li>HTML leve estilo carta B2B (evita cair na aba Promoções/Spam do Gmail).</li>
+                <li>Envio cadenciado com pausa automática entre cada destinatário.</li>
+                <li>Cabeçalho <code>List-Unsubscribe</code> e link de opt-out em todos os e-mails.</li>
+                <li>Recomendação: valide e envie primeiro para 15–20 empresas de <strong>Prioridade Alta</strong>, avalie as respostas e depois envie o restante.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SUB-VISTA 3: HISTÓRICO DE CAMPANHAS */}
+      {subView === 'history' && (
+        <div className="bg-white border border-gray-200/80 rounded-3xl p-6 shadow-xs space-y-4">
+          <h3 className="text-base font-bold text-gray-900 flex items-center gap-2 border-b border-gray-100 pb-3">
+            <History className="w-5 h-5 text-blue-600" />
+            Histórico de Campanhas de Prospeção
+          </h3>
+
+          {campaigns.length === 0 ? (
+            <div className="py-12 text-center text-gray-400 text-sm">
+              Ainda nenhuma campanha de prospeção foi disparada.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {campaigns.map((camp) => (
+                <div
+                  key={camp._id}
+                  className="border border-gray-200/80 rounded-2xl p-4 hover:bg-gray-50/50 transition space-y-2"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="font-bold text-gray-900 text-sm">{camp.name}</h4>
+                      <p className="text-xs text-gray-500 mt-0.5">{camp.subject}</p>
+                    </div>
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        {camp.sentCount} enviados
+                      </span>
+                      {camp.failedCount > 0 && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 font-bold border border-rose-200">
+                          <XCircle className="w-3.5 h-3.5" />
+                          {camp.failedCount} falhas
+                        </span>
+                      )}
+                      {camp.skippedCount > 0 && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gray-100 text-gray-600 font-bold">
+                          {camp.skippedCount} ignorados
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-gray-400">
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5" />
+                      {camp.sentAt ? new Date(camp.sentAt).toLocaleString('pt-PT') : '—'}
+                    </span>
+                    {camp.attachments && camp.attachments.length > 0 && (
+                      <span className="inline-flex items-center gap-1 text-blue-600 font-semibold">
+                        <Paperclip className="w-3 h-3" />
+                        {camp.attachments.join(', ')}
+                      </span>
+                    )}
+                  </div>
+                  {camp.failedDetails && camp.failedDetails.length > 0 && (
+                    <div className="mt-2 bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-800 space-y-1">
+                      <div className="font-bold flex items-center gap-1">
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        Detalhes das falhas:
+                      </div>
+                      {camp.failedDetails.map((f, idx) => (
+                        <div key={idx} className="font-mono text-[11px]">
+                          • {f.email}: {f.error}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

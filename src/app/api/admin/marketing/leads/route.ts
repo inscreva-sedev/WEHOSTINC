@@ -1,0 +1,276 @@
+import { NextResponse } from 'next/server';
+import { requireAdmin } from '@/lib/serverAuth';
+import { connectDB } from '@/lib/mongodb';
+import MarketingLead from '@/lib/models/MarketingLead';
+import {
+  detectEmailProvider,
+  inferCommercialPriority,
+  parseLeadsText,
+  suggestCorporateDomain,
+  suggestCorporateEmail,
+} from '@/lib/marketingProspection';
+
+export async function GET(req: Request) {
+  const adminAuth = await requireAdmin(req);
+  if (adminAuth.error) return adminAuth.error;
+
+  try {
+    await connectDB();
+    const leads = await MarketingLead.find({}).sort({ createdAt: -1 }).lean();
+
+    const priorityRank: Record<string, number> = { alta: 0, media: 1, baixa: 2 };
+    leads.sort((a: any, b: any) => {
+      const pa = priorityRank[a.priority] ?? 1;
+      const pb = priorityRank[b.priority] ?? 1;
+      if (pa !== pb) return pa - pb;
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+
+    const sectors = Array.from(
+      new Set(leads.map((l: any) => l.sector).filter(Boolean))
+    ).sort();
+
+    const stats = {
+      total: leads.length,
+      gmail: leads.filter((l: any) => l.emailProvider === 'gmail').length,
+      alta: leads.filter((l: any) => l.priority === 'alta').length,
+      aguarda_validacao: leads.filter((l: any) => l.status === 'aguarda_validacao').length,
+      validado: leads.filter((l: any) => l.status === 'validado').length,
+      contactado: leads.filter((l: any) => l.status === 'contactado').length,
+      respondeu: leads.filter((l: any) => l.status === 'respondeu').length,
+      convertido: leads.filter((l: any) => l.status === 'convertido').length,
+      opt_out: leads.filter((l: any) => l.status === 'opt_out').length,
+    };
+
+    return NextResponse.json({
+      success: true,
+      leads,
+      sectors,
+      stats,
+    });
+  } catch (err: any) {
+    console.error('[Marketing Leads GET] Erro:', err);
+    return NextResponse.json(
+      { success: false, error: err?.message || 'Erro ao listar leads.' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(req: Request) {
+  const adminAuth = await requireAdmin(req);
+  if (adminAuth.error) return adminAuth.error;
+
+  try {
+    const body = await req.json();
+    const { action } = body;
+
+    await connectDB();
+
+    if (action === 'import_text') {
+      const { rawText, tag, defaultStatus } = body;
+      if (!rawText || typeof rawText !== 'string' || !rawText.trim()) {
+        return NextResponse.json(
+          { success: false, error: 'Cole ou carregue a lista de contactos antes de importar.' },
+          { status: 400 }
+        );
+      }
+
+      const parsed = parseLeadsText(rawText);
+      if (parsed.leads.length === 0) {
+        return NextResponse.json(
+          { success: false, error: 'Nenhum e-mail válido foi encontrado no texto fornecido.' },
+          { status: 400 }
+        );
+      }
+
+      const importTag = (tag || 'dezembro-2026').trim();
+      const initialStatus = defaultStatus === 'validado' ? 'validado' : 'aguarda_validacao';
+
+      let inserted = 0;
+      let existingCount = 0;
+
+      for (const item of parsed.leads) {
+        const existing = await MarketingLead.findOne({ email: item.email });
+        if (existing) {
+          existingCount++;
+          const updateFields: Record<string, any> = {};
+          if (importTag && !(existing.tags || []).includes(importTag)) {
+            updateFields.$addToSet = { tags: importTag };
+          }
+          if (item.sector && item.sector !== 'Geral' && existing.sector === 'Geral') {
+            updateFields.sector = item.sector;
+          }
+          if (Object.keys(updateFields).length > 0) {
+            await MarketingLead.updateOne({ _id: existing._id }, updateFields);
+          }
+        } else {
+          const tags = [importTag];
+          if (item.emailProvider === 'gmail') tags.push('usa-gmail');
+
+          await MarketingLead.create({
+            companyName: item.companyName,
+            email: item.email,
+            contactName: item.contactName,
+            sector: item.sector,
+            priority: item.priority,
+            status: initialStatus,
+            emailProvider: item.emailProvider,
+            suggestedDomain: item.suggestedDomain,
+            suggestedEmail: item.suggestedEmail,
+            tags: Array.from(new Set(tags.filter(Boolean))),
+            source: 'manual_import',
+          });
+          inserted++;
+        }
+      }
+
+      return NextResponse.json({
+        success: true,
+        summary: {
+          parsed: parsed.leads.length,
+          inserted,
+          existing: existingCount,
+          duplicatesRemoved: parsed.duplicatesRemoved,
+          skippedLines: parsed.skippedLines,
+        },
+      });
+    }
+
+    // Criação individual
+    const { companyName, email, sector, priority, contactName, tag } = body;
+    if (!companyName || !email || !String(email).includes('@')) {
+      return NextResponse.json(
+        { success: false, error: 'Nome da empresa e e-mail válido são obrigatórios.' },
+        { status: 400 }
+      );
+    }
+
+    const cleanEmail = String(email).toLowerCase().trim();
+    const provider = detectEmailProvider(cleanEmail);
+    const domain = suggestCorporateDomain(companyName);
+    const corpEmail = suggestCorporateEmail(companyName, domain);
+    const computedPriority = priority || inferCommercialPriority(sector || 'Geral', provider);
+
+    const existing = await MarketingLead.findOne({ email: cleanEmail });
+    if (existing) {
+      return NextResponse.json(
+        { success: false, error: 'Já existe um lead registado com este e-mail.' },
+        { status: 409 }
+      );
+    }
+
+    const lead = await MarketingLead.create({
+      companyName: String(companyName).trim(),
+      email: cleanEmail,
+      contactName: String(contactName || '').trim(),
+      sector: String(sector || 'Geral').trim(),
+      priority: computedPriority,
+      status: 'validado',
+      emailProvider: provider,
+      suggestedDomain: domain,
+      suggestedEmail: corpEmail,
+      tags: [tag || 'manual', ...(provider === 'gmail' ? ['usa-gmail'] : [])],
+      source: 'manual_form',
+    });
+
+    return NextResponse.json({ success: true, lead });
+  } catch (err: any) {
+    console.error('[Marketing Leads POST] Erro:', err);
+    return NextResponse.json(
+      { success: false, error: err?.message || 'Erro ao guardar leads.' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(req: Request) {
+  const adminAuth = await requireAdmin(req);
+  if (adminAuth.error) return adminAuth.error;
+
+  try {
+    const body = await req.json();
+    await connectDB();
+
+    if (Array.isArray(body.ids) && body.ids.length > 0 && body.status) {
+      await MarketingLead.updateMany(
+        { _id: { $in: body.ids } },
+        {
+          $set: {
+            status: body.status,
+            ...(body.status === 'opt_out' ? { optOutAt: new Date() } : {}),
+          },
+        }
+      );
+      return NextResponse.json({ success: true, updated: body.ids.length });
+    }
+
+    const { id, ...updates } = body;
+    if (!id) {
+      return NextResponse.json({ success: false, error: 'ID do lead obrigatório.' }, { status: 400 });
+    }
+
+    const allowedFields = [
+      'companyName',
+      'contactName',
+      'sector',
+      'priority',
+      'status',
+      'suggestedDomain',
+      'suggestedEmail',
+      'notes',
+    ];
+    const safeUpdates: Record<string, any> = {};
+    for (const field of allowedFields) {
+      if (updates[field] !== undefined) {
+        safeUpdates[field] = updates[field];
+      }
+    }
+    if (safeUpdates.status === 'opt_out') {
+      safeUpdates.optOutAt = new Date();
+    }
+
+    const updatedLead = await MarketingLead.findByIdAndUpdate(id, { $set: safeUpdates }, { new: true }).lean();
+    if (!updatedLead) {
+      return NextResponse.json({ success: false, error: 'Lead não encontrado.' }, { status: 404 });
+    }
+
+    return NextResponse.json({ success: true, lead: updatedLead });
+  } catch (err: any) {
+    console.error('[Marketing Leads PATCH] Erro:', err);
+    return NextResponse.json(
+      { success: false, error: err?.message || 'Erro ao atualizar lead.' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(req: Request) {
+  const adminAuth = await requireAdmin(req);
+  if (adminAuth.error) return adminAuth.error;
+
+  try {
+    await connectDB();
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get('id');
+
+    if (id) {
+      await MarketingLead.findByIdAndDelete(id);
+      return NextResponse.json({ success: true, deleted: 1 });
+    }
+
+    const body = await req.json().catch(() => ({}));
+    if (Array.isArray(body.ids) && body.ids.length > 0) {
+      const res = await MarketingLead.deleteMany({ _id: { $in: body.ids } });
+      return NextResponse.json({ success: true, deleted: res.deletedCount || 0 });
+    }
+
+    return NextResponse.json({ success: false, error: 'Informe o ID ou lista de IDs a remover.' }, { status: 400 });
+  } catch (err: any) {
+    console.error('[Marketing Leads DELETE] Erro:', err);
+    return NextResponse.json(
+      { success: false, error: err?.message || 'Erro ao remover lead.' },
+      { status: 500 }
+    );
+  }
+}

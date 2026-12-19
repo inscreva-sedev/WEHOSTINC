@@ -4,8 +4,9 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { 
-  ArrowLeft, Send, Users, FileText, History, RefreshCw, Sparkles, CheckCircle2, XCircle, Search, Filter, Plus, Edit2, Trash2, Mail, Info, Clock, AlertCircle
+  ArrowLeft, Send, Users, FileText, History, RefreshCw, Sparkles, CheckCircle2, XCircle, Search, Filter, Plus, Edit2, Trash2, Mail, Info, Clock, AlertCircle, Building2
 } from 'lucide-react';
+import ProspeccaoMarketingTab from '@/components/admin/ProspeccaoMarketingTab';
 import { auth, User } from '@/lib/auth';
 import { dataManager } from '@/lib/data';
 import PageLoader from '@/components/PageLoader';
@@ -34,8 +35,8 @@ export default function AdminCommunicationPage() {
   const [newsletterSubscribers, setNewsletterSubscribers] = useState<any[]>([]);
   const [blogPosts, setBlogPosts] = useState<any[]>([]);
 
-  // Abas do Painel ('manual' | 'bulk' | 'templates' | 'history')
-  const [activeTab, setActiveTab] = useState<'manual' | 'bulk' | 'templates' | 'history'>('manual');
+  // Abas do Painel ('manual' | 'bulk' | 'prospeccao' | 'templates' | 'history')
+  const [activeTab, setActiveTab] = useState<'manual' | 'bulk' | 'prospeccao' | 'templates' | 'history'>('manual');
 
   // Estado do Toast Alert
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
@@ -644,6 +645,18 @@ export default function AdminCommunicationPage() {
             </button>
 
             <button
+              onClick={() => setActiveTab('prospeccao')}
+              className={`flex items-center gap-2 px-4 py-3 font-bold text-xs sm:text-sm rounded-t-xl transition-all border-b-2 cursor-pointer shrink-0 ${
+                activeTab === 'prospeccao'
+                  ? 'border-emerald-600 bg-emerald-50/70 text-emerald-700 shadow-2xs'
+                  : 'border-transparent text-gray-500 hover:text-gray-900 hover:bg-gray-50'
+              }`}
+            >
+              <Building2 className="w-4 h-4" />
+              Prospeção B2B (Marketing)
+            </button>
+
+            <button
               onClick={() => setActiveTab('templates')}
               className={`flex items-center gap-2 px-4 py-3 font-bold text-xs sm:text-sm rounded-t-xl transition-all border-b-2 cursor-pointer shrink-0 ${
                 activeTab === 'templates'
@@ -1235,6 +1248,11 @@ export default function AdminCommunicationPage() {
               </table>
             </div>
           </div>
+        )}
+
+        {/* ABA 5: PROSPEÇÃO B2B / MARKETING */}
+        {activeTab === 'prospeccao' && (
+          <ProspeccaoMarketingTab onToast={setToast} onRefreshParent={loadData} />
         )}
 
       </div>

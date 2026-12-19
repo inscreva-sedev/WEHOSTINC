@@ -1,0 +1,341 @@
+import { NextResponse } from 'next/server';
+import fs from 'fs/promises';
+import path from 'path';
+import { requireAdmin } from '@/lib/serverAuth';
+import { connectDB } from '@/lib/mongodb';
+import MarketingLead from '@/lib/models/MarketingLead';
+import MarketingCampaign from '@/lib/models/MarketingCampaign';
+import CommunicationLog from '@/lib/models/CommunicationLog';
+import { DEFAULT_FROM, sendEmail } from '@/lib/sendgrid';
+import { SITE_URL } from '@/lib/siteConfig';
+import { buildMarketingEmailHtml, renderMarketingTemplate } from '@/lib/marketingProspection';
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function loadPdfAttachments(
+  filenames: unknown
+): Promise<{ filename: string; content: string }[]> {
+  if (!Array.isArray(filenames) || filenames.length === 0) return [];
+
+  const anexosDir = path.join(process.cwd(), 'public', 'anexos');
+  const loaded: { filename: string; content: string }[] = [];
+
+  for (const rawName of filenames) {
+    if (typeof rawName !== 'string') continue;
+    const safeName = path.basename(rawName.trim());
+    if (!safeName.toLowerCase().endsWith('.pdf')) continue;
+
+    const fullPath = path.join(anexosDir, safeName);
+    try {
+      const buffer = await fs.readFile(fullPath);
+      loaded.push({
+        filename: safeName,
+        content: buffer.toString('base64'),
+      });
+    } catch (err) {
+      console.warn(`[Marketing Campaigns] Anexo PDF não encontrado: ${safeName}`, err);
+    }
+  }
+
+  return loaded;
+}
+
+export async function GET(req: Request) {
+  const adminAuth = await requireAdmin(req);
+  if (adminAuth.error) return adminAuth.error;
+
+  try {
+    await connectDB();
+    const campaigns = await MarketingCampaign.find({})
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean();
+
+    return NextResponse.json({ success: true, campaigns });
+  } catch (err: any) {
+    console.error('[Marketing Campaigns GET] Erro:', err);
+    return NextResponse.json(
+      { success: false, error: err?.message || 'Erro ao carregar campanhas.' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(req: Request) {
+  const adminAuth = await requireAdmin(req);
+  if (adminAuth.error) return adminAuth.error;
+
+  try {
+    const body = await req.json();
+    const { action } = body;
+
+    // 1. Envio de teste antes do disparo real
+    if (action === 'send_test') {
+      const { testEmail, subject, body: rawBody, sampleLead, fromEmail, fromName, replyTo, attachmentFilenames } = body;
+
+      if (!testEmail || !String(testEmail).includes('@')) {
+        return NextResponse.json(
+          { success: false, error: 'Informe um e-mail válido para receber o teste.' },
+          { status: 400 }
+        );
+      }
+      if (!subject?.trim() || !rawBody?.trim()) {
+        return NextResponse.json(
+          { success: false, error: 'Assunto e conteúdo são obrigatórios.' },
+          { status: 400 }
+        );
+      }
+
+      const loadedAttachments = await loadPdfAttachments(attachmentFilenames);
+
+      const demoLead = sampleLead || {
+        companyName: 'Empresa Exemplo, Lda',
+        email: 'empresa.exemplo@gmail.com',
+        sector: 'Tecnologia',
+        suggestedDomain: 'empresaexemplo.co.mz',
+        suggestedEmail: 'geral@empresaexemplo.co.mz',
+      };
+
+      const renderedSubject = `[TESTE] ${renderMarketingTemplate(subject, demoLead)}`;
+      const renderedBody = renderMarketingTemplate(rawBody, demoLead);
+      const unsubscribeUrl = `${SITE_URL}/api/marketing/unsubscribe?email=${encodeURIComponent(testEmail)}`;
+      const html = buildMarketingEmailHtml({
+        bodyText: renderedBody,
+        unsubscribeUrl,
+        siteUrl: SITE_URL,
+      });
+
+      const res = await sendEmail({
+        to: String(testEmail).trim(),
+        fromEmail: fromEmail?.trim() || DEFAULT_FROM,
+        fromName: fromName?.trim() || 'WEHOSTHERE Comercial',
+        replyTo: replyTo?.trim() || fromEmail?.trim() || DEFAULT_FROM,
+        subject: renderedSubject,
+        text: `${renderedBody}\n\n---\nPara não receber mais contactos: ${unsubscribeUrl}`,
+        html,
+        attachments: loadedAttachments,
+        headers: {
+          'List-Unsubscribe': `<${unsubscribeUrl}>`,
+          'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+        },
+      });
+
+      if (!res.success) {
+        return NextResponse.json(
+          { success: false, error: res.error || 'Falha ao enviar e-mail de teste.' },
+          { status: 500 }
+        );
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: `E-mail de teste enviado para ${testEmail}.`,
+      });
+    }
+
+    // 2. Disparo real de campanha em lotes seguros
+    if (action === 'send_campaign') {
+      const {
+        name,
+        subject,
+        body: rawBody,
+        leadIds,
+        fromEmail,
+        fromName,
+        replyTo,
+        delayMs = 700,
+        skipAlreadyContacted = true,
+        attachmentFilenames = [],
+      } = body;
+
+      if (!subject?.trim() || !rawBody?.trim()) {
+        return NextResponse.json(
+          { success: false, error: 'Assunto e conteúdo da campanha são obrigatórios.' },
+          { status: 400 }
+        );
+      }
+
+      if (!Array.isArray(leadIds) || leadIds.length === 0) {
+        return NextResponse.json(
+          { success: false, error: 'Selecione pelo menos um lead para a campanha.' },
+          { status: 400 }
+        );
+      }
+
+      await connectDB();
+
+      const allSelectedLeads = await MarketingLead.find({
+        _id: { $in: leadIds },
+      }).lean();
+
+      const eligibleLeads: any[] = [];
+      let skippedCount = 0;
+
+      for (const lead of allSelectedLeads as any[]) {
+        if (lead.status === 'opt_out') {
+          skippedCount++;
+          continue;
+        }
+        if (skipAlreadyContacted && (lead.status === 'contactado' || lead.status === 'respondeu' || lead.status === 'convertido')) {
+          skippedCount++;
+          continue;
+        }
+        eligibleLeads.push(lead);
+      }
+
+      if (eligibleLeads.length === 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            error:
+              skippedCount > 0
+                ? 'Todos os leads selecionados já foram contactados ou pediram remoção (opt-out).'
+                : 'Nenhum lead elegível encontrado.',
+          },
+          { status: 400 }
+        );
+      }
+
+      const campaignName = (name || `Campanha ${new Date().toLocaleDateString('pt-PT')}`).trim();
+      const effectiveFromEmail = fromEmail?.trim() || DEFAULT_FROM;
+      const effectiveFromName = fromName?.trim() || 'WEHOSTHERE Comercial';
+      const effectiveReplyTo = replyTo?.trim() || effectiveFromEmail;
+
+      const loadedAttachments = await loadPdfAttachments(attachmentFilenames);
+
+      const campaign = await MarketingCampaign.create({
+        name: campaignName,
+        subject: subject.trim(),
+        body: rawBody,
+        fromEmail: effectiveFromEmail,
+        fromName: effectiveFromName,
+        replyTo: effectiveReplyTo,
+        status: 'sending',
+        totalRecipients: eligibleLeads.length,
+        skippedCount,
+        attachments: loadedAttachments.map((a) => a.filename),
+        sentAt: new Date(),
+      });
+
+      const safeDelay = Math.max(450, Math.min(Number(delayMs) || 700, 3000));
+      let sentCount = 0;
+      let failedCount = 0;
+      const sentLeadEmails: string[] = [];
+      const failedDetails: { email: string; error: string }[] = [];
+
+      for (let i = 0; i < eligibleLeads.length; i++) {
+        const lead = eligibleLeads[i];
+        const renderedSubject = renderMarketingTemplate(subject, lead);
+        const renderedBody = renderMarketingTemplate(rawBody, lead);
+        const unsubscribeUrl = `${SITE_URL}/api/marketing/unsubscribe?email=${encodeURIComponent(lead.email)}`;
+        const html = buildMarketingEmailHtml({
+          bodyText: renderedBody,
+          unsubscribeUrl,
+          siteUrl: SITE_URL,
+        });
+
+        const res = await sendEmail({
+          to: lead.email,
+          fromEmail: effectiveFromEmail,
+          fromName: effectiveFromName,
+          replyTo: effectiveReplyTo,
+          subject: renderedSubject,
+          text: `${renderedBody}\n\n---\nPara não receber mais contactos comerciais: ${unsubscribeUrl}`,
+          html,
+          attachments: loadedAttachments,
+          headers: {
+            'List-Unsubscribe': `<${unsubscribeUrl}>`,
+            'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+          },
+        });
+
+        if (res.success) {
+          sentCount++;
+          sentLeadEmails.push(lead.email);
+
+          await MarketingLead.updateOne(
+            { _id: lead._id },
+            {
+              $set: {
+                status: 'contactado',
+                lastContactedAt: new Date(),
+              },
+              $inc: { contactCount: 1 },
+            }
+          );
+
+          await CommunicationLog.create({
+            recipientEmail: lead.email,
+            recipientName: lead.companyName,
+            subject: renderedSubject,
+            body: renderedBody,
+            templateName: `Campanha: ${campaignName}`,
+            channel: 'email',
+            status: 'sent',
+            isAutomatic: false,
+            eventType: 'marketing_prospection',
+            sentAt: new Date(),
+          });
+        } else {
+          failedCount++;
+          const errorMessage = res.error || 'Erro desconhecido no envio';
+          failedDetails.push({ email: lead.email, error: errorMessage });
+
+          await CommunicationLog.create({
+            recipientEmail: lead.email,
+            recipientName: lead.companyName,
+            subject: renderedSubject,
+            body: renderedBody,
+            templateName: `Campanha: ${campaignName}`,
+            channel: 'email',
+            status: 'failed',
+            isAutomatic: false,
+            eventType: 'marketing_prospection',
+            sentAt: new Date(),
+            error: errorMessage,
+          });
+        }
+
+        // Pausa controlada para respeitar rate-limit da API e melhorar entregabilidade no Gmail
+        if (i < eligibleLeads.length - 1) {
+          await sleep(safeDelay);
+        }
+      }
+
+      const finalStatus = failedCount === 0 ? 'completed' : sentCount > 0 ? 'partial' : 'partial';
+
+      const updatedCampaign = await MarketingCampaign.findByIdAndUpdate(
+        campaign._id,
+        {
+          $set: {
+            status: finalStatus,
+            sentCount,
+            failedCount,
+            sentLeadEmails,
+            failedDetails,
+          },
+        },
+        { new: true }
+      ).lean();
+
+      return NextResponse.json({
+        success: true,
+        campaign: updatedCampaign,
+        summary: {
+          total: eligibleLeads.length,
+          sent: sentCount,
+          failed: failedCount,
+          skipped: skippedCount,
+        },
+      });
+    }
+
+    return NextResponse.json({ success: false, error: 'Ação inválida.' }, { status: 400 });
+  } catch (err: any) {
+    console.error('[Marketing Campaigns POST] Erro:', err);
+    return NextResponse.json(
+      { success: false, error: err?.message || 'Erro ao processar campanha.' },
+      { status: 500 }
+    );
+  }
+}
