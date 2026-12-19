@@ -8,7 +8,12 @@ import MarketingCampaign from '@/lib/models/MarketingCampaign';
 import CommunicationLog from '@/lib/models/CommunicationLog';
 import { DEFAULT_FROM, sendEmail } from '@/lib/sendgrid';
 import { SITE_URL } from '@/lib/siteConfig';
-import { buildMarketingEmailHtml, renderMarketingTemplate } from '@/lib/marketingProspection';
+import {
+  buildMarketingEmailHtml,
+  buildWhatsAppLink,
+  DEFAULT_MARKETING_FROM,
+  renderMarketingTemplate,
+} from '@/lib/marketingProspection';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -103,13 +108,15 @@ export async function POST(req: Request) {
         bodyText: renderedBody,
         unsubscribeUrl,
         siteUrl: SITE_URL,
+        whatsappUrl: buildWhatsAppLink(demoLead.companyName),
       });
 
+      const effectiveTestFrom = fromEmail?.trim() || DEFAULT_MARKETING_FROM;
       const res = await sendEmail({
         to: String(testEmail).trim(),
-        fromEmail: fromEmail?.trim() || DEFAULT_FROM,
+        fromEmail: effectiveTestFrom,
         fromName: fromName?.trim() || 'WEHOSTHERE Comercial',
-        replyTo: replyTo?.trim() || fromEmail?.trim() || DEFAULT_FROM,
+        replyTo: replyTo?.trim() || effectiveTestFrom,
         subject: renderedSubject,
         text: `${renderedBody}\n\n---\nPara não receber mais contactos: ${unsubscribeUrl}`,
         html,
@@ -215,7 +222,7 @@ export async function POST(req: Request) {
       }
 
       const campaignName = (name || `Campanha ${new Date().toLocaleDateString('pt-PT')}`).trim();
-      const effectiveFromEmail = fromEmail?.trim() || DEFAULT_FROM;
+      const effectiveFromEmail = fromEmail?.trim() || DEFAULT_MARKETING_FROM || DEFAULT_FROM;
       const effectiveFromName = fromName?.trim() || 'WEHOSTHERE Comercial';
       const effectiveReplyTo = replyTo?.trim() || effectiveFromEmail;
 
@@ -256,6 +263,7 @@ export async function POST(req: Request) {
           bodyText: renderedBody,
           unsubscribeUrl,
           siteUrl: SITE_URL,
+          whatsappUrl: buildWhatsAppLink(lead.companyName),
         });
 
         const res = await sendEmail({

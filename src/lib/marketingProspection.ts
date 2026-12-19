@@ -204,6 +204,17 @@ export function parseLeadsText(rawText: string): {
   return { leads, duplicatesRemoved, skippedLines };
 }
 
+export const DEFAULT_MARKETING_FROM = 'info@wehosthere.com';
+export const WHATSAPP_NUMBER = '258848335618';
+
+export function buildWhatsAppLink(companyName?: string): string {
+  const company = (companyName || '').trim();
+  const message = company
+    ? `Olá WEHOSTHERE, recebi o vosso e-mail para a ${company} e gostaria de saber mais sobre os serviços de e-mail corporativo, domínio e desenvolvimento de plataformas.`
+    : 'Olá WEHOSTHERE, recebi o vosso e-mail e gostaria de saber mais sobre os serviços de e-mail corporativo, domínio e desenvolvimento de plataformas.';
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+}
+
 export function renderMarketingTemplate(
   template: string,
   lead: {
@@ -227,6 +238,7 @@ export function renderMarketingTemplate(
     '{{sugestao_email}}': corpEmail,
     '{{nome_contacto}}': lead.contactName || `Equipa ${lead.companyName}`,
     '{{ano_proximo}}': nextYear,
+    '{{link_whatsapp}}': buildWhatsAppLink(lead.companyName),
   };
 
   let output = template;
@@ -256,7 +268,8 @@ Na WEHOSTHERE, ajudamos empresas em Moçambique a profissionalizar a sua presen�
 
 Como estamos em dezembro, preparámos condições especiais de arranque para que a {{nome_empresa}} entre em {{ano_proximo}} com imagem corporativa completa e sem complicações técnicas - tratamos de toda a configuração por vós.
 
-Podemos enviar-vos uma proposta simples (ou marcar uma chamada de 10 minutos) esta semana? Basta responder a este e-mail.
+Podemos enviar-vos uma proposta simples (ou marcar uma chamada de 10 minutos) esta semana? Basta responder a este e-mail ou falar connosco diretamente no WhatsApp:
+{{link_whatsapp}}
 
 Com os melhores cumprimentos,
 Equipa Comercial - WEHOSTHERE
@@ -275,7 +288,7 @@ Reparei que comunicam através de {{email_atual}}. Já consideraram passar para 
 
 Na WEHOSTHERE configuramos o domínio, as contas de e-mail corporativo e, caso precisem, o vosso site ou plataforma digital em poucos dias - com suporte local em Moçambique.
 
-Se fizer sentido preparar esta melhoria ainda antes de {{ano_proximo}}, respondam a este e-mail com "SIM" e envio os valores e opções sem compromisso.
+Se fizer sentido preparar esta melhoria ainda antes de {{ano_proximo}}, respondam a este e-mail com "SIM" ou falem connosco no WhatsApp ({{link_whatsapp}}) e envio os valores e opções sem compromisso.
 
 Abraço,
 Equipa WEHOSTHERE
@@ -292,7 +305,7 @@ Enviei uma mensagem há alguns dias sobre a possibilidade de configurarmos o dom
 
 Sei que dezembro é um mês corrido, por isso só queria confirmar se este tema faz sentido para os vossos planos de {{ano_proximo}} ou se preferem que retomemos o contacto em janeiro.
 
-Fico ao dispor caso queiram ver um orçamento rápido.
+Fico ao dispor caso queiram ver um orçamento rápido - podem responder a este e-mail ou chamar no WhatsApp: {{link_whatsapp}}
 
 Com os melhores cumprimentos,
 Equipa Comercial - WEHOSTHERE
@@ -315,6 +328,7 @@ export function buildMarketingEmailHtml(opts: {
   bodyText: string;
   unsubscribeUrl: string;
   siteUrl?: string;
+  whatsappUrl?: string;
 }): string {
   const siteUrl = opts.siteUrl || 'https://www.wehosthere.com';
   const paragraphs = opts.bodyText
@@ -324,6 +338,12 @@ export function buildMarketingEmailHtml(opts: {
       return `<p style="margin:0 0 14px 0;color:#1f2937;font-size:15px;line-height:1.65;">${escaped}</p>`;
     })
     .join('');
+
+  const whatsappBlock = opts.whatsappUrl
+    ? `<div style="margin:22px 0 8px 0;">
+        <a href="${opts.whatsappUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:11px 20px;background-color:#16a34a;color:#ffffff;text-decoration:none;border-radius:6px;font-size:14px;font-weight:600;">Falar no WhatsApp (+258 84 833 5618)</a>
+      </div>`
+    : '';
 
   return `
     <div style="font-family:'Segoe UI',Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;padding:24px 16px;color:#1f2937;background-color:#ffffff;">
@@ -336,8 +356,10 @@ export function buildMarketingEmailHtml(opts: {
         ${paragraphs}
       </div>
 
+      ${whatsappBlock}
+
       <div style="margin-top:26px;padding-top:16px;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;line-height:1.5;">
-        <p style="margin:0 0 6px 0;">Enviado pela equipa comercial da <a href="${siteUrl}" style="color:#2563eb;text-decoration:none;">WEHOSTHERE</a>.</p>
+        <p style="margin:0 0 6px 0;">Enviado pela equipa comercial da <a href="${siteUrl}" style="color:#2563eb;text-decoration:none;">WEHOSTHERE</a> (info@wehosthere.com).</p>
         <p style="margin:0;">Caso não deseje receber mais comunicações comerciais nossas, <a href="${opts.unsubscribeUrl}" style="color:#6b7280;text-decoration:underline;">clique aqui para cancelar</a>.</p>
       </div>
     </div>

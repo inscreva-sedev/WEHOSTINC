@@ -124,6 +124,7 @@ const VARIABLE_CHIPS = [
   '{{sector}}',
   '{{sugestao_dominio}}',
   '{{sugestao_email}}',
+  '{{link_whatsapp}}',
   '{{ano_proximo}}',
 ];
 
@@ -180,8 +181,9 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   const [selectedTemplateId, setSelectedTemplateId] = useState(DEFAULT_PROSPECTION_TEMPLATES[0].id);
   const [subject, setSubject] = useState(DEFAULT_PROSPECTION_TEMPLATES[0].subject);
   const [body, setBody] = useState(DEFAULT_PROSPECTION_TEMPLATES[0].body);
+  const [fromEmail, setFromEmail] = useState('info@wehosthere.com');
   const [fromName, setFromName] = useState('WEHOSTHERE Comercial');
-  const [replyTo, setReplyTo] = useState('');
+  const [replyTo, setReplyTo] = useState('info@wehosthere.com');
   const [delayMs, setDelayMs] = useState(800);
   const [skipAlreadyContacted, setSkipAlreadyContacted] = useState(true);
   const [previewLeadId, setPreviewLeadId] = useState('');
@@ -522,6 +524,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
           testEmail: testEmail.trim(),
           subject,
           body,
+          fromEmail,
           fromName,
           replyTo,
           sampleLead: previewLead,
@@ -620,6 +623,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
             subject,
             body,
             leadIds: batch.map((l) => l._id),
+            fromEmail,
             fromName,
             replyTo,
             delayMs,
@@ -1288,7 +1292,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">Nome do Remetente</label>
                 <input
@@ -1299,12 +1303,22 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                 />
               </div>
               <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">E-mail Remetente</label>
+                <input
+                  type="email"
+                  value={fromEmail}
+                  onChange={(e) => setFromEmail(e.target.value)}
+                  placeholder="info@wehosthere.com"
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-900"
+                />
+              </div>
+              <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">Responder para (Reply-To)</label>
                 <input
                   type="email"
                   value={replyTo}
                   onChange={(e) => setReplyTo(e.target.value)}
-                  placeholder="comercial@wehosthere.com"
+                  placeholder="info@wehosthere.com"
                   className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-900"
                 />
               </div>
