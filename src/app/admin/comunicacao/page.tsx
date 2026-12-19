@@ -571,7 +571,7 @@ export default function AdminCommunicationPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-sm font-bold shadow-md shadow-blue-200 transition-all cursor-pointer"
+                  className="px-5 py-2.5 rounded-md bg-[#3e6ae1] hover:bg-[#3457c0] text-white text-sm font-medium transition-all cursor-pointer"
                 >
                   Guardar Modelo
                 </button>
@@ -581,51 +581,51 @@ export default function AdminCommunicationPage() {
         </div>
       )}
 
-      {/* BANNER / CABEÇALHO SUPERIOR */}
-      <div className="bg-white border-b border-gray-200/80 shadow-2xs sticky top-0 z-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
+      {/* BANNER / CABEÇALHO SUPERIOR (Estilo Minimalista Tesla) */}
+      <div className="bg-white border-b border-gray-200 sticky top-0 z-20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-4">
               <Link 
                 href="/admin"
-                className="p-2.5 rounded-2xl bg-gray-100 hover:bg-gray-200 text-gray-700 transition-all border border-gray-200/80 cursor-pointer"
+                className="p-2 rounded-md bg-[#f4f4f4] hover:bg-gray-200 text-[#171a20] transition-all cursor-pointer"
                 title="Voltar ao Painel Admin"
               >
                 <ArrowLeft className="w-5 h-5" />
               </Link>
               <div>
                 <div className="flex items-center gap-2.5">
-                  <h1 className="text-2xl font-black text-gray-900 tracking-tight">Central de Comunicação</h1>
-                  <span className="bg-blue-50 text-blue-700 text-xs font-extrabold px-3 py-1 rounded-full border border-blue-200">
+                  <h1 className="text-xl sm:text-2xl font-semibold text-[#171a20] tracking-tight">Central de Comunicação</h1>
+                  <span className="bg-[#171a20] text-white text-[10px] font-semibold uppercase tracking-widest px-2.5 py-1 rounded-sm">
                     WEHOSTHERE
                   </span>
                 </div>
-                <p className="text-xs text-gray-500 mt-1">
-                  Envio de mensagens diretas, comunicação em massa, gestão de modelos e histórico de envios.
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Envio direto, campanhas em massa, prospeção B2B, modelos e histórico de envios.
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5">
               <AdminNotificationCenter onNavigate={(url) => router.push(url)} />
               <button
                 onClick={loadData}
-                className="px-3.5 py-2 rounded-xl bg-white hover:bg-gray-50 text-gray-700 transition-colors border border-gray-200 flex items-center gap-2 text-xs font-bold shadow-2xs cursor-pointer"
+                className="px-3.5 py-2 rounded-md bg-[#f4f4f4] hover:bg-gray-200 text-[#171a20] transition-colors flex items-center gap-2 text-xs font-medium cursor-pointer"
               >
-                <RefreshCw className="w-4 h-4 text-gray-500" />
+                <RefreshCw className="w-4 h-4 text-[#393c41]" />
                 Atualizar
               </button>
             </div>
           </div>
 
           {/* ABAS DE NAVEGAÇÃO */}
-          <div className="flex gap-2 mt-6 border-b border-gray-100 overflow-x-auto no-scrollbar pb-px">
+          <div className="flex gap-1.5 mt-5 overflow-x-auto no-scrollbar pb-1">
             <button
               onClick={() => setActiveTab('manual')}
-              className={`flex items-center gap-2 px-4 py-3 font-bold text-xs sm:text-sm rounded-t-xl transition-all border-b-2 cursor-pointer shrink-0 ${
+              className={`flex items-center gap-2 px-4 py-2 font-medium text-xs sm:text-sm rounded-md transition-all cursor-pointer shrink-0 ${
                 activeTab === 'manual'
-                  ? 'border-blue-600 bg-blue-50/70 text-blue-700 shadow-2xs'
-                  : 'border-transparent text-gray-500 hover:text-gray-900 hover:bg-gray-50'
+                  ? 'bg-[#171a20] text-white'
+                  : 'text-[#393c41] hover:bg-[#f4f4f4]'
               }`}
             >
               <Send className="w-4 h-4" />
@@ -634,10 +634,10 @@ export default function AdminCommunicationPage() {
 
             <button
               onClick={() => setActiveTab('bulk')}
-              className={`flex items-center gap-2 px-4 py-3 font-bold text-xs sm:text-sm rounded-t-xl transition-all border-b-2 cursor-pointer shrink-0 ${
+              className={`flex items-center gap-2 px-4 py-2 font-medium text-xs sm:text-sm rounded-md transition-all cursor-pointer shrink-0 ${
                 activeTab === 'bulk'
-                  ? 'border-blue-600 bg-blue-50/70 text-blue-700 shadow-2xs'
-                  : 'border-transparent text-gray-500 hover:text-gray-900 hover:bg-gray-50'
+                  ? 'bg-[#171a20] text-white'
+                  : 'text-[#393c41] hover:bg-[#f4f4f4]'
               }`}
             >
               <Users className="w-4 h-4" />
@@ -646,10 +646,10 @@ export default function AdminCommunicationPage() {
 
             <button
               onClick={() => setActiveTab('prospeccao')}
-              className={`flex items-center gap-2 px-4 py-3 font-bold text-xs sm:text-sm rounded-t-xl transition-all border-b-2 cursor-pointer shrink-0 ${
+              className={`flex items-center gap-2 px-4 py-2 font-medium text-xs sm:text-sm rounded-md transition-all cursor-pointer shrink-0 ${
                 activeTab === 'prospeccao'
-                  ? 'border-emerald-600 bg-emerald-50/70 text-emerald-700 shadow-2xs'
-                  : 'border-transparent text-gray-500 hover:text-gray-900 hover:bg-gray-50'
+                  ? 'bg-[#3e6ae1] text-white'
+                  : 'text-[#393c41] hover:bg-[#f4f4f4]'
               }`}
             >
               <Building2 className="w-4 h-4" />
@@ -658,10 +658,10 @@ export default function AdminCommunicationPage() {
 
             <button
               onClick={() => setActiveTab('templates')}
-              className={`flex items-center gap-2 px-4 py-3 font-bold text-xs sm:text-sm rounded-t-xl transition-all border-b-2 cursor-pointer shrink-0 ${
+              className={`flex items-center gap-2 px-4 py-2 font-medium text-xs sm:text-sm rounded-md transition-all cursor-pointer shrink-0 ${
                 activeTab === 'templates'
-                  ? 'border-blue-600 bg-blue-50/70 text-blue-700 shadow-2xs'
-                  : 'border-transparent text-gray-500 hover:text-gray-900 hover:bg-gray-50'
+                  ? 'bg-[#171a20] text-white'
+                  : 'text-[#393c41] hover:bg-[#f4f4f4]'
               }`}
             >
               <FileText className="w-4 h-4" />
@@ -670,10 +670,10 @@ export default function AdminCommunicationPage() {
 
             <button
               onClick={() => setActiveTab('history')}
-              className={`flex items-center gap-2 px-4 py-3 font-bold text-xs sm:text-sm rounded-t-xl transition-all border-b-2 cursor-pointer shrink-0 ${
+              className={`flex items-center gap-2 px-4 py-2 font-medium text-xs sm:text-sm rounded-md transition-all cursor-pointer shrink-0 ${
                 activeTab === 'history'
-                  ? 'border-blue-600 bg-blue-50/70 text-blue-700 shadow-2xs'
-                  : 'border-transparent text-gray-500 hover:text-gray-900 hover:bg-gray-50'
+                  ? 'bg-[#171a20] text-white'
+                  : 'text-[#393c41] hover:bg-[#f4f4f4]'
               }`}
             >
               <History className="w-4 h-4" />
@@ -803,7 +803,7 @@ export default function AdminCommunicationPage() {
                 <button
                   type="submit"
                   disabled={isSendingManual}
-                  className="w-full py-4 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-sm shadow-md shadow-blue-200 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="w-full py-3.5 rounded-md bg-[#3e6ae1] hover:bg-[#3457c0] text-white font-medium text-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   {isSendingManual ? (
                     <>
@@ -1030,7 +1030,7 @@ export default function AdminCommunicationPage() {
 
         {/* ABA 3: GESTÃO DE MODELOS */}
         {activeTab === 'templates' && (
-          <div className="bg-white border border-gray-200/80 rounded-3xl p-6 sm:p-8 shadow-xs space-y-6">
+          <div className="bg-white border border-gray-200 rounded-xl p-6 sm:p-8 space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-100 pb-4">
               <div>
                 <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
@@ -1054,7 +1054,7 @@ export default function AdminCommunicationPage() {
                   });
                   setIsTemplateModalOpen(true);
                 }}
-                className="px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-200 transition-all flex items-center gap-2 cursor-pointer shrink-0"
+                className="px-4 py-2.5 bg-[#3e6ae1] hover:bg-[#3457c0] text-white rounded-md text-xs font-medium transition-all flex items-center gap-2 cursor-pointer shrink-0"
               >
                 <Plus className="w-4 h-4" />
                 Criar Novo Modelo
@@ -1135,7 +1135,7 @@ export default function AdminCommunicationPage() {
 
         {/* ABA 4: HISTÓRICO DE MENSAGENS */}
         {activeTab === 'history' && (
-          <div className="bg-white border border-gray-200/80 rounded-3xl p-6 sm:p-8 shadow-xs space-y-5">
+          <div className="bg-white border border-gray-200 rounded-xl p-6 sm:p-8 space-y-5">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-100 pb-4">
               <div>
                 <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
