@@ -5,6 +5,7 @@ import { ExternalEmailAccount } from '@/models/ExternalEmailAccount';
 import { decryptPassword } from '@/lib/encryption';
 import { canAccessMailbox } from '@/lib/serverAuth';
 import { getDemoMessages, isDemoAccount } from '@/lib/demoWebmailData';
+import { syncLeadRepliesFromInboxMessages } from '@/lib/marketingReplyDetector';
 
 export const dynamic = 'force-dynamic';
 
@@ -133,6 +134,18 @@ export async function GET(request: NextRequest) {
         related: att.related
       }))
     }));
+
+    // Detetar automaticamente respostas de leads B2B quando info@wehosthere.com lê a INBOX
+    if (folder.toUpperCase() === 'INBOX' && email.toLowerCase() === 'info@wehosthere.com') {
+      syncLeadRepliesFromInboxMessages(
+        messages.map((m) => ({
+          fromEmail: m.fromEmail,
+          subject: m.subject,
+          date: m.date,
+          textPreview: m.textPreview,
+        }))
+      ).catch((err) => console.warn('[Webmail Messages] Lead reply sync warning:', err));
+    }
 
     return NextResponse.json(
       { success: true, messages },

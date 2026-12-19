@@ -6,6 +6,7 @@ import {
   evaluateAgentActiveStatus,
   runEmailAgentForMailbox,
 } from '@/lib/emailAgentRunner';
+import { syncMarketingRepliesViaImap } from '@/lib/marketingReplyDetector';
 
 export const maxDuration = 60;
 
@@ -40,10 +41,18 @@ async function handleCron(request: NextRequest) {
       });
     }
 
+    const marketingReplySync = await syncMarketingRepliesViaImap().catch((err) => ({
+      checkedMessages: 0,
+      matchedNewReplies: 0,
+      updatedLeads: [],
+      error: err?.message || 'Erro',
+    }));
+
     return NextResponse.json({
       success: true,
       processedConfigs: configs.length,
       results,
+      marketingReplySync,
       timestamp: new Date().toISOString(),
     });
   } catch (error: any) {

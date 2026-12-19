@@ -196,6 +196,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   const [editingNoteLead, setEditingNoteLead] = useState<MarketingLeadRecord | null>(null);
   const [noteDraft, setNoteDraft] = useState('');
   const [isExporting, setIsExporting] = useState(false);
+  const [isSyncingReplies, setIsSyncingReplies] = useState(false);
 
   const loadAll = async () => {
     setLoading(true);
@@ -457,6 +458,41 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       onToast({ message: 'Falha ao transferir o ficheiro CSV.', type: 'error' });
     } finally {
       setIsExporting(false);
+    }
+  };
+
+  const handleSyncReplies = async () => {
+    setIsSyncingReplies(true);
+    try {
+      const res = await fetch('/api/admin/marketing/sync-replies', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      if (data.success) {
+        if (data.matchedNewReplies > 0) {
+          onToast({
+            message: `${data.matchedNewReplies} nova(s) resposta(s) detetada(s) e marcada(s) como "Respondeu"!`,
+            type: 'success',
+          });
+          await loadAll();
+        } else {
+          onToast({
+            message: `Caixa info@wehosthere.com verificada (${data.checkedMessages} mensagens recentes): nenhuma nova resposta pendente.`,
+            type: 'success',
+          });
+        }
+      } else {
+        onToast({
+          message: data.error || 'Não foi possível verificar a caixa info@wehosthere.com.',
+          type: 'error',
+        });
+      }
+    } catch {
+      onToast({ message: 'Erro de rede ao verificar respostas.', type: 'error' });
+    } finally {
+      setIsSyncingReplies(false);
     }
   };
 
@@ -894,6 +930,15 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={handleSyncReplies}
+            disabled={isSyncingReplies}
+            className="px-3.5 py-2 rounded-md bg-[#f4f4f4] hover:bg-gray-200 disabled:opacity-50 text-[#171a20] text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+            title="Verificar se alguma empresa já respondeu na caixa de entrada info@wehosthere.com"
+          >
+            <Mail className={`w-3.5 h-3.5 text-emerald-600 ${isSyncingReplies ? 'animate-pulse' : ''}`} />
+            {isSyncingReplies ? 'A verificar...' : 'Verificar Respostas'}
+          </button>
           <button
             onClick={() => handleExportCsv('responses')}
             disabled={isExporting}
