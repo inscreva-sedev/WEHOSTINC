@@ -312,17 +312,10 @@ https://www.wehosthere.com`,
   },
   {
     id: 'visual_3_imagens',
-    name: 'Campanha Visual - 3 Imagens (Domínio, E-mail & Website)',
+    name: 'Campanha Visual - Apenas Imagens + Botão WhatsApp',
     badge: 'Visual',
     subject: '{{nome_empresa}}: Domínio, E-mail Corporativo e Website para {{ano_proximo}}',
-    body: `Olá equipa da {{nome_empresa}},
-
-Queremos ajudar a {{nome_empresa}} a entrar em {{ano_proximo}} com uma imagem digital profissional: passando de {{email_atual}} para {{sugestao_email}}, com domínio próprio ({{sugestao_dominio}}) e website ou plataforma à medida.
-
-Veja abaixo os nossos 3 serviços principais e clique no botão do WhatsApp se quiser receber uma proposta rápida.
-
-Com os melhores cumprimentos,
-Equipa Comercial - WEHOSTHERE`,
+    body: `Olá equipa da {{nome_empresa}},`,
   },
 ];
 
@@ -354,24 +347,21 @@ export function buildMarketingEmailHtml(opts: {
     .join('');
 
   const visualGalleryBlock = opts.includeVisualGallery
-    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0 16px 0;border-collapse:collapse;">
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:12px 0 18px 0;border-collapse:collapse;">
         <tr>
           <td width="33.33%" valign="top" style="padding:4px;">
-            <a href="${siteUrl}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:block;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;background:#f9fafb;">
+            <a href="${siteUrl}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:block;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;">
               <img src="${siteUrl}/anexos/Wehosthere-1.png" alt="Domínio e Hospedagem WEHOSTHERE" style="width:100%;height:auto;display:block;" />
-              <div style="padding:8px 6px;font-size:11px;font-weight:700;color:#111827;text-align:center;">Domínio &amp; Site</div>
             </a>
           </td>
           <td width="33.33%" valign="top" style="padding:4px;">
-            <a href="${siteUrl}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:block;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;background:#f9fafb;">
+            <a href="${siteUrl}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:block;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;">
               <img src="${siteUrl}/anexos/Wehosthere-2.png" alt="E-mail Corporativo WEHOSTHERE" style="width:100%;height:auto;display:block;" />
-              <div style="padding:8px 6px;font-size:11px;font-weight:700;color:#111827;text-align:center;">E-mail Corporativo</div>
             </a>
           </td>
           <td width="33.33%" valign="top" style="padding:4px;">
-            <a href="${siteUrl}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:block;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;background:#f9fafb;">
+            <a href="${siteUrl}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:block;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;">
               <img src="${siteUrl}/anexos/Wehosthere-3.png" alt="Criação de Websites WEHOSTHERE" style="width:100%;height:auto;display:block;" />
-              <div style="padding:8px 6px;font-size:11px;font-weight:700;color:#111827;text-align:center;">Websites</div>
             </a>
           </td>
         </tr>
