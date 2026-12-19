@@ -27,6 +27,7 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Loader2,
 } from 'lucide-react';
 import ConfirmModal from '@/components/ConfirmModal';
 import {
@@ -781,27 +782,51 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
         <div className="bg-white border border-gray-200 rounded-lg p-4">
           <span className="text-[11px] font-medium uppercase tracking-wider text-gray-500">Total Leads</span>
-          <p className="text-2xl font-semibold tabular-nums text-[#171a20] mt-1">{stats.total}</p>
+          {loading ? (
+            <Loader2 className="w-5 h-5 animate-spin text-gray-400 mt-2" />
+          ) : (
+            <p className="text-2xl font-semibold tabular-nums text-[#171a20] mt-1">{stats.total}</p>
+          )}
         </div>
         <div className="bg-white border border-gray-200 rounded-lg p-4">
           <span className="text-[11px] font-medium uppercase tracking-wider text-gray-500">Usam Gmail</span>
-          <p className="text-2xl font-semibold tabular-nums text-[#3e6ae1] mt-1">{stats.gmail}</p>
+          {loading ? (
+            <Loader2 className="w-5 h-5 animate-spin text-[#3e6ae1]/60 mt-2" />
+          ) : (
+            <p className="text-2xl font-semibold tabular-nums text-[#3e6ae1] mt-1">{stats.gmail}</p>
+          )}
         </div>
         <div className="bg-white border border-gray-200 rounded-lg p-4">
           <span className="text-[11px] font-medium uppercase tracking-wider text-gray-500">Prioridade Alta</span>
-          <p className="text-2xl font-semibold tabular-nums text-[#171a20] mt-1">{stats.alta}</p>
+          {loading ? (
+            <Loader2 className="w-5 h-5 animate-spin text-gray-400 mt-2" />
+          ) : (
+            <p className="text-2xl font-semibold tabular-nums text-[#171a20] mt-1">{stats.alta}</p>
+          )}
         </div>
         <div className="bg-white border border-gray-200 rounded-lg p-4">
           <span className="text-[11px] font-medium uppercase tracking-wider text-gray-500">Validados</span>
-          <p className="text-2xl font-semibold tabular-nums text-[#171a20] mt-1">{stats.validado}</p>
+          {loading ? (
+            <Loader2 className="w-5 h-5 animate-spin text-gray-400 mt-2" />
+          ) : (
+            <p className="text-2xl font-semibold tabular-nums text-[#171a20] mt-1">{stats.validado}</p>
+          )}
         </div>
         <div className="bg-white border border-gray-200 rounded-lg p-4">
           <span className="text-[11px] font-medium uppercase tracking-wider text-gray-500">Contactados</span>
-          <p className="text-2xl font-semibold tabular-nums text-[#171a20] mt-1">{stats.contactado}</p>
+          {loading ? (
+            <Loader2 className="w-5 h-5 animate-spin text-gray-400 mt-2" />
+          ) : (
+            <p className="text-2xl font-semibold tabular-nums text-[#171a20] mt-1">{stats.contactado}</p>
+          )}
         </div>
         <div className="bg-white border border-gray-200 rounded-lg p-4">
           <span className="text-[11px] font-medium uppercase tracking-wider text-gray-500">Respostas / Fechos</span>
-          <p className="text-2xl font-semibold tabular-nums text-emerald-600 mt-1">{stats.respondeu + stats.convertido}</p>
+          {loading ? (
+            <Loader2 className="w-5 h-5 animate-spin text-emerald-500/60 mt-2" />
+          ) : (
+            <p className="text-2xl font-semibold tabular-nums text-emerald-600 mt-1">{stats.respondeu + stats.convertido}</p>
+          )}
         </div>
       </div>
 
@@ -886,7 +911,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       {subView === 'leads' && (
         <div className="space-y-5">
           {/* Painel de Importação */}
-          {(showImporter || leads.length === 0) && (
+          {(showImporter || (!loading && leads.length === 0)) && (
             <div className="bg-white border border-gray-200 rounded-xl p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
                 <div>
@@ -1098,7 +1123,16 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 text-xs">
-                  {filteredLeads.length === 0 ? (
+                  {loading && leads.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-12 text-center text-gray-500">
+                        <div className="inline-flex items-center gap-2 text-xs font-medium">
+                          <Loader2 className="w-4 h-4 animate-spin text-[#3e6ae1]" />
+                          A carregar empresas e estatísticas...
+                        </div>
+                      </td>
+                    </tr>
+                  ) : filteredLeads.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="py-10 text-center text-gray-400">
                         Nenhuma empresa encontrada com os filtros atuais.
