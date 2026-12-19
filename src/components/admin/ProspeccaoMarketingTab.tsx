@@ -560,7 +560,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       {/* Modal de Observação / Resposta do Lead */}
       {editingNoteLead && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-gray-100 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+          <div className="bg-white border border-gray-200 rounded-xl max-w-lg w-full p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <div>
                 <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
@@ -598,7 +598,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
               <button
                 type="button"
                 onClick={handleSaveNote}
-                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+                className="px-4 py-2 rounded-md bg-[#3e6ae1] hover:bg-[#3457c0] text-white text-xs font-medium cursor-pointer"
               >
                 Guardar Nota
               </button>
@@ -768,11 +768,11 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
         <div className="space-y-5">
           {/* Painel de Importação */}
           {(showImporter || leads.length === 0) && (
-            <div className="bg-white border border-emerald-200 rounded-3xl p-6 shadow-xs space-y-4">
+            <div className="bg-white border border-gray-200 rounded-xl p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
                 <div>
-                  <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
-                    <Upload className="w-4 h-4 text-emerald-600" />
+                  <h3 className="text-base font-semibold text-[#171a20] flex items-center gap-2">
+                    <Upload className="w-4 h-4 text-[#3e6ae1]" />
                     Importar Lista de Empresas (Colar Tabela ou CSV)
                   </h3>
                   <p className="text-xs text-gray-500 mt-0.5">
@@ -836,7 +836,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                   <button
                     onClick={handleImportLeads}
                     disabled={isImporting || parsedPreview.leads.length === 0}
-                    className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-2 cursor-pointer transition"
+                    className="px-5 py-2.5 rounded-md bg-[#3e6ae1] hover:bg-[#3457c0] disabled:opacity-50 text-white text-xs font-medium flex items-center gap-2 cursor-pointer transition"
                   >
                     <Upload className="w-4 h-4" />
                     {isImporting ? 'A importar...' : `Importar ${parsedPreview.leads.length || ''} Empresas`}
@@ -1084,13 +1084,13 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       {subView === 'campaign' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Editor */}
-          <div className="lg:col-span-7 bg-white border border-gray-200/80 rounded-3xl p-6 shadow-xs space-y-5">
+          <div className="lg:col-span-7 bg-white border border-gray-200 rounded-xl p-6 space-y-5">
             <div className="flex items-center justify-between border-b border-gray-100 pb-4">
-              <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-blue-600" />
+              <h3 className="text-base font-semibold text-[#171a20] flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-[#3e6ae1]" />
                 Configurar Campanha de Prospeção
               </h3>
-              <span className="text-xs font-bold px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+              <span className="text-xs font-medium px-3 py-1 rounded-md bg-[#f4f4f4] text-[#171a20]">
                 {eligibleForCampaign.length} destinatário(s) elegíveis
               </span>
             </div>
@@ -1298,7 +1298,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                 type="button"
                 onClick={handleSendTest}
                 disabled={isSendingTest}
-                className="px-4 py-2 rounded-xl bg-gray-900 hover:bg-black disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 rounded-md bg-[#171a20] hover:bg-black disabled:opacity-50 text-white text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Mail className="w-3.5 h-3.5" />
                 {isSendingTest ? 'A enviar teste...' : 'Enviar E-mail de Teste'}
@@ -1320,7 +1320,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
 
           {/* Pré-visualização em Tempo Real */}
           <div className="lg:col-span-5 space-y-5">
-            <div className="bg-white border border-gray-200/80 rounded-3xl p-6 shadow-xs space-y-4">
+            <div className="bg-white border border-gray-200 rounded-xl p-6 space-y-4">
               <div className="flex items-center justify-between border-b border-gray-100 pb-3">
                 <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
                   <Eye className="w-4 h-4 text-emerald-600" />
@@ -1381,12 +1381,12 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
               </div>
             </div>
 
-            <div className="bg-emerald-50/70 border border-emerald-200 rounded-3xl p-5 space-y-2.5 text-xs text-emerald-900">
-              <div className="font-bold flex items-center gap-2 text-sm">
-                <ShieldCheck className="w-4 h-4 text-emerald-700" />
+            <div className="bg-[#f4f4f4] border border-gray-200 rounded-xl p-5 space-y-2.5 text-xs text-[#393c41]">
+              <div className="font-semibold text-[#171a20] flex items-center gap-2 text-sm">
+                <ShieldCheck className="w-4 h-4 text-[#3e6ae1]" />
                 Boas Práticas Anti-Spam Ativas
               </div>
-              <ul className="space-y-1.5 list-disc pl-4 text-emerald-800">
+              <ul className="space-y-1.5 list-disc pl-4">
                 <li>HTML leve estilo carta B2B (evita cair na aba Promoções/Spam do Gmail).</li>
                 <li>Envio cadenciado com pausa automática entre cada destinatário.</li>
                 <li>Cabeçalho <code>List-Unsubscribe</code> e link de opt-out em todos os e-mails.</li>
@@ -1399,9 +1399,9 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
 
       {/* SUB-VISTA 3: HISTÓRICO DE CAMPANHAS */}
       {subView === 'history' && (
-        <div className="bg-white border border-gray-200/80 rounded-3xl p-6 shadow-xs space-y-4">
-          <h3 className="text-base font-bold text-gray-900 flex items-center gap-2 border-b border-gray-100 pb-3">
-            <History className="w-5 h-5 text-blue-600" />
+        <div className="bg-white border border-gray-200 rounded-xl p-6 space-y-4">
+          <h3 className="text-base font-semibold text-[#171a20] flex items-center gap-2 border-b border-gray-100 pb-3">
+            <History className="w-5 h-5 text-[#3e6ae1]" />
             Histórico de Campanhas de Prospeção
           </h3>
 
