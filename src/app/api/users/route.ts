@@ -1145,6 +1145,25 @@ export async function POST(req: Request) {
             console.warn('[Users API] Falha não impeditiva ao disparar push de novo utilizador:', pushErr);
           }
 
+          // 🎯 Verificar se o novo utilizador veio da base de Prospeção B2B (Marketing)
+          try {
+            const { checkAndNotifyMarketingLeadSignup } = await import('@/lib/marketingReplyDetector');
+            const leadMatch = await checkAndNotifyMarketingLeadSignup(cleanEmail, userData.name);
+            if (leadMatch.matched) {
+              addAdminNotification({
+                title: `Conversão B2B: ${leadMatch.companyName}`,
+                message: `${userData.name || cleanEmail} (${cleanEmail}) da Prospeção B2B acabou de criar conta na plataforma!`,
+                type: 'user_signup',
+                userEmail: cleanEmail,
+                userName: userData.name,
+                link: '/admin/comunicacao',
+                metadata: { source: 'marketing_prospection', leadId: leadMatch.leadId }
+              });
+            }
+          } catch (leadErr) {
+            console.warn('[Users API] Falha não impeditiva ao verificar lead B2B:', leadErr);
+          }
+
           // Enviar e-mail de boas-vindas ao cliente
           dispatchMessage({
             recipientEmail: userData.email,

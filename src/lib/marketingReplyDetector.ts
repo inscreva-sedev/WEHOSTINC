@@ -189,3 +189,58 @@ export async function syncMarketingRepliesViaImap(opts?: {
     };
   }
 }
+
+/**
+ * Verifica se um utilizador que acabou de criar conta pertence à base de Prospeção B2B.
+ * Se sim, marca o lead como 'convertido' e dispara notificação push específica para os admins.
+ */
+export async function checkAndNotifyMarketingLeadSignup(
+  email: string,
+  userName?: string
+): Promise<{ matched: boolean; companyName?: string; leadId?: string }> {
+  const cleanEmail = (email || '').toLowerCase().trim();
+  if (!cleanEmail || !cleanEmail.includes('@')) {
+    return { matched: false };
+  }
+
+  try {
+    await connectDB();
+    const lead = await MarketingLead.findOne({ email: cleanEmail });
+    if (!lead) {
+      return { matched: false };
+    }
+
+    const now = new Date();
+    const dateLabel = now.toLocaleDateString('pt-PT');
+    const signupNote = `[Conta criada em ${dateLabel}]: ${userName || cleanEmail} registou-se na WEHOSTHERE (Prospeção B2B).`;
+    const updatedNotes = lead.notes ? `${lead.notes}\n${signupNote}` : signupNote;
+
+    await MarketingLead.updateOne(
+      { _id: lead._id },
+      {
+        $set: {
+          status: 'convertido',
+          convertedAt: now,
+          notes: updatedNotes,
+        },
+        $addToSet: { tags: 'convertido-signup' },
+      }
+    );
+
+    await sendPushToAdmins({
+      title: `Lead B2B Criou Conta: ${lead.companyName}`,
+      message: `${userName || lead.companyName} (${cleanEmail}) veio da lista de Prospeção B2B e acabou de criar conta!`,
+      url: '/admin/comunicacao',
+      tag: `b2b-signup-${lead._id}`,
+    });
+
+    return {
+      matched: true,
+      companyName: lead.companyName,
+      leadId: String(lead._id),
+    };
+  } catch (err) {
+    console.warn('[Marketing Signup Detector] Erro não impeditivo:', err);
+    return { matched: false };
+  }
+}

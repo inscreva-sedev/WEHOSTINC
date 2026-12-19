@@ -64,6 +64,10 @@ const MarketingLeadSchema = new mongoose.Schema({
     type: Date,
     default: null,
   },
+  convertedAt: {
+    type: Date,
+    default: null,
+  },
   contactCount: {
     type: Number,
     default: 0,
