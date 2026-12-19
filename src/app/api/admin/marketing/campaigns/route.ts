@@ -133,9 +133,12 @@ export async function POST(req: Request) {
       });
     }
 
-    // 2. Disparo real de campanha em lotes seguros
+    // 2. Disparo real de campanha em lotes seguros (suporta mini-lotes com campaignId)
     if (action === 'send_campaign') {
       const {
+        campaignId,
+        totalCampaignRecipients,
+        isFinalBatch = true,
         name,
         subject,
         body: rawBody,
@@ -184,6 +187,21 @@ export async function POST(req: Request) {
       }
 
       if (eligibleLeads.length === 0) {
+        if (campaignId) {
+          const existingCamp = await MarketingCampaign.findByIdAndUpdate(
+            campaignId,
+            {
+              $inc: { skippedCount },
+              ...(isFinalBatch ? { $set: { status: 'completed' } } : {}),
+            },
+            { new: true }
+          ).lean();
+          return NextResponse.json({
+            success: true,
+            campaign: existingCamp,
+            summary: { total: 0, sent: 0, failed: 0, skipped: skippedCount },
+          });
+        }
         return NextResponse.json(
           {
             success: false,
@@ -203,19 +221,25 @@ export async function POST(req: Request) {
 
       const loadedAttachments = await loadPdfAttachments(attachmentFilenames);
 
-      const campaign = await MarketingCampaign.create({
-        name: campaignName,
-        subject: subject.trim(),
-        body: rawBody,
-        fromEmail: effectiveFromEmail,
-        fromName: effectiveFromName,
-        replyTo: effectiveReplyTo,
-        status: 'sending',
-        totalRecipients: eligibleLeads.length,
-        skippedCount,
-        attachments: loadedAttachments.map((a) => a.filename),
-        sentAt: new Date(),
-      });
+      let campaign: any;
+      if (campaignId) {
+        campaign = await MarketingCampaign.findById(campaignId);
+      }
+      if (!campaign) {
+        campaign = await MarketingCampaign.create({
+          name: campaignName,
+          subject: subject.trim(),
+          body: rawBody,
+          fromEmail: effectiveFromEmail,
+          fromName: effectiveFromName,
+          replyTo: effectiveReplyTo,
+          status: 'sending',
+          totalRecipients: Number(totalCampaignRecipients) || eligibleLeads.length,
+          skippedCount: 0,
+          attachments: loadedAttachments.map((a) => a.filename),
+          sentAt: new Date(),
+        });
+      }
 
       const safeDelay = Math.max(450, Math.min(Number(delayMs) || 700, 3000));
       let sentCount = 0;
@@ -302,25 +326,34 @@ export async function POST(req: Request) {
         }
       }
 
-      const finalStatus = failedCount === 0 ? 'completed' : sentCount > 0 ? 'partial' : 'partial';
-
       const updatedCampaign = await MarketingCampaign.findByIdAndUpdate(
         campaign._id,
         {
-          $set: {
-            status: finalStatus,
+          $inc: {
             sentCount,
             failedCount,
-            sentLeadEmails,
-            failedDetails,
+            skippedCount,
           },
+          ...(sentLeadEmails.length > 0 ? { $push: { sentLeadEmails: { $each: sentLeadEmails } } } : {}),
+          ...(failedDetails.length > 0 ? { $push: { failedDetails: { $each: failedDetails } } } : {}),
         },
         { new: true }
-      ).lean();
+      ).lean() as any;
+
+      let finalCampaign = updatedCampaign;
+      if (isFinalBatch && updatedCampaign) {
+        const finalStatus =
+          (updatedCampaign.failedCount || 0) === 0 ? 'completed' : 'partial';
+        finalCampaign = await MarketingCampaign.findByIdAndUpdate(
+          campaign._id,
+          { $set: { status: finalStatus } },
+          { new: true }
+        ).lean();
+      }
 
       return NextResponse.json({
         success: true,
-        campaign: updatedCampaign,
+        campaign: finalCampaign,
         summary: {
           total: eligibleLeads.length,
           sent: sentCount,

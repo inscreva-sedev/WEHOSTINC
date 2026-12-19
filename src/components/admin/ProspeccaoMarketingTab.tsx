@@ -23,6 +23,10 @@ import {
   ExternalLink,
   Download,
   MessageSquareText,
+  Edit2,
+  Check,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import ConfirmModal from '@/components/ConfirmModal';
 import {
@@ -60,6 +64,7 @@ interface MarketingCampaignRecord {
   sentCount: number;
   failedCount: number;
   skippedCount: number;
+  sentLeadEmails?: string[];
   attachments?: string[];
   failedDetails?: { email: string; error: string }[];
   sentAt?: string;
@@ -149,7 +154,17 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   const [priorityFilter, setPriorityFilter] = useState<'all' | LeadPriority>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | LeadStatus>('all');
   const [onlyGmail, setOnlyGmail] = useState(false);
+  const [onlyFollowupReady, setOnlyFollowupReady] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [editingDomainLeadId, setEditingDomainLeadId] = useState<string | null>(null);
+  const [domainDraft, setDomainDraft] = useState('');
+  const [expandedCampaignIds, setExpandedCampaignIds] = useState<string[]>([]);
+  const [sendProgress, setSendProgress] = useState<{
+    processed: number;
+    total: number;
+    sent: number;
+    failed: number;
+  } | null>(null);
 
   // Importador de lista
   const [showImporter, setShowImporter] = useState(false);
@@ -228,12 +243,29 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
     return parseLeadsText(rawImportText);
   }, [rawImportText]);
 
+  const followupReadyCount = useMemo(() => {
+    const fiveDaysMs = 5 * 24 * 60 * 60 * 1000;
+    const now = Date.now();
+    return leads.filter(
+      (l) =>
+        l.status === 'contactado' &&
+        l.lastContactedAt &&
+        now - new Date(l.lastContactedAt).getTime() >= fiveDaysMs
+    ).length;
+  }, [leads]);
+
   const filteredLeads = useMemo(() => {
+    const fiveDaysMs = 5 * 24 * 60 * 60 * 1000;
+    const now = Date.now();
     return leads.filter((lead) => {
       if (sectorFilter !== 'all' && lead.sector !== sectorFilter) return false;
       if (priorityFilter !== 'all' && lead.priority !== priorityFilter) return false;
       if (statusFilter !== 'all' && lead.status !== statusFilter) return false;
       if (onlyGmail && lead.emailProvider !== 'gmail') return false;
+      if (onlyFollowupReady) {
+        if (lead.status !== 'contactado' || !lead.lastContactedAt) return false;
+        if (now - new Date(lead.lastContactedAt).getTime() < fiveDaysMs) return false;
+      }
       if (search.trim()) {
         const q = search.toLowerCase();
         const hit =
@@ -245,7 +277,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       }
       return true;
     });
-  }, [leads, sectorFilter, priorityFilter, statusFilter, onlyGmail, search]);
+  }, [leads, sectorFilter, priorityFilter, statusFilter, onlyGmail, onlyFollowupReady, search]);
 
   const selectedLeads = useMemo(() => {
     const set = new Set(selectedIds);
@@ -509,6 +541,51 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
     }
   };
 
+  const handleSaveSuggestedDomain = async (lead: MarketingLeadRecord) => {
+    const cleanDomain = domainDraft
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .replace(/^www\./, '')
+      .split('/')[0];
+    if (!cleanDomain || !cleanDomain.includes('.')) {
+      onToast({ message: 'Informe um domínio válido (ex: artsoft.co.mz).', type: 'error' });
+      return;
+    }
+    const prefix = (lead.suggestedEmail || 'geral@').split('@')[0] || 'geral';
+    const newSuggestedEmail = `${prefix}@${cleanDomain}`;
+    const ok = await handleUpdateLeadField(lead._id, {
+      suggestedDomain: cleanDomain,
+      suggestedEmail: newSuggestedEmail,
+    });
+    if (ok) {
+      setEditingDomainLeadId(null);
+      setDomainDraft('');
+      onToast({ message: `Sugestão atualizada para ${newSuggestedEmail}.`, type: 'success' });
+    }
+  };
+
+  const handleRetryFailedCampaign = (camp: MarketingCampaignRecord) => {
+    const failedEmails = new Set((camp.failedDetails || []).map((f) => f.email.toLowerCase()));
+    const matchingIds = leads
+      .filter((l) => failedEmails.has(l.email.toLowerCase()) && l.status !== 'opt_out')
+      .map((l) => l._id);
+
+    if (matchingIds.length === 0) {
+      onToast({ message: 'Nenhum dos contactos falhados está disponível na lista.', type: 'error' });
+      return;
+    }
+
+    setSelectedIds(matchingIds);
+    setSkipAlreadyContacted(false);
+    setCampaignName(`${camp.name} (Reenvio falhas)`);
+    setSubView('campaign');
+    onToast({
+      message: `${matchingIds.length} contacto(s) falhado(s) selecionados para reenvio.`,
+      type: 'success',
+    });
+  };
+
   const handleSendCampaign = async () => {
     setIsConfirmOpen(false);
     if (eligibleForCampaign.length === 0) {
@@ -516,42 +593,76 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       return;
     }
 
+    const BATCH_SIZE = 5;
+    const total = eligibleForCampaign.length;
     setIsSendingCampaign(true);
+    setSendProgress({ processed: 0, total, sent: 0, failed: 0 });
+
+    let activeCampaignId: string | undefined;
+    let totalSent = 0;
+    let totalFailed = 0;
+    let totalSkipped = 0;
+
     try {
-      const res = await fetch('/api/admin/marketing/campaigns', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'send_campaign',
-          name: campaignName,
-          subject,
-          body,
-          leadIds: eligibleForCampaign.map((l) => l._id),
-          fromName,
-          replyTo,
-          delayMs,
-          skipAlreadyContacted,
-          attachmentFilenames: selectedAttachments,
-        }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        const s = data.summary;
-        onToast({
-          message: `Campanha concluída: ${s.sent} enviados, ${s.failed} falhas, ${s.skipped} ignorados.`,
-          type: s.failed > 0 && s.sent === 0 ? 'error' : 'success',
+      for (let start = 0; start < total; start += BATCH_SIZE) {
+        const batch = eligibleForCampaign.slice(start, start + BATCH_SIZE);
+        const isFinalBatch = start + BATCH_SIZE >= total;
+
+        const res = await fetch('/api/admin/marketing/campaigns', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'send_campaign',
+            campaignId: activeCampaignId,
+            totalCampaignRecipients: total,
+            isFinalBatch,
+            name: campaignName,
+            subject,
+            body,
+            leadIds: batch.map((l) => l._id),
+            fromName,
+            replyTo,
+            delayMs,
+            skipAlreadyContacted,
+            attachmentFilenames: selectedAttachments,
+          }),
         });
-        setSelectedIds([]);
-        await loadAll();
-        onRefreshParent?.();
-        setSubView('history');
-      } else {
-        onToast({ message: data.error || 'Erro ao disparar campanha.', type: 'error' });
+        const data = await res.json();
+        if (!data.success) {
+          onToast({ message: data.error || 'Erro ao disparar lote da campanha.', type: 'error' });
+          break;
+        }
+
+        if (data.campaign?._id) {
+          activeCampaignId = data.campaign._id;
+        }
+
+        const s = data.summary || { sent: 0, failed: 0, skipped: 0 };
+        totalSent += s.sent || 0;
+        totalFailed += s.failed || 0;
+        totalSkipped += s.skipped || 0;
+
+        setSendProgress({
+          processed: Math.min(start + batch.length, total),
+          total,
+          sent: totalSent,
+          failed: totalFailed,
+        });
       }
+
+      onToast({
+        message: `Campanha concluída: ${totalSent} enviados, ${totalFailed} falhas, ${totalSkipped} ignorados.`,
+        type: totalFailed > 0 && totalSent === 0 ? 'error' : 'success',
+      });
+      setSelectedIds([]);
+      await loadAll();
+      onRefreshParent?.();
+      setSubView('history');
     } catch {
       onToast({ message: 'Erro de ligação durante o disparo da campanha.', type: 'error' });
     } finally {
       setIsSendingCampaign(false);
+      setSendProgress(null);
     }
   };
 
@@ -910,6 +1021,15 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                   />
                   Apenas contas @gmail.com
                 </label>
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={onlyFollowupReady}
+                    onChange={(e) => setOnlyFollowupReady(e.target.checked)}
+                    className="rounded border-gray-300 text-blue-600"
+                  />
+                  Prontos para Follow-up ({followupReadyCount})
+                </label>
                 <span className="text-xs text-gray-400">
                   A mostrar <strong className="text-gray-700">{filteredLeads.length}</strong> de {leads.length} empresas
                 </span>
@@ -1008,8 +1128,47 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                             )}
                           </td>
                           <td className="py-3 px-3">
-                            <div className="font-mono text-emerald-700 font-semibold">{lead.suggestedEmail}</div>
-                            <div className="text-[11px] text-gray-400">{lead.suggestedDomain}</div>
+                            {editingDomainLeadId === lead._id ? (
+                              <div className="flex items-center gap-1">
+                                <input
+                                  type="text"
+                                  value={domainDraft}
+                                  onChange={(e) => setDomainDraft(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') handleSaveSuggestedDomain(lead);
+                                    if (e.key === 'Escape') setEditingDomainLeadId(null);
+                                  }}
+                                  className="w-36 bg-[#f4f4f4] border border-gray-300 rounded px-2 py-1 text-[11px] font-mono text-gray-900"
+                                  autoFocus
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => handleSaveSuggestedDomain(lead)}
+                                  className="p-1 rounded bg-[#3e6ae1] text-white hover:bg-[#3457c0] cursor-pointer"
+                                  title="Guardar domínio"
+                                >
+                                  <Check className="w-3 h-3" />
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="group flex items-center gap-1.5">
+                                <div>
+                                  <div className="font-mono text-emerald-700 font-semibold">{lead.suggestedEmail}</div>
+                                  <div className="text-[11px] text-gray-400">{lead.suggestedDomain}</div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingDomainLeadId(lead._id);
+                                    setDomainDraft(lead.suggestedDomain || '');
+                                  }}
+                                  className="opacity-0 group-hover:opacity-100 p-1 rounded text-gray-400 hover:text-[#3e6ae1] hover:bg-gray-100 transition cursor-pointer"
+                                  title="Editar domínio sugerido"
+                                >
+                                  <Edit2 className="w-3 h-3" />
+                                </button>
+                              </div>
+                            )}
                           </td>
                           <td className="py-3 px-3">
                             <select
@@ -1043,6 +1202,14 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                               <option value="convertido">Convertido</option>
                               <option value="opt_out">Opt-out</option>
                             </select>
+                            {(lead.contactCount || 0) > 0 && (
+                              <div className="text-[10px] text-gray-400 mt-1">
+                                {lead.contactCount}x enviado
+                                {lead.lastContactedAt
+                                  ? ` · ${new Date(lead.lastContactedAt).toLocaleDateString('pt-PT')}`
+                                  : ''}
+                              </div>
+                            )}
                           </td>
                           <td className="py-3 px-2 text-right">
                             <div className="inline-flex items-center gap-1">
@@ -1305,6 +1472,30 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
               </button>
             </div>
 
+            {sendProgress && (
+              <div className="bg-[#f4f4f4] border border-gray-200 rounded-lg p-3.5 space-y-2">
+                <div className="flex items-center justify-between text-xs font-medium text-[#171a20]">
+                  <span>
+                    A enviar lote seguro: {sendProgress.processed} de {sendProgress.total} empresas...
+                  </span>
+                  <span className="tabular-nums text-[#3e6ae1] font-semibold">
+                    {Math.round((sendProgress.processed / Math.max(sendProgress.total, 1)) * 100)}%
+                  </span>
+                </div>
+                <div className="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-[#3e6ae1] transition-all duration-300"
+                    style={{
+                      width: `${Math.round((sendProgress.processed / Math.max(sendProgress.total, 1)) * 100)}%`,
+                    }}
+                  />
+                </div>
+                <div className="text-[11px] text-gray-500">
+                  Enviados: {sendProgress.sent} · Falhas: {sendProgress.failed}
+                </div>
+              </div>
+            )}
+
             <button
               type="button"
               onClick={() => setIsConfirmOpen(true)}
@@ -1312,8 +1503,10 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
               className="w-full py-3 rounded-md bg-[#3e6ae1] hover:bg-[#3457c0] disabled:opacity-50 text-white font-medium text-sm flex items-center justify-center gap-2 cursor-pointer transition"
             >
               <Send className="w-4 h-4" />
-              {isSendingCampaign
-                ? 'A disparar campanha de forma cadenciada...'
+              {isSendingCampaign && sendProgress
+                ? `A enviar ${sendProgress.processed}/${sendProgress.total}...`
+                : isSendingCampaign
+                ? 'A preparar disparo...'
                 : `Disparar Campanha para ${eligibleForCampaign.length} Empresa(s)`}
             </button>
           </div>
@@ -1439,18 +1632,70 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                       )}
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-gray-400">
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5" />
-                      {camp.sentAt ? new Date(camp.sentAt).toLocaleString('pt-PT') : '-'}
-                    </span>
-                    {camp.attachments && camp.attachments.length > 0 && (
-                      <span className="inline-flex items-center gap-1 text-blue-600 font-semibold">
-                        <Paperclip className="w-3 h-3" />
-                        {camp.attachments.join(', ')}
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-400">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="w-3.5 h-3.5" />
+                        {camp.sentAt ? new Date(camp.sentAt).toLocaleString('pt-PT') : '-'}
                       </span>
-                    )}
+                      {camp.attachments && camp.attachments.length > 0 && (
+                        <span className="inline-flex items-center gap-1 text-[#3e6ae1] font-medium">
+                          <Paperclip className="w-3 h-3" />
+                          {camp.attachments.join(', ')}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {camp.sentLeadEmails && camp.sentLeadEmails.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedCampaignIds((prev) =>
+                              prev.includes(camp._id)
+                                ? prev.filter((id) => id !== camp._id)
+                                : [...prev, camp._id]
+                            )
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#f4f4f4] hover:bg-gray-200 text-[#171a20] font-medium cursor-pointer"
+                        >
+                          {expandedCampaignIds.includes(camp._id) ? (
+                            <ChevronUp className="w-3.5 h-3.5" />
+                          ) : (
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          )}
+                          Ver enviados ({camp.sentLeadEmails.length})
+                        </button>
+                      )}
+                      {camp.failedDetails && camp.failedDetails.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRetryFailedCampaign(camp)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#3e6ae1] hover:bg-[#3457c0] text-white font-medium cursor-pointer"
+                        >
+                          <RefreshCw className="w-3 h-3" />
+                          Reenviar falhas ({camp.failedDetails.length})
+                        </button>
+                      )}
+                    </div>
                   </div>
+                  {expandedCampaignIds.includes(camp._id) && camp.sentLeadEmails && camp.sentLeadEmails.length > 0 && (
+                    <div className="mt-2 bg-[#f4f4f4] border border-gray-200 rounded-lg p-3 text-xs text-[#393c41]">
+                      <div className="font-semibold text-[#171a20] mb-1.5">
+                        Destinatários enviados ({camp.sentLeadEmails.length}):
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {camp.sentLeadEmails.map((email) => (
+                          <span
+                            key={email}
+                            className="font-mono text-[11px] bg-white border border-gray-200 px-2 py-0.5 rounded"
+                          >
+                            {email}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   {camp.failedDetails && camp.failedDetails.length > 0 && (
                     <div className="mt-2 bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-800 space-y-1">
                       <div className="font-bold flex items-center gap-1">
