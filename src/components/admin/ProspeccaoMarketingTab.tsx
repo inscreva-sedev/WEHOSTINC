@@ -187,7 +187,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   const [replyTo, setReplyTo] = useState('info@wehosthere.com');
   const [delayMs, setDelayMs] = useState(800);
   const [skipAlreadyContacted, setSkipAlreadyContacted] = useState(true);
-  const [includeVisualGallery, setIncludeVisualGallery] = useState(false);
+  const [includeVisualGallery, setIncludeVisualGallery] = useState(true);
   const [previewLeadId, setPreviewLeadId] = useState('');
   const [testEmail, setTestEmail] = useState('');
   const [isSendingTest, setIsSendingTest] = useState(false);
@@ -516,7 +516,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
     if (found) {
       setSubject(found.subject);
       setBody(found.body);
-      setIncludeVisualGallery(templateId === 'visual_3_imagens');
+      setIncludeVisualGallery(templateId === 'dezembro_completo' || templateId === 'visual_3_imagens');
       if (templateId === 'followup_7dias') {
         setSkipAlreadyContacted(false);
       }
