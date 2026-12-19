@@ -302,6 +302,14 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
     });
   }, [selectedLeads, filteredLeads, skipAlreadyContacted]);
 
+  const skippedBecauseAlreadyContactedCount = useMemo(() => {
+    if (!skipAlreadyContacted) return 0;
+    const base = selectedLeads.length > 0 ? selectedLeads : filteredLeads;
+    return base.filter(
+      (l) => l.status === 'contactado' || l.status === 'respondeu' || l.status === 'convertido'
+    ).length;
+  }, [selectedLeads, filteredLeads, skipAlreadyContacted]);
+
   const previewLead = useMemo(() => {
     if (previewLeadId) {
       const found = leads.find((l) => l._id === previewLeadId);
@@ -509,7 +517,24 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       setSubject(found.subject);
       setBody(found.body);
       setIncludeVisualGallery(templateId === 'visual_3_imagens');
+      if (templateId === 'followup_7dias') {
+        setSkipAlreadyContacted(false);
+      }
     }
+  };
+
+  const handleOpenCampaignFromSelection = () => {
+    const base = selectedLeads.length > 0 ? selectedLeads : filteredLeads;
+    const hasUncontacted = base.some(
+      (l) => l.status === 'aguarda_validacao' || l.status === 'validado'
+    );
+    const hasAlreadyContacted = base.some(
+      (l) => l.status === 'contactado' || l.status === 'respondeu' || l.status === 'convertido'
+    );
+    if (!hasUncontacted && hasAlreadyContacted) {
+      setSkipAlreadyContacted(false);
+    }
+    setSubView('campaign');
   };
 
   const handleSendTest = async () => {
@@ -759,7 +784,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <button
               type="button"
-              onClick={() => setSubView('campaign')}
+              onClick={handleOpenCampaignFromSelection}
               className="min-w-[180px] px-6 py-2.5 rounded-md bg-[#3e6ae1] hover:bg-[#3457c0] text-white text-xs sm:text-sm font-medium transition cursor-pointer shadow-xs"
             >
               Compor Campanha ({eligibleForCampaign.length})
@@ -845,7 +870,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
             Base de Empresas ({leads.length})
           </button>
           <button
-            onClick={() => setSubView('campaign')}
+            onClick={handleOpenCampaignFromSelection}
             className={`px-4 py-2 rounded-md text-xs font-medium flex items-center gap-2 transition cursor-pointer ${
               subView === 'campaign'
                 ? 'bg-[#171a20] text-white'
@@ -1081,7 +1106,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                     Marcar Validado
                   </button>
                   <button
-                    onClick={() => setSubView('campaign')}
+                    onClick={handleOpenCampaignFromSelection}
                     className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
@@ -1409,15 +1434,26 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
             </div>
 
             <div className="space-y-2">
-              <label className="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={skipAlreadyContacted}
-                  onChange={(e) => setSkipAlreadyContacted(e.target.checked)}
-                  className="rounded border-gray-300 text-blue-600"
-                />
-                Ignorar empresas já contactadas, que responderam ou convertidas (evita duplicação)
-              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={skipAlreadyContacted}
+                    onChange={(e) => setSkipAlreadyContacted(e.target.checked)}
+                    className="rounded border-gray-300 text-blue-600"
+                  />
+                  Ignorar empresas já contactadas, que responderam ou convertidas (evita duplicação)
+                </label>
+                {skipAlreadyContacted && skippedBecauseAlreadyContactedCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSkipAlreadyContacted(false)}
+                    className="text-[11px] font-semibold text-[#3e6ae1] hover:underline cursor-pointer"
+                  >
+                    Incluir {skippedBecauseAlreadyContactedCount} já contactada(s) (Novo envio / Follow-up)
+                  </button>
+                )}
+              </div>
 
               <label className="flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
                 <input
