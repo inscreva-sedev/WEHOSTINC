@@ -215,6 +215,13 @@ export function buildWhatsAppLink(companyName?: string): string {
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
 }
 
+const UNKNOWN_SECTORS = new Set(['geral', 'outro', 'outros', 'n/a', 'na', 'desconhecido', 'o seu sector', '-']);
+
+export function isKnownSector(sector?: string): boolean {
+  const clean = (sector || '').trim().toLowerCase();
+  return clean.length >= 2 && !UNKNOWN_SECTORS.has(clean);
+}
+
 export function renderMarketingTemplate(
   template: string,
   lead: {
@@ -229,11 +236,20 @@ export function renderMarketingTemplate(
   const domain = lead.suggestedDomain || suggestCorporateDomain(lead.companyName);
   const corpEmail = lead.suggestedEmail || suggestCorporateEmail(lead.companyName, domain);
   const nextYear = String(new Date().getFullYear() + 1);
+  const knownSector = isKnownSector(lead.sector);
+
+  let output = template;
+  if (!knownSector) {
+    // Remove menções ao sector quando não é conhecido com certeza (evita "no sector de Geral")
+    output = output
+      .replace(/\s+no sector de\s+\{\{sector\}\}/gi, '')
+      .replace(/\s+do sector de\s+\{\{sector\}\}/gi, '');
+  }
 
   const vars: Record<string, string> = {
     '{{nome_empresa}}': lead.companyName || 'sua empresa',
     '{{email_atual}}': lead.email || '',
-    '{{sector}}': lead.sector || 'o seu sector',
+    '{{sector}}': knownSector ? (lead.sector || '').trim() : '',
     '{{sugestao_dominio}}': domain,
     '{{sugestao_email}}': corpEmail,
     '{{nome_contacto}}': lead.contactName || `Equipa ${lead.companyName}`,
@@ -241,7 +257,6 @@ export function renderMarketingTemplate(
     '{{link_whatsapp}}': buildWhatsAppLink(lead.companyName),
   };
 
-  let output = template;
   for (const [key, value] of Object.entries(vars)) {
     output = output.split(key).join(value);
   }

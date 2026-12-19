@@ -28,6 +28,7 @@ import {
   ChevronDown,
   ChevronUp,
   Loader2,
+  Globe,
 } from 'lucide-react';
 import ConfirmModal from '@/components/ConfirmModal';
 import {
@@ -53,6 +54,7 @@ interface MarketingLeadRecord {
   notes?: string;
   contactCount?: number;
   lastContactedAt?: string | null;
+  domainAvailability?: 'unknown' | 'available' | 'taken';
   createdAt?: string;
 }
 
@@ -197,6 +199,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   const [noteDraft, setNoteDraft] = useState('');
   const [isExporting, setIsExporting] = useState(false);
   const [isSyncingReplies, setIsSyncingReplies] = useState(false);
+  const [isCheckingDomains, setIsCheckingDomains] = useState(false);
 
   const loadAll = async () => {
     setLoading(true);
@@ -493,6 +496,39 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       onToast({ message: 'Erro de rede ao verificar respostas.', type: 'error' });
     } finally {
       setIsSyncingReplies(false);
+    }
+  };
+
+  const handleCheckDomains = async () => {
+    setIsCheckingDomains(true);
+    try {
+      const targetIds =
+        selectedIds.length > 0
+          ? selectedIds.slice(0, 15)
+          : filteredLeads
+              .filter((l) => !l.domainAvailability || l.domainAvailability === 'unknown')
+              .slice(0, 15)
+              .map((l) => l._id);
+
+      const res = await fetch('/api/admin/marketing/check-domains', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ leadIds: targetIds }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        onToast({
+          message: `Verificados ${data.checked} domínio(s): ${data.available} disponíveis, ${data.taken} já registados.`,
+          type: 'success',
+        });
+        await loadAll();
+      } else {
+        onToast({ message: data.error || 'Erro ao verificar domínios.', type: 'error' });
+      }
+    } catch {
+      onToast({ message: 'Erro de rede ao verificar domínios.', type: 'error' });
+    } finally {
+      setIsCheckingDomains(false);
     }
   };
 
@@ -931,6 +967,15 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
 
         <div className="flex flex-wrap items-center gap-2">
           <button
+            onClick={handleCheckDomains}
+            disabled={isCheckingDomains}
+            className="px-3.5 py-2 rounded-md bg-[#f4f4f4] hover:bg-gray-200 disabled:opacity-50 text-[#171a20] text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+            title="Verificar disponibilidade dos domínios sugeridos (até 15 por clique)"
+          >
+            <Globe className={`w-3.5 h-3.5 text-[#3e6ae1] ${isCheckingDomains ? 'animate-spin' : ''}`} />
+            {isCheckingDomains ? 'A verificar...' : 'Verificar Domínios'}
+          </button>
+          <button
             onClick={handleSyncReplies}
             disabled={isSyncingReplies}
             className="px-3.5 py-2 rounded-md bg-[#f4f4f4] hover:bg-gray-200 disabled:opacity-50 text-[#171a20] text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
@@ -1266,7 +1311,19 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                               <div className="group flex items-center gap-1.5">
                                 <div>
                                   <div className="font-mono text-emerald-700 font-semibold">{lead.suggestedEmail}</div>
-                                  <div className="text-[11px] text-gray-400">{lead.suggestedDomain}</div>
+                                  <div className="flex items-center gap-1.5 text-[11px] text-gray-400">
+                                    <span>{lead.suggestedDomain}</span>
+                                    {lead.domainAvailability === 'available' && (
+                                      <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                        Disponível
+                                      </span>
+                                    )}
+                                    {lead.domainAvailability === 'taken' && (
+                                      <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                                        Registado
+                                      </span>
+                                    )}
+                                  </div>
                                 </div>
                                 <button
                                   type="button"

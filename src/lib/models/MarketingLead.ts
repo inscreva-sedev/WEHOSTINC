@@ -68,6 +68,19 @@ const MarketingLeadSchema = new mongoose.Schema({
     type: Date,
     default: null,
   },
+  followupNotifiedAt: {
+    type: Date,
+    default: null,
+  },
+  domainAvailability: {
+    type: String,
+    enum: ['unknown', 'available', 'taken'],
+    default: 'unknown',
+  },
+  domainCheckedAt: {
+    type: Date,
+    default: null,
+  },
   contactCount: {
     type: Number,
     default: 0,

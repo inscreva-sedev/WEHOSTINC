@@ -406,6 +406,28 @@ export async function POST(req: Request) {
             // 🎓 AUTO-MATRÍCULA DE CURSO AO CONFIRMAR PEDIDO
             if (status === 'approved' || status === 'completed' || status === 'active') {
               try {
+                const { checkAndNotifyMarketingLeadPurchase } = await import('@/lib/marketingReplyDetector');
+                const saleMatch = await checkAndNotifyMarketingLeadPurchase({
+                  email: orderDoc.clientEmail,
+                  serviceName: orderDoc.serviceName,
+                  amount: orderDoc.valorPorFaturar || orderDoc.amount || 0,
+                  orderId,
+                });
+                if (saleMatch.matched) {
+                  addAdminNotification({
+                    title: `Venda B2B Fechada: ${saleMatch.companyName}`,
+                    message: `${saleMatch.companyName} (${orderDoc.clientEmail}) comprou ${orderDoc.serviceName || 'serviço'}!`,
+                    type: 'order_approved',
+                    userEmail: orderDoc.clientEmail,
+                    userName: orderDoc.clientName,
+                    link: '/admin/comunicacao',
+                  });
+                }
+              } catch (saleErr) {
+                console.warn('[Orders API] Falha não impeditiva ao verificar venda B2B:', saleErr);
+              }
+
+              try {
                 const sName = (orderDoc.serviceName || '');
                 if (sName.toLowerCase().includes('curso')) {
                   const targetEmail = (orderDoc.clientEmail || '').toLowerCase().trim();

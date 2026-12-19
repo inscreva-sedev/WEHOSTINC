@@ -244,3 +244,110 @@ export async function checkAndNotifyMarketingLeadSignup(
     return { matched: false };
   }
 }
+
+/**
+ * Verifica se um pedido aprovado/pago pertence a um lead de Prospeção B2B.
+ */
+export async function checkAndNotifyMarketingLeadPurchase(params: {
+  email: string;
+  serviceName?: string;
+  amount?: number;
+  orderId?: string;
+}): Promise<{ matched: boolean; companyName?: string; leadId?: string }> {
+  const cleanEmail = (params.email || '').toLowerCase().trim();
+  if (!cleanEmail || !cleanEmail.includes('@')) {
+    return { matched: false };
+  }
+
+  try {
+    await connectDB();
+    const lead = await MarketingLead.findOne({ email: cleanEmail });
+    if (!lead) {
+      return { matched: false };
+    }
+
+    const now = new Date();
+    const dateLabel = now.toLocaleDateString('pt-PT');
+    const amountLabel = params.amount
+      ? `${Number(params.amount).toLocaleString('pt-MZ')} MT`
+      : 'Valor não especificado';
+    const serviceLabel = params.serviceName || 'Serviço WEHOSTHERE';
+    const saleNote = `[Venda B2B ${dateLabel} #${params.orderId || '-'}]: ${serviceLabel} (${amountLabel})`;
+    const updatedNotes = lead.notes ? `${lead.notes}\n${saleNote}` : saleNote;
+
+    await MarketingLead.updateOne(
+      { _id: lead._id },
+      {
+        $set: {
+          status: 'convertido',
+          convertedAt: lead.convertedAt || now,
+          notes: updatedNotes,
+        },
+        $addToSet: { tags: 'venda-b2b' },
+      }
+    );
+
+    await sendPushToAdmins({
+      title: `Venda B2B Fechada: ${lead.companyName}`,
+      message: `${lead.companyName} (${cleanEmail}) pagou ${serviceLabel} (${amountLabel})!`,
+      url: '/admin/comunicacao',
+      tag: `b2b-sale-${lead._id}-${params.orderId || Date.now()}`,
+    });
+
+    return {
+      matched: true,
+      companyName: lead.companyName,
+      leadId: String(lead._id),
+    };
+  } catch (err) {
+    console.warn('[Marketing Purchase Detector] Erro não impeditivo:', err);
+    return { matched: false };
+  }
+}
+
+/**
+ * Verifica leads contactados há 6+ dias sem resposta e envia 1 resumo push para os admins.
+ */
+export async function checkAndNotifyFollowupDueLeads(): Promise<{
+  dueCount: number;
+  notified: boolean;
+}> {
+  try {
+    await connectDB();
+    const sixDaysAgo = new Date(Date.now() - 6 * 24 * 60 * 60 * 1000);
+
+    const dueLeads = await MarketingLead.find({
+      status: 'contactado',
+      lastContactedAt: { $lte: sixDaysAgo },
+      $or: [{ followupNotifiedAt: null }, { followupNotifiedAt: { $exists: false } }],
+    })
+      .limit(50)
+      .lean() as any[];
+
+    if (!dueLeads || dueLeads.length === 0) {
+      return { dueCount: 0, notified: false };
+    }
+
+    const sampleNames = dueLeads
+      .slice(0, 3)
+      .map((l) => l.companyName)
+      .join(', ');
+
+    await sendPushToAdmins({
+      title: `Follow-up B2B Pendente (${dueLeads.length})`,
+      message: `${dueLeads.length} empresa(s) sem resposta há +6 dias (${sampleNames}...). Hora do Follow-up!`,
+      url: '/admin/comunicacao',
+      tag: 'b2b-followup-due',
+    });
+
+    await MarketingLead.updateMany(
+      { _id: { $in: dueLeads.map((l) => l._id) } },
+      { $set: { followupNotifiedAt: new Date() } }
+    );
+
+    return { dueCount: dueLeads.length, notified: true };
+  } catch (err) {
+    console.warn('[Marketing Followup Reminder] Erro:', err);
+    return { dueCount: 0, notified: false };
+  }
+}
