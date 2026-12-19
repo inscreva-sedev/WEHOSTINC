@@ -346,21 +346,22 @@ export function buildMarketingEmailHtml(opts: {
     : '';
 
   return `
-    <div style="font-family:'Segoe UI',Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;padding:24px 16px;color:#1f2937;background-color:#ffffff;">
-      <div style="border-bottom:2px solid #0f172a;padding-bottom:14px;margin-bottom:22px;">
-        <a href="${siteUrl}" style="text-decoration:none;color:#0f172a;font-weight:800;font-size:18px;letter-spacing:0.5px;">WEHOSTHERE</a>
-        <span style="display:block;font-size:12px;color:#64748b;margin-top:2px;">Domínios • E-mail Corporativo • Desenvolvimento de Plataformas</span>
+    <div style="font-family:'Segoe UI',Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;color:#1f2937;background-color:#ffffff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;">
+      <div style="background:#fcfdf9;border-bottom:1px solid #e5e7eb;">
+        <img src="https://www.wehosthere.com/socialbanner.jpg" alt="WEHOSTHERE" style="width:100%;max-width:100%;height:auto;display:block;" />
       </div>
 
-      <div>
-        ${paragraphs}
-      </div>
+      <div style="padding:24px 24px 20px 24px;">
+        <div>
+          ${paragraphs}
+        </div>
 
-      ${whatsappBlock}
+        ${whatsappBlock}
 
-      <div style="margin-top:26px;padding-top:16px;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;line-height:1.5;">
-        <p style="margin:0 0 6px 0;">Enviado pela equipa comercial da <a href="${siteUrl}" style="color:#2563eb;text-decoration:none;">WEHOSTHERE</a> (info@wehosthere.com).</p>
-        <p style="margin:0;">Caso não deseje receber mais comunicações comerciais nossas, <a href="${opts.unsubscribeUrl}" style="color:#6b7280;text-decoration:underline;">clique aqui para cancelar</a>.</p>
+        <div style="margin-top:24px;padding-top:16px;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;line-height:1.5;">
+          <p style="margin:0 0 6px 0;">Enviado pela equipa comercial da <a href="${siteUrl}" style="color:#2563eb;text-decoration:none;">WEHOSTHERE</a> (info@wehosthere.com).</p>
+          <p style="margin:0;">Caso não deseje receber mais comunicações comerciais nossas, <a href="${opts.unsubscribeUrl}" style="color:#6b7280;text-decoration:underline;">clique aqui para cancelar</a>.</p>
+        </div>
       </div>
     </div>
   `;
