@@ -76,7 +76,17 @@ export async function POST(req: Request) {
 
     // 1. Envio de teste antes do disparo real
     if (action === 'send_test') {
-      const { testEmail, subject, body: rawBody, sampleLead, fromEmail, fromName, replyTo, attachmentFilenames } = body;
+      const {
+        testEmail,
+        subject,
+        body: rawBody,
+        sampleLead,
+        fromEmail,
+        fromName,
+        replyTo,
+        attachmentFilenames,
+        includeVisualGallery = false,
+      } = body;
 
       if (!testEmail || !String(testEmail).includes('@')) {
         return NextResponse.json(
@@ -109,6 +119,7 @@ export async function POST(req: Request) {
         unsubscribeUrl,
         siteUrl: SITE_URL,
         whatsappUrl: buildWhatsAppLink(demoLead.companyName),
+        includeVisualGallery: Boolean(includeVisualGallery),
       });
 
       const effectiveTestFrom = fromEmail?.trim() || DEFAULT_MARKETING_FROM;
@@ -156,6 +167,7 @@ export async function POST(req: Request) {
         delayMs = 700,
         skipAlreadyContacted = true,
         attachmentFilenames = [],
+        includeVisualGallery = false,
       } = body;
 
       if (!subject?.trim() || !rawBody?.trim()) {
@@ -264,6 +276,7 @@ export async function POST(req: Request) {
           unsubscribeUrl,
           siteUrl: SITE_URL,
           whatsappUrl: buildWhatsAppLink(lead.companyName),
+          includeVisualGallery: Boolean(includeVisualGallery),
         });
 
         const res = await sendEmail({

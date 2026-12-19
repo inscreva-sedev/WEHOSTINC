@@ -186,6 +186,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   const [replyTo, setReplyTo] = useState('info@wehosthere.com');
   const [delayMs, setDelayMs] = useState(800);
   const [skipAlreadyContacted, setSkipAlreadyContacted] = useState(true);
+  const [includeVisualGallery, setIncludeVisualGallery] = useState(false);
   const [previewLeadId, setPreviewLeadId] = useState('');
   const [testEmail, setTestEmail] = useState('');
   const [isSendingTest, setIsSendingTest] = useState(false);
@@ -506,6 +507,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
     if (found) {
       setSubject(found.subject);
       setBody(found.body);
+      setIncludeVisualGallery(templateId === 'visual_3_imagens');
     }
   };
 
@@ -529,6 +531,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
           replyTo,
           sampleLead: previewLead,
           attachmentFilenames: selectedAttachments,
+          includeVisualGallery,
         }),
       });
       const data = await res.json();
@@ -629,6 +632,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
             delayMs,
             skipAlreadyContacted,
             attachmentFilenames: selectedAttachments,
+            includeVisualGallery,
           }),
         });
         const data = await res.json();
@@ -1370,15 +1374,27 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
               />
             </div>
 
-            <label className="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={skipAlreadyContacted}
-                onChange={(e) => setSkipAlreadyContacted(e.target.checked)}
-                className="rounded border-gray-300 text-blue-600"
-              />
-              Ignorar empresas já contactadas, que responderam ou convertidas (evita duplicação)
-            </label>
+            <div className="space-y-2">
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={skipAlreadyContacted}
+                  onChange={(e) => setSkipAlreadyContacted(e.target.checked)}
+                  className="rounded border-gray-300 text-blue-600"
+                />
+                Ignorar empresas já contactadas, que responderam ou convertidas (evita duplicação)
+              </label>
+
+              <label className="flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={includeVisualGallery}
+                  onChange={(e) => setIncludeVisualGallery(e.target.checked)}
+                  className="rounded border-gray-300 text-[#3e6ae1]"
+                />
+                Incluir galeria visual no corpo do e-mail (Wehosthere-1, 2 e 3)
+              </label>
+            </div>
 
             {/* Seleção de Anexos PDF (public/anexos) */}
             <div className="bg-blue-50/40 border border-blue-200/80 rounded-2xl p-4 space-y-3">
@@ -1564,6 +1580,31 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                 <div className="whitespace-pre-line text-gray-700 leading-relaxed max-h-[380px] overflow-y-auto">
                   {renderMarketingTemplate(body, previewLead)}
                 </div>
+                {includeVisualGallery && (
+                  <div className="pt-3 border-t border-gray-200 space-y-1.5">
+                    <div className="text-[11px] font-bold text-gray-600">
+                      Galeria visual no corpo do e-mail:
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        { file: 'Wehosthere-1.png', label: 'Domínio & Site' },
+                        { file: 'Wehosthere-2.png', label: 'E-mail Corporativo' },
+                        { file: 'Wehosthere-3.png', label: 'Websites' },
+                      ].map((img) => (
+                        <div key={img.file} className="bg-white border border-gray-200 rounded-lg overflow-hidden text-center">
+                          <img
+                            src={`/anexos/${img.file}`}
+                            alt={img.label}
+                            className="w-full h-16 object-cover"
+                          />
+                          <div className="text-[10px] font-semibold text-gray-700 py-1 px-1 truncate">
+                            {img.label}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 {selectedAttachments.length > 0 && (
                   <div className="pt-3 border-t border-gray-200 space-y-1.5">
                     <div className="text-[11px] font-bold text-gray-600 flex items-center gap-1.5">

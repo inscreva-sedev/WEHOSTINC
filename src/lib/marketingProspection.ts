@@ -268,8 +268,7 @@ Na WEHOSTHERE, ajudamos empresas em Moçambique a profissionalizar a sua presen�
 
 Como estamos em dezembro, preparámos condições especiais de arranque para que a {{nome_empresa}} entre em {{ano_proximo}} com imagem corporativa completa e sem complicações técnicas - tratamos de toda a configuração por vós.
 
-Podemos enviar-vos uma proposta simples (ou marcar uma chamada de 10 minutos) esta semana? Basta responder a este e-mail ou falar connosco diretamente no WhatsApp:
-{{link_whatsapp}}
+Podemos enviar-vos uma proposta simples (ou marcar uma chamada de 10 minutos) esta semana? Basta responder a este e-mail ou clicar no botão do WhatsApp abaixo.
 
 Com os melhores cumprimentos,
 Equipa Comercial - WEHOSTHERE
@@ -288,7 +287,7 @@ Reparei que comunicam através de {{email_atual}}. Já consideraram passar para 
 
 Na WEHOSTHERE configuramos o domínio, as contas de e-mail corporativo e, caso precisem, o vosso site ou plataforma digital em poucos dias - com suporte local em Moçambique.
 
-Se fizer sentido preparar esta melhoria ainda antes de {{ano_proximo}}, respondam a este e-mail com "SIM" ou falem connosco no WhatsApp ({{link_whatsapp}}) e envio os valores e opções sem compromisso.
+Se fizer sentido preparar esta melhoria ainda antes de {{ano_proximo}}, respondam a este e-mail com "SIM" ou cliquem no botão do WhatsApp abaixo para falar connosco e envio os valores e opções sem compromisso.
 
 Abraço,
 Equipa WEHOSTHERE
@@ -305,11 +304,25 @@ Enviei uma mensagem há alguns dias sobre a possibilidade de configurarmos o dom
 
 Sei que dezembro é um mês corrido, por isso só queria confirmar se este tema faz sentido para os vossos planos de {{ano_proximo}} ou se preferem que retomemos o contacto em janeiro.
 
-Fico ao dispor caso queiram ver um orçamento rápido - podem responder a este e-mail ou chamar no WhatsApp: {{link_whatsapp}}
+Fico ao dispor caso queiram ver um orçamento rápido - podem responder a este e-mail ou clicar no botão do WhatsApp abaixo.
 
-Com os melhores cumprimentos,
+    Com os melhores cumprimentos,
 Equipa Comercial - WEHOSTHERE
 https://www.wehosthere.com`,
+  },
+  {
+    id: 'visual_3_imagens',
+    name: 'Campanha Visual - 3 Imagens (Domínio, E-mail & Website)',
+    badge: 'Visual',
+    subject: '{{nome_empresa}}: Domínio, E-mail Corporativo e Website para {{ano_proximo}}',
+    body: `Olá equipa da {{nome_empresa}},
+
+Queremos ajudar a {{nome_empresa}} a entrar em {{ano_proximo}} com uma imagem digital profissional: passando de {{email_atual}} para {{sugestao_email}}, com domínio próprio ({{sugestao_dominio}}) e website ou plataforma à medida.
+
+Veja abaixo os nossos 3 serviços principais e clique no botão do WhatsApp se quiser receber uma proposta rápida.
+
+Com os melhores cumprimentos,
+Equipa Comercial - WEHOSTHERE`,
   },
 ];
 
@@ -329,6 +342,7 @@ export function buildMarketingEmailHtml(opts: {
   unsubscribeUrl: string;
   siteUrl?: string;
   whatsappUrl?: string;
+  includeVisualGallery?: boolean;
 }): string {
   const siteUrl = opts.siteUrl || 'https://www.wehosthere.com';
   const paragraphs = opts.bodyText
@@ -339,9 +353,34 @@ export function buildMarketingEmailHtml(opts: {
     })
     .join('');
 
+  const visualGalleryBlock = opts.includeVisualGallery
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0 16px 0;border-collapse:collapse;">
+        <tr>
+          <td width="33.33%" valign="top" style="padding:4px;">
+            <a href="${siteUrl}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:block;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;background:#f9fafb;">
+              <img src="${siteUrl}/anexos/Wehosthere-1.png" alt="Domínio e Hospedagem WEHOSTHERE" style="width:100%;height:auto;display:block;" />
+              <div style="padding:8px 6px;font-size:11px;font-weight:700;color:#111827;text-align:center;">Domínio &amp; Site</div>
+            </a>
+          </td>
+          <td width="33.33%" valign="top" style="padding:4px;">
+            <a href="${siteUrl}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:block;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;background:#f9fafb;">
+              <img src="${siteUrl}/anexos/Wehosthere-2.png" alt="E-mail Corporativo WEHOSTHERE" style="width:100%;height:auto;display:block;" />
+              <div style="padding:8px 6px;font-size:11px;font-weight:700;color:#111827;text-align:center;">E-mail Corporativo</div>
+            </a>
+          </td>
+          <td width="33.33%" valign="top" style="padding:4px;">
+            <a href="${siteUrl}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:block;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;background:#f9fafb;">
+              <img src="${siteUrl}/anexos/Wehosthere-3.png" alt="Criação de Websites WEHOSTHERE" style="width:100%;height:auto;display:block;" />
+              <div style="padding:8px 6px;font-size:11px;font-weight:700;color:#111827;text-align:center;">Websites</div>
+            </a>
+          </td>
+        </tr>
+      </table>`
+    : '';
+
   const whatsappBlock = opts.whatsappUrl
     ? `<div style="margin:22px 0 8px 0;">
-        <a href="${opts.whatsappUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:11px 20px;background-color:#16a34a;color:#ffffff;text-decoration:none;border-radius:6px;font-size:14px;font-weight:600;">Falar no WhatsApp (+258 84 833 5618)</a>
+        <a href="${opts.whatsappUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 22px;background-color:#16a34a;color:#ffffff;text-decoration:none;border-radius:6px;font-size:14px;font-weight:600;">Falar no WhatsApp: +258 84 833 5618</a>
       </div>`
     : '';
 
@@ -355,6 +394,8 @@ export function buildMarketingEmailHtml(opts: {
         <div>
           ${paragraphs}
         </div>
+
+        ${visualGalleryBlock}
 
         ${whatsappBlock}
 
