@@ -832,7 +832,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
     }
 
     setRetryingCampaignId(camp._id);
-    setSendMode('batch');
+    setSendMode('campaign');
     setEmailProvider((prev) => (prev === 'resend' ? 'auto' : prev));
     setSelectedIds(matchingIds);
     setSkipAlreadyContacted(false);
