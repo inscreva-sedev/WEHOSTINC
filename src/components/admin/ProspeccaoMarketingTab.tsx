@@ -189,6 +189,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   const [emailLayout, setEmailLayout] = useState<'marketing' | 'formal'>('marketing');
   const [emailProvider, setEmailProvider] = useState<'auto' | 'resend' | 'migadu'>('auto');
   const [providerLimitAlert, setProviderLimitAlert] = useState<string | null>(null);
+  const [lastDirectSentBanner, setLastDirectSentBanner] = useState<string | null>(null);
   const [isUploadingPdf, setIsUploadingPdf] = useState(false);
   const [isSendingDirect, setIsSendingDirect] = useState(false);
   const [campaignName, setCampaignName] = useState('Campanha Dezembro - E-mail Corporativo & Domínios');
@@ -700,6 +701,10 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       const data = await res.json();
       if (data.success) {
         setProviderLimitAlert(null);
+        setLastDirectSentBanner(data.message || `Proposta enviada com sucesso para ${directEmail.trim()}!`);
+        setDirectEmail('');
+        setDirectCompany('');
+        setDirectReference('');
         onToast({ message: data.message || 'Proposta enviada com sucesso!', type: 'success' });
         await loadAll();
         onRefreshParent?.();
@@ -1596,7 +1601,10 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                   <input
                     type="email"
                     value={directEmail}
-                    onChange={(e) => setDirectEmail(e.target.value)}
+                    onChange={(e) => {
+                      setDirectEmail(e.target.value);
+                      if (lastDirectSentBanner) setLastDirectSentBanner(null);
+                    }}
                     placeholder="ex: fsdmoc@fsdmoc.org.mz"
                     className="w-full bg-white border border-emerald-300 rounded-xl px-3 py-2 text-xs text-gray-900"
                   />
@@ -1969,6 +1977,22 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                   className="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 cursor-pointer"
                 >
                   Mudar para Migadu SMTP
+                </button>
+              </div>
+            )}
+
+            {lastDirectSentBanner && sendMode === 'direct' && (
+              <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-3.5 flex items-center justify-between gap-3 text-xs text-emerald-900">
+                <div className="flex items-center gap-2 font-semibold">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>{lastDirectSentBanner}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLastDirectSentBanner(null)}
+                  className="text-emerald-700 hover:underline font-semibold shrink-0 cursor-pointer"
+                >
+                  Fechar
                 </button>
               </div>
             )}
