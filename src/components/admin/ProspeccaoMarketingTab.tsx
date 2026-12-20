@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Building2,
   Upload,
@@ -89,6 +89,12 @@ interface Props {
   onRefreshParent?: () => void;
 }
 
+const DEFAULT_CREATIVE_CATEGORIES = new Set([
+  'Domínios & Hospedagem',
+  'E-mail Corporativo',
+  'Websites & Plataformas',
+]);
+
 const STATUS_LABELS: Record<LeadStatus, { label: string; className: string }> = {
   aguarda_validacao: {
     label: 'Aguarda validação',
@@ -154,6 +160,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   const [campaigns, setCampaigns] = useState<MarketingCampaignRecord[]>([]);
   const [availableAttachments, setAvailableAttachments] = useState<MarketingAttachmentItem[]>([]);
   const [selectedAttachments, setSelectedAttachments] = useState<string[]>([]);
+  const hasInitializedAttachmentsRef = useRef(false);
 
   // Filtros da tabela de leads
   const [search, setSearch] = useState('');
@@ -242,9 +249,15 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
         if (aData.success) {
           const items: MarketingAttachmentItem[] = aData.attachments || [];
           setAvailableAttachments(items);
-          setSelectedAttachments((prev) =>
-            prev.length === 0 ? items.map((i) => i.filename) : prev.filter((name) => items.some((i) => i.filename === name))
-          );
+          setSelectedAttachments((prev) => {
+            if (!hasInitializedAttachmentsRef.current) {
+              hasInitializedAttachmentsRef.current = true;
+              return items
+                .filter((i) => DEFAULT_CREATIVE_CATEGORIES.has(i.category))
+                .map((i) => i.filename);
+            }
+            return prev.filter((name) => items.some((i) => i.filename === name));
+          });
         }
       }
     } catch (err) {
