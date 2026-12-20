@@ -12,7 +12,10 @@ import {
   buildMarketingEmailHtml,
   buildWhatsAppLink,
   DEFAULT_MARKETING_FROM,
+  detectEmailProvider,
   renderMarketingTemplate,
+  suggestCorporateDomain,
+  suggestCorporateEmail,
 } from '@/lib/marketingProspection';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -86,6 +89,7 @@ export async function POST(req: Request) {
         replyTo,
         attachmentFilenames,
         includeVisualGallery = false,
+        layout = 'marketing',
       } = body;
 
       if (!testEmail || !String(testEmail).includes('@')) {
@@ -120,6 +124,7 @@ export async function POST(req: Request) {
         siteUrl: SITE_URL,
         whatsappUrl: buildWhatsAppLink(demoLead.companyName),
         includeVisualGallery: Boolean(includeVisualGallery),
+        layout: layout === 'formal' ? 'formal' : 'marketing',
       });
 
       const effectiveTestFrom = fromEmail?.trim() || DEFAULT_MARKETING_FROM;
@@ -168,6 +173,7 @@ export async function POST(req: Request) {
         skipAlreadyContacted = true,
         attachmentFilenames = [],
         includeVisualGallery = false,
+        layout = 'marketing',
       } = body;
 
       if (!subject?.trim() || !rawBody?.trim()) {
@@ -277,6 +283,7 @@ export async function POST(req: Request) {
           siteUrl: SITE_URL,
           whatsappUrl: buildWhatsAppLink(lead.companyName),
           includeVisualGallery: Boolean(includeVisualGallery),
+          layout: layout === 'formal' ? 'formal' : 'marketing',
         });
 
         const res = await sendEmail({
@@ -382,6 +389,172 @@ export async function POST(req: Request) {
           failed: failedCount,
           skipped: skippedCount,
         },
+      });
+    }
+
+    // 3. Envio direto 1-para-1 (Proposta comercial / Candidatura / Cliente específico)
+    if (action === 'send_direct') {
+      const {
+        toEmail,
+        companyName,
+        contactName,
+        reference,
+        subject,
+        body: rawBody,
+        fromEmail,
+        fromName,
+        replyTo,
+        attachmentFilenames = [],
+        includeVisualGallery = false,
+        layout = 'formal',
+      } = body;
+
+      const cleanEmail = String(toEmail || '').trim().toLowerCase();
+      if (!cleanEmail || !cleanEmail.includes('@')) {
+        return NextResponse.json(
+          { success: false, error: 'Informe um e-mail de destino válido.' },
+          { status: 400 }
+        );
+      }
+      if (!subject?.trim() || !rawBody?.trim()) {
+        return NextResponse.json(
+          { success: false, error: 'Assunto e conteúdo da proposta são obrigatórios.' },
+          { status: 400 }
+        );
+      }
+
+      const cleanCompany = String(companyName || '').trim() || cleanEmail.split('@')[0];
+      const suggestedDomain = suggestCorporateDomain(cleanCompany);
+      const suggestedEmail = suggestCorporateEmail(cleanCompany, suggestedDomain);
+
+      const leadData = {
+        companyName: cleanCompany,
+        email: cleanEmail,
+        contactName: String(contactName || '').trim(),
+        reference: String(reference || '').trim(),
+        suggestedDomain,
+        suggestedEmail,
+      };
+
+      const renderedSubject = renderMarketingTemplate(subject, leadData);
+      const renderedBody = renderMarketingTemplate(rawBody, leadData);
+      const unsubscribeUrl = `${SITE_URL}/api/marketing/unsubscribe?email=${encodeURIComponent(cleanEmail)}`;
+      const isFormal = layout === 'formal';
+
+      const html = buildMarketingEmailHtml({
+        bodyText: renderedBody,
+        unsubscribeUrl,
+        siteUrl: SITE_URL,
+        whatsappUrl: buildWhatsAppLink(cleanCompany),
+        includeVisualGallery: Boolean(includeVisualGallery),
+        layout: isFormal ? 'formal' : 'marketing',
+      });
+
+      const loadedAttachments = await loadPdfAttachments(attachmentFilenames);
+      const effectiveFromEmail = fromEmail?.trim() || DEFAULT_MARKETING_FROM || DEFAULT_FROM;
+      const effectiveFromName = fromName?.trim() || 'WEHOSTHERE';
+      const effectiveReplyTo = replyTo?.trim() || effectiveFromEmail;
+
+      const res = await sendEmail({
+        to: cleanEmail,
+        fromEmail: effectiveFromEmail,
+        fromName: effectiveFromName,
+        replyTo: effectiveReplyTo,
+        subject: renderedSubject,
+        text: isFormal
+          ? renderedBody
+          : `${renderedBody}\n\n---\nPara não receber mais contactos comerciais: ${unsubscribeUrl}`,
+        html,
+        attachments: loadedAttachments,
+        headers: isFormal
+          ? undefined
+          : {
+              'List-Unsubscribe': `<${unsubscribeUrl}>`,
+              'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+            },
+      });
+
+      await connectDB();
+
+      if (!res.success) {
+        await CommunicationLog.create({
+          recipientEmail: cleanEmail,
+          recipientName: cleanCompany,
+          subject: renderedSubject,
+          body: renderedBody,
+          templateName: `Proposta Directa: ${cleanCompany}`,
+          channel: 'email',
+          status: 'failed',
+          isAutomatic: false,
+          eventType: 'marketing_prospection',
+          sentAt: new Date(),
+          error: res.error || 'Falha ao enviar proposta.',
+        });
+
+        return NextResponse.json(
+          { success: false, error: res.error || 'Falha ao enviar proposta.' },
+          { status: 500 }
+        );
+      }
+
+      await MarketingLead.findOneAndUpdate(
+        { email: cleanEmail },
+        {
+          $setOnInsert: {
+            companyName: cleanCompany,
+            email: cleanEmail,
+            sector: 'Consultoria / Proposta',
+            priority: 'alta',
+            emailProvider: detectEmailProvider(cleanEmail),
+            suggestedDomain,
+            suggestedEmail,
+            tags: ['proposta_directa'],
+          },
+          $set: {
+            status: 'contactado',
+            lastContactedAt: new Date(),
+            ...(reference ? { notes: `Ref.: ${String(reference).trim()}` } : {}),
+          },
+          $inc: { contactCount: 1 },
+        },
+        { upsert: true, new: true }
+      );
+
+      const campaign = await MarketingCampaign.create({
+        name: `Proposta 1-para-1: ${cleanCompany}`,
+        subject: renderedSubject,
+        body: renderedBody,
+        fromEmail: effectiveFromEmail,
+        fromName: effectiveFromName,
+        replyTo: effectiveReplyTo,
+        targetFilter: 'direct_1to1',
+        status: 'completed',
+        totalRecipients: 1,
+        sentCount: 1,
+        failedCount: 0,
+        skippedCount: 0,
+        sentLeadEmails: [cleanEmail],
+        attachments: loadedAttachments.map((a) => a.filename),
+        sentAt: new Date(),
+      });
+
+      await CommunicationLog.create({
+        recipientEmail: cleanEmail,
+        recipientName: cleanCompany,
+        subject: renderedSubject,
+        body: renderedBody,
+        templateName: `Proposta Directa: ${cleanCompany}`,
+        channel: 'email',
+        status: 'sent',
+        isAutomatic: false,
+        eventType: 'marketing_prospection',
+        sentAt: new Date(),
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `Proposta enviada com sucesso para ${cleanEmail}!`,
+        campaign,
       });
     }
 

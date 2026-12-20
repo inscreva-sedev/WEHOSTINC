@@ -127,6 +127,8 @@ const VARIABLE_CHIPS = [
   '{{sector}}',
   '{{sugestao_dominio}}',
   '{{sugestao_email}}',
+  '{{referencia}}',
+  '{{link_portfolio}}',
   '{{link_whatsapp}}',
   '{{ano_proximo}}',
 ];
@@ -179,7 +181,14 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   );
   const [isImporting, setIsImporting] = useState(false);
 
-  // Compositor de Campanha
+  // Compositor de Campanha & Proposta Direta 1-para-1
+  const [sendMode, setSendMode] = useState<'campaign' | 'direct'>('campaign');
+  const [directEmail, setDirectEmail] = useState('');
+  const [directCompany, setDirectCompany] = useState('');
+  const [directReference, setDirectReference] = useState('');
+  const [emailLayout, setEmailLayout] = useState<'marketing' | 'formal'>('marketing');
+  const [isUploadingPdf, setIsUploadingPdf] = useState(false);
+  const [isSendingDirect, setIsSendingDirect] = useState(false);
   const [campaignName, setCampaignName] = useState('Campanha Dezembro - E-mail Corporativo & Domínios');
   const [selectedTemplateId, setSelectedTemplateId] = useState(DEFAULT_PROSPECTION_TEMPLATES[0].id);
   const [subject, setSubject] = useState(DEFAULT_PROSPECTION_TEMPLATES[0].subject);
@@ -315,6 +324,23 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   }, [selectedLeads, filteredLeads, skipAlreadyContacted]);
 
   const previewLead = useMemo(() => {
+    if (sendMode === 'direct') {
+      const company = directCompany.trim() || 'FSDMoç';
+      const email = directEmail.trim() || 'fsdmoc@fsdmoc.org.mz';
+      return {
+        _id: 'direct-preview',
+        companyName: company,
+        email,
+        sector: 'Consultoria / Proposta',
+        priority: 'alta' as LeadPriority,
+        status: 'validado' as LeadStatus,
+        emailProvider: 'corporativo',
+        suggestedDomain: 'empresa.co.mz',
+        suggestedEmail: 'geral@empresa.co.mz',
+        reference: directReference.trim() || '01-PROC/OPS–WEBSITE/2026',
+        tags: [],
+      };
+    }
     if (previewLeadId) {
       const found = leads.find((l) => l._id === previewLeadId);
       if (found) return found;
@@ -334,7 +360,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
         tags: [],
       }
     );
-  }, [previewLeadId, eligibleForCampaign, leads]);
+  }, [sendMode, directCompany, directEmail, directReference, previewLeadId, eligibleForCampaign, leads]);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -589,9 +615,92 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       setSubject(found.subject);
       setBody(found.body);
       setIncludeVisualGallery(templateId === 'dezembro_completo' || templateId === 'visual_3_imagens');
+      setEmailLayout(found.layout === 'formal' ? 'formal' : 'marketing');
+      if (found.layout === 'formal') {
+        setSendMode('direct');
+      }
       if (templateId === 'followup_7dias') {
         setSkipAlreadyContacted(false);
       }
+    }
+  };
+
+  const handleUploadPdfAttachment = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setIsUploadingPdf(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await fetch('/api/admin/marketing/attachments', {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await res.json();
+      if (data.success && data.attachment) {
+        const uploaded: MarketingAttachmentItem = data.attachment;
+        setAvailableAttachments((prev) => {
+          const exists = prev.some((item) => item.filename === uploaded.filename);
+          return exists
+            ? prev.map((item) => (item.filename === uploaded.filename ? uploaded : item))
+            : [...prev, uploaded];
+        });
+        setSelectedAttachments((prev) =>
+          prev.includes(uploaded.filename) ? prev : [...prev, uploaded.filename]
+        );
+        onToast({ message: `Anexo "${uploaded.filename}" carregado e selecionado!`, type: 'success' });
+      } else {
+        onToast({ message: data.error || 'Erro ao carregar PDF.', type: 'error' });
+      }
+    } catch {
+      onToast({ message: 'Erro de rede ao carregar PDF.', type: 'error' });
+    } finally {
+      setIsUploadingPdf(false);
+    }
+  };
+
+  const handleSendDirect = async () => {
+    if (!directEmail.trim() || !directEmail.includes('@')) {
+      onToast({ message: 'Informe o e-mail de destino da empresa/cliente.', type: 'error' });
+      return;
+    }
+    if (!subject.trim() || !body.trim()) {
+      onToast({ message: 'Assunto e mensagem da proposta são obrigatórios.', type: 'error' });
+      return;
+    }
+    setIsSendingDirect(true);
+    try {
+      const res = await fetch('/api/admin/marketing/campaigns', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'send_direct',
+          toEmail: directEmail.trim(),
+          companyName: directCompany.trim() || directEmail.trim().split('@')[0],
+          reference: directReference.trim(),
+          subject,
+          body,
+          fromEmail,
+          fromName,
+          replyTo,
+          attachmentFilenames: selectedAttachments,
+          includeVisualGallery,
+          layout: emailLayout,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        onToast({ message: data.message || 'Proposta enviada com sucesso!', type: 'success' });
+        await loadAll();
+        onRefreshParent?.();
+      } else {
+        onToast({ message: data.error || 'Falha ao enviar proposta.', type: 'error' });
+      }
+    } catch {
+      onToast({ message: 'Erro de rede ao enviar proposta.', type: 'error' });
+    } finally {
+      setIsSendingDirect(false);
     }
   };
 
@@ -630,6 +739,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
           sampleLead: previewLead,
           attachmentFilenames: selectedAttachments,
           includeVisualGallery,
+          layout: emailLayout,
         }),
       });
       const data = await res.json();
@@ -731,6 +841,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
             skipAlreadyContacted,
             attachmentFilenames: selectedAttachments,
             includeVisualGallery,
+            layout: emailLayout,
           }),
         });
         const data = await res.json();
@@ -1421,15 +1532,79 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Editor */}
           <div className="lg:col-span-7 bg-white border border-gray-200 rounded-xl p-6 space-y-5">
-            <div className="flex items-center justify-between border-b border-gray-100 pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-4">
               <h3 className="text-base font-semibold text-[#171a20] flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-[#3e6ae1]" />
-                Configurar Campanha de Prospeção
+                {sendMode === 'direct'
+                  ? 'Envio Rápido de Proposta (1-para-1)'
+                  : 'Configurar Campanha de Prospeção'}
               </h3>
-              <span className="text-xs font-medium px-3 py-1 rounded-md bg-[#f4f4f4] text-[#171a20]">
-                {eligibleForCampaign.length} destinatário(s) elegíveis
-              </span>
+              <div className="flex items-center gap-2 bg-gray-100 p-1 rounded-lg">
+                <button
+                  type="button"
+                  onClick={() => setSendMode('direct')}
+                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer ${
+                    sendMode === 'direct'
+                      ? 'bg-white text-[#171a20] shadow-xs'
+                      : 'text-gray-600 hover:text-gray-900'
+                  }`}
+                >
+                  Envio Directo (Proposta)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSendMode('campaign')}
+                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer ${
+                    sendMode === 'campaign'
+                      ? 'bg-white text-[#171a20] shadow-xs'
+                      : 'text-gray-600 hover:text-gray-900'
+                  }`}
+                >
+                  Lote ({eligibleForCampaign.length})
+                </button>
+              </div>
             </div>
+
+            {sendMode === 'direct' && (
+              <div className="bg-emerald-50/60 border border-emerald-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    E-mail da Empresa *
+                  </label>
+                  <input
+                    type="email"
+                    value={directEmail}
+                    onChange={(e) => setDirectEmail(e.target.value)}
+                    placeholder="ex: fsdmoc@fsdmoc.org.mz"
+                    className="w-full bg-white border border-emerald-300 rounded-xl px-3 py-2 text-xs text-gray-900"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    Nome da Empresa / Organização
+                  </label>
+                  <input
+                    type="text"
+                    value={directCompany}
+                    onChange={(e) => setDirectCompany(e.target.value)}
+                    placeholder="ex: FSDMoç"
+                    className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-900"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    Referência / Concurso (Opcional)
+                  </label>
+                  <input
+                    type="text"
+                    value={directReference}
+                    onChange={(e) => setDirectReference(e.target.value)}
+                    placeholder="ex: 01-PROC/OPS–WEBSITE/2026"
+                    className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-900"
+                  />
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -1566,6 +1741,30 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                 />
                 Incluir galeria visual no corpo do e-mail (Wehosthere-1, 2 e 3)
               </label>
+
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <span className="text-xs font-bold text-gray-700">Formato do E-mail:</span>
+                <label className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-700 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="emailLayout"
+                    checked={emailLayout === 'formal'}
+                    onChange={() => setEmailLayout('formal')}
+                    className="text-[#3e6ae1]"
+                  />
+                  Formal (Proposta / Consultoria — sem rodapé de marketing)
+                </label>
+                <label className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-700 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="emailLayout"
+                    checked={emailLayout === 'marketing'}
+                    onChange={() => setEmailLayout('marketing')}
+                    className="text-[#3e6ae1]"
+                  />
+                  Campanha Comercial (Banner + Cancelar subscrição)
+                </label>
+              </div>
             </div>
 
             {/* Seleção de Anexos PDF (public/anexos) */}
@@ -1577,23 +1776,36 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                     Anexos PDF da Campanha ({selectedAttachments.length}/{availableAttachments.length} selecionados)
                   </span>
                 </div>
-                {availableAttachments.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSelectedAttachments((prev) =>
-                        prev.length === availableAttachments.length
-                          ? []
-                          : availableAttachments.map((a) => a.filename)
-                      )
-                    }
-                    className="text-[11px] font-bold text-blue-700 hover:underline cursor-pointer"
-                  >
-                    {selectedAttachments.length === availableAttachments.length
-                      ? 'Desmarcar todos'
-                      : 'Selecionar todos'}
-                  </button>
-                )}
+                <div className="flex items-center gap-3">
+                  <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-blue-300 text-[11px] font-bold text-blue-700 hover:bg-blue-50 cursor-pointer">
+                    <FileUp className="w-3.5 h-3.5" />
+                    {isUploadingPdf ? 'A carregar...' : 'Carregar PDF / CV'}
+                    <input
+                      type="file"
+                      accept=".pdf,application/pdf"
+                      onChange={handleUploadPdfAttachment}
+                      disabled={isUploadingPdf}
+                      className="hidden"
+                    />
+                  </label>
+                  {availableAttachments.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedAttachments((prev) =>
+                          prev.length === availableAttachments.length
+                            ? []
+                            : availableAttachments.map((a) => a.filename)
+                        )
+                      }
+                      className="text-[11px] font-bold text-blue-700 hover:underline cursor-pointer"
+                    >
+                      {selectedAttachments.length === availableAttachments.length
+                        ? 'Desmarcar todos'
+                        : 'Selecionar todos'}
+                    </button>
+                  )}
+                </div>
               </div>
 
               {availableAttachments.length === 0 ? (
@@ -1698,19 +1910,33 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={() => setIsConfirmOpen(true)}
-              disabled={isSendingCampaign || eligibleForCampaign.length === 0}
-              className="w-full py-3 rounded-md bg-[#3e6ae1] hover:bg-[#3457c0] disabled:opacity-50 text-white font-medium text-sm flex items-center justify-center gap-2 cursor-pointer transition"
-            >
-              <Send className="w-4 h-4" />
-              {isSendingCampaign && sendProgress
-                ? `A enviar ${sendProgress.processed}/${sendProgress.total}...`
-                : isSendingCampaign
-                ? 'A preparar disparo...'
-                : `Disparar Campanha para ${eligibleForCampaign.length} Empresa(s)`}
-            </button>
+            {sendMode === 'direct' ? (
+              <button
+                type="button"
+                onClick={handleSendDirect}
+                disabled={isSendingDirect || !directEmail.trim()}
+                className="w-full py-3 rounded-md bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-medium text-sm flex items-center justify-center gap-2 cursor-pointer transition"
+              >
+                <Send className="w-4 h-4" />
+                {isSendingDirect
+                  ? 'A enviar proposta...'
+                  : `Enviar Proposta Agora para ${directEmail.trim() || 'o destinatário'}`}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setIsConfirmOpen(true)}
+                disabled={isSendingCampaign || eligibleForCampaign.length === 0}
+                className="w-full py-3 rounded-md bg-[#3e6ae1] hover:bg-[#3457c0] disabled:opacity-50 text-white font-medium text-sm flex items-center justify-center gap-2 cursor-pointer transition"
+              >
+                <Send className="w-4 h-4" />
+                {isSendingCampaign && sendProgress
+                  ? `A enviar ${sendProgress.processed}/${sendProgress.total}...`
+                  : isSendingCampaign
+                  ? 'A preparar disparo...'
+                  : `Disparar Campanha para ${eligibleForCampaign.length} Empresa(s)`}
+              </button>
+            )}
           </div>
 
           {/* Pré-visualização em Tempo Real */}

@@ -23,6 +23,7 @@ export interface ProspectionTemplate {
   id: string;
   name: string;
   badge: string;
+  layout?: 'marketing' | 'formal';
   subject: string;
   body: string;
 }
@@ -231,6 +232,7 @@ export function renderMarketingTemplate(
     suggestedDomain?: string;
     suggestedEmail?: string;
     contactName?: string;
+    reference?: string;
   }
 ): string {
   const domain = lead.suggestedDomain || suggestCorporateDomain(lead.companyName);
@@ -255,6 +257,8 @@ export function renderMarketingTemplate(
     '{{nome_contacto}}': lead.contactName || `Equipa ${lead.companyName}`,
     '{{ano_proximo}}': nextYear,
     '{{link_whatsapp}}': buildWhatsAppLink(lead.companyName),
+    '{{referencia}}': (lead.reference || '').trim() || 'N/A',
+    '{{link_portfolio}}': 'https://www.wehosthere.com/#portfolio',
   };
 
   for (const [key, value] of Object.entries(vars)) {
@@ -329,8 +333,59 @@ https://www.wehosthere.com`,
     id: 'visual_3_imagens',
     name: 'Campanha Visual - Apenas Imagens + Botão WhatsApp',
     badge: 'Visual',
+    layout: 'marketing',
     subject: '{{nome_empresa}}: Domínio, E-mail Corporativo e Website para {{ano_proximo}}',
     body: `Olá equipa da {{nome_empresa}},`,
+  },
+  {
+    id: 'proposta_consultoria_formal',
+    name: 'Candidatura Formal a Consultoria / Concurso (Website & Plataformas)',
+    badge: 'Proposta Formal',
+    layout: 'formal',
+    subject: 'Proposta – Desenvolvimento do Website',
+    body: `Exmos. Senhores da {{nome_empresa}},
+
+Em resposta aos Termos de Referência (Ref.: {{referencia}}), vimos por este meio submeter a nossa proposta técnica e financeira para a concepção, desenvolvimento e publicação do website institucional e interactivo.
+
+Na WEHOSTHERE (Maputo, Moçambique), acumulamos experiência comprovada no desenvolvimento de websites institucionais, portais corporativos e plataformas digitais para eventos e organizações em Moçambique, incluindo:
+• Inscreva-se (https://inscreva-se.com) – Plataforma completa de gestão de eventos, inscrições online e bilhética
+• ABN • AfroBiz Network (https://www.abnafrobiznetwork.com) – Ecossistema digital de eventos, mentoria e networking institucional
+• MUV Educação & Engenharia (https://www.muv.co.mz) – Portal institucional e formação técnico-profissional
+• Gabriel Armindo (https://www.gabrielarmindo.com) – Portfólio profissional para especialista MEAL (sector de desenvolvimento)
+• Portfólio completo: {{link_portfolio}}
+
+Seguem em anexo os documentos solicitados:
+1. Proposta Técnica (metodologia em 7 fases, arquitectura, UX/UI, cronograma de execução em 4–6 semanas, equipa e garantia pós-lançamento)
+2. Proposta Financeira (discriminação clara entre custos únicos de desenvolvimento e custos recorrentes de domínio, SSL e alojamento)
+3. Curriculum Vitae & Portfólio de trabalhos relevantes
+
+Permanecemos inteiramente disponíveis para qualquer esclarecimento adicional ou apresentação técnica.
+
+Com os melhores cumprimentos,
+Equipa Técnica & Consultoria – WEHOSTHERE
+Maputo, Moçambique | +258 84 833 5618
+https://www.wehosthere.com`,
+  },
+  {
+    id: 'proposta_website_cliente',
+    name: 'Proposta Directa 1-para-1 – Website, Domínio & E-mail Corporativo',
+    badge: 'Proposta 1-para-1',
+    layout: 'formal',
+    subject: 'Proposta de Desenvolvimento Web e Presença Digital – {{nome_empresa}}',
+    body: `Exma. Equipa da {{nome_empresa}},
+
+Conforme o nosso interesse em apoiar a consolidação digital da {{nome_empresa}}, enviamos em anexo a nossa apresentação de soluções para desenvolvimento de website institucional, registo de domínio próprio ({{sugestao_dominio}}) e contas de e-mail corporativo ({{sugestao_email}}).
+
+O nosso foco é entregar uma plataforma moderna, responsiva, segura (SSL), optimizada para motores de busca (SEO) e com gestão simplificada de conteúdos, acompanhada de formação e suporte local em Moçambique.
+
+Podem consultar alguns dos nossos projectos em produção em {{link_portfolio}} e os detalhes técnicos nos documentos em anexo.
+
+Caso desejem agendar uma breve reunião de alinhamento (presencial em Maputo ou online), basta responder a este e-mail ou contactar-nos directamente pelo WhatsApp abaixo.
+
+Com os melhores cumprimentos,
+Equipa Comercial & Engenharia – WEHOSTHERE
+Maputo, Moçambique | +258 84 833 5618
+https://www.wehosthere.com`,
   },
 ];
 
@@ -351,8 +406,10 @@ export function buildMarketingEmailHtml(opts: {
   siteUrl?: string;
   whatsappUrl?: string;
   includeVisualGallery?: boolean;
+  layout?: 'marketing' | 'formal';
 }): string {
   const siteUrl = opts.siteUrl || 'https://www.wehosthere.com';
+  const isFormal = opts.layout === 'formal';
   const paragraphs = opts.bodyText
     .split(/\n{2,}/)
     .map((block) => {
@@ -385,15 +442,32 @@ export function buildMarketingEmailHtml(opts: {
 
   const whatsappBlock = opts.whatsappUrl
     ? `<div style="margin:22px 0 8px 0;">
-        <a href="${opts.whatsappUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 22px;background-color:#16a34a;color:#ffffff;text-decoration:none;border-radius:6px;font-size:14px;font-weight:600;">Falar no WhatsApp: +258 84 833 5618</a>
+        <a href="${opts.whatsappUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:11px 20px;background-color:#16a34a;color:#ffffff;text-decoration:none;border-radius:6px;font-size:13px;font-weight:600;">Falar no WhatsApp: +258 84 833 5618</a>
       </div>`
     : '';
 
-  return `
-    <div style="font-family:'Segoe UI',Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;color:#1f2937;background-color:#ffffff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;">
-      <div style="background:#fcfdf9;border-bottom:1px solid #e5e7eb;">
+  const headerBlock = isFormal
+    ? `<div style="background:#171a20;padding:18px 24px;border-bottom:3px solid #3e6ae1;">
+        <div style="font-size:18px;font-weight:700;letter-spacing:0.06em;color:#ffffff;">WEHOSTHERE</div>
+        <div style="font-size:12px;color:#cbd5e1;margin-top:2px;">Engenharia Web, Plataformas Digitais &amp; Infraestrutura Cloud · Maputo, Moçambique</div>
+      </div>`
+    : `<div style="background:#fcfdf9;border-bottom:1px solid #e5e7eb;">
         <img src="https://www.wehosthere.com/socialbanner.jpg" alt="WEHOSTHERE" style="width:100%;max-width:100%;height:auto;display:block;" />
-      </div>
+      </div>`;
+
+  const footerBlock = isFormal
+    ? `<div style="margin-top:24px;padding-top:16px;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;line-height:1.5;">
+        <p style="margin:0 0 4px 0;"><strong style="color:#1f2937;">WEHOSTHERE</strong> · Maputo, Moçambique</p>
+        <p style="margin:0;">Website: <a href="${siteUrl}" style="color:#2563eb;text-decoration:none;">${siteUrl}</a> · Portfólio: <a href="${siteUrl}/#portfolio" style="color:#2563eb;text-decoration:none;">${siteUrl}/#portfolio</a> · Tel/WhatsApp: +258 84 833 5618</p>
+      </div>`
+    : `<div style="margin-top:24px;padding-top:16px;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;line-height:1.5;">
+        <p style="margin:0 0 6px 0;">Enviado pela equipa comercial da <a href="${siteUrl}" style="color:#2563eb;text-decoration:none;">WEHOSTHERE</a> (info@wehosthere.com).</p>
+        <p style="margin:0;">Caso não deseje receber mais comunicações comerciais nossas, <a href="${opts.unsubscribeUrl}" style="color:#6b7280;text-decoration:underline;">clique aqui para cancelar</a>.</p>
+      </div>`;
+
+  return `
+    <div style="font-family:'Segoe UI',Arial,Helvetica,sans-serif;max-width:640px;margin:0 auto;color:#1f2937;background-color:#ffffff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;">
+      ${headerBlock}
 
       <div style="padding:24px 24px 20px 24px;">
         <div>
@@ -404,10 +478,7 @@ export function buildMarketingEmailHtml(opts: {
 
         ${whatsappBlock}
 
-        <div style="margin-top:24px;padding-top:16px;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;line-height:1.5;">
-          <p style="margin:0 0 6px 0;">Enviado pela equipa comercial da <a href="${siteUrl}" style="color:#2563eb;text-decoration:none;">WEHOSTHERE</a> (info@wehosthere.com).</p>
-          <p style="margin:0;">Caso não deseje receber mais comunicações comerciais nossas, <a href="${opts.unsubscribeUrl}" style="color:#6b7280;text-decoration:underline;">clique aqui para cancelar</a>.</p>
-        </div>
+        ${footerBlock}
       </div>
     </div>
   `;
