@@ -63,6 +63,10 @@ const MarketingCampaignSchema = new mongoose.Schema({
     type: [String],
     default: [],
   },
+  providersUsed: {
+    type: [String],
+    default: [],
+  },
   failedDetails: {
     type: [
       {

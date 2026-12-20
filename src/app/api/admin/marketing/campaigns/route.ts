@@ -278,6 +278,7 @@ export async function POST(req: Request) {
       let sentCount = 0;
       let failedCount = 0;
       const sentLeadEmails: string[] = [];
+      const providersUsedSet = new Set<string>();
       const failedDetails: { email: string; error: string }[] = [];
 
       for (let i = 0; i < eligibleLeads.length; i++) {
@@ -313,6 +314,7 @@ export async function POST(req: Request) {
         if (res.success) {
           sentCount++;
           sentLeadEmails.push(lead.email);
+          if (res.provider) providersUsedSet.add(res.provider);
 
           const shouldMarkContacted = lead.status !== 'convertido' && lead.status !== 'respondeu';
           await MarketingLead.updateOne(
@@ -364,6 +366,7 @@ export async function POST(req: Request) {
         }
       }
 
+      const providersUsed = Array.from(providersUsedSet);
       const updatedCampaign = await MarketingCampaign.findByIdAndUpdate(
         campaign._id,
         {
@@ -373,6 +376,7 @@ export async function POST(req: Request) {
             skippedCount,
           },
           ...(sentLeadEmails.length > 0 ? { $push: { sentLeadEmails: { $each: sentLeadEmails } } } : {}),
+          ...(providersUsed.length > 0 ? { $addToSet: { providersUsed: { $each: providersUsed } } } : {}),
           ...(failedDetails.length > 0 ? { $push: { failedDetails: { $each: failedDetails } } } : {}),
         },
         { new: true }
@@ -549,6 +553,7 @@ export async function POST(req: Request) {
         failedCount: 0,
         skippedCount: 0,
         sentLeadEmails: [cleanEmail],
+        providersUsed: res.provider ? [res.provider] : [],
         attachments: loadedAttachments.map((a) => a.filename),
         sentAt: new Date(),
       });

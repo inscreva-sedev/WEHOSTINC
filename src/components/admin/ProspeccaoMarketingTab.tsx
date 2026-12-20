@@ -68,6 +68,7 @@ interface MarketingCampaignRecord {
   failedCount: number;
   skippedCount: number;
   sentLeadEmails?: string[];
+  providersUsed?: string[];
   attachments?: string[];
   failedDetails?: { email: string; error: string }[];
   sentAt?: string;
@@ -2154,7 +2155,21 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                       <h4 className="font-bold text-gray-900 text-sm">{camp.name}</h4>
                       <p className="text-xs text-gray-500 mt-0.5">{camp.subject}</p>
                     </div>
-                    <div className="flex items-center gap-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      {camp.providersUsed && camp.providersUsed.length > 0 && (
+                        <>
+                          {camp.providersUsed.includes('resend') && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 font-bold border border-indigo-200">
+                              Via Resend
+                            </span>
+                          )}
+                          {camp.providersUsed.includes('migadu') && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-purple-50 text-purple-700 font-bold border border-purple-200">
+                              Via Migadu SMTP
+                            </span>
+                          )}
+                        </>
+                      )}
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         {camp.sentCount} enviados
