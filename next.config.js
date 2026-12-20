@@ -8,10 +8,11 @@ const nextConfig = {
     // Permite que builds na Vercel/Render concluam com sucesso mesmo com avisos
     ignoreDuringBuilds: true,
   },
-  webpack: (config) => {
+  webpack: (config, { isServer }) => {
     config.resolve.alias = {
       ...config.resolve.alias,
       '@': require('path').resolve(__dirname, 'src'),
+      ...(!isServer ? { nodemailer: false } : {}),
     };
     return config;
   },

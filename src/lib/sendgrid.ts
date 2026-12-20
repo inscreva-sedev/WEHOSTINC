@@ -81,8 +81,8 @@ async function sendViaMigaduSmtp(
     if (typeof window !== 'undefined') {
       return { success: false, error: 'Envio SMTP disponível apenas no servidor.' };
     }
-    const runtimeRequire = Function('return require')() as NodeRequire;
-    const nodemailer = runtimeRequire('nodemailer') as typeof import('nodemailer');
+    const nodemailerModule = await import('nodemailer');
+    const nodemailer = nodemailerModule.default || nodemailerModule;
     const transporter = nodemailer.createTransport({
       host,
       port,
