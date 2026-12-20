@@ -167,6 +167,7 @@ export async function POST(req: Request) {
     if (action === 'send_campaign') {
       const {
         campaignId,
+        retryCampaignId,
         totalCampaignRecipients,
         isFinalBatch = true,
         name,
@@ -255,9 +256,11 @@ export async function POST(req: Request) {
       const loadedAttachments = await loadPdfAttachments(attachmentFilenames);
 
       let campaign: any;
-      if (campaignId) {
-        campaign = await MarketingCampaign.findById(campaignId);
+      const targetExistingId = campaignId || retryCampaignId;
+      if (targetExistingId) {
+        campaign = await MarketingCampaign.findById(targetExistingId);
       }
+      const isRetryUpdate = Boolean(retryCampaignId && campaign);
       if (!campaign) {
         campaign = await MarketingCampaign.create({
           name: campaignName,
@@ -367,30 +370,89 @@ export async function POST(req: Request) {
       }
 
       const providersUsed = Array.from(providersUsedSet);
-      const updatedCampaign = await MarketingCampaign.findByIdAndUpdate(
-        campaign._id,
-        {
-          $inc: {
-            sentCount,
-            failedCount,
-            skippedCount,
-          },
-          ...(sentLeadEmails.length > 0 ? { $push: { sentLeadEmails: { $each: sentLeadEmails } } } : {}),
-          ...(providersUsed.length > 0 ? { $addToSet: { providersUsed: { $each: providersUsed } } } : {}),
-          ...(failedDetails.length > 0 ? { $push: { failedDetails: { $each: failedDetails } } } : {}),
-        },
-        { new: true }
-      ).lean() as any;
+      let finalCampaign: any;
 
-      let finalCampaign = updatedCampaign;
-      if (isFinalBatch && updatedCampaign) {
-        const finalStatus =
-          (updatedCampaign.failedCount || 0) === 0 ? 'completed' : 'partial';
-        finalCampaign = await MarketingCampaign.findByIdAndUpdate(
+      if (isRetryUpdate) {
+        const sentEmailSet = new Set(sentLeadEmails.map((e) => e.toLowerCase()));
+        const existingFailed: { email?: string; error?: string }[] = Array.isArray(campaign.failedDetails)
+          ? campaign.failedDetails
+          : [];
+        const failedByEmail = new Map(failedDetails.map((f) => [f.email.toLowerCase(), f]));
+
+        const nextFailedDetails: { email: string; error: string }[] = [];
+        const seenFailed = new Set<string>();
+        for (const item of existingFailed) {
+          const email = (item.email || '').trim();
+          if (!email) continue;
+          const lower = email.toLowerCase();
+          if (sentEmailSet.has(lower)) continue;
+          seenFailed.add(lower);
+          const updatedFail = failedByEmail.get(lower);
+          nextFailedDetails.push({
+            email,
+            error: updatedFail ? updatedFail.error : item.error || 'Erro no envio',
+          });
+        }
+        for (const f of failedDetails) {
+          const lower = f.email.toLowerCase();
+          if (!seenFailed.has(lower) && !sentEmailSet.has(lower)) {
+            seenFailed.add(lower);
+            nextFailedDetails.push(f);
+          }
+        }
+
+        const existingSent: string[] = Array.isArray(campaign.sentLeadEmails) ? campaign.sentLeadEmails : [];
+        const seenSent = new Set(existingSent.map((e) => e.toLowerCase()));
+        const newlyAddedSent: string[] = [];
+        for (const email of sentLeadEmails) {
+          const lower = email.toLowerCase();
+          if (!seenSent.has(lower)) {
+            seenSent.add(lower);
+            newlyAddedSent.push(email);
+          }
+        }
+        const nextSentLeadEmails = [...existingSent, ...newlyAddedSent];
+
+        campaign.failedDetails = nextFailedDetails;
+        campaign.sentLeadEmails = nextSentLeadEmails;
+        campaign.failedCount = nextFailedDetails.length;
+        campaign.sentCount = Math.max((campaign.sentCount || 0) + newlyAddedSent.length, nextSentLeadEmails.length);
+        campaign.skippedCount = (campaign.skippedCount || 0) + skippedCount;
+        if (providersUsed.length > 0) {
+          const existingProviders: string[] = Array.isArray(campaign.providersUsed) ? campaign.providersUsed : [];
+          campaign.providersUsed = Array.from(new Set([...existingProviders, ...providersUsed]));
+        }
+        if (isFinalBatch) {
+          campaign.status = nextFailedDetails.length === 0 ? 'completed' : 'partial';
+        }
+        await campaign.save();
+        finalCampaign = campaign.toObject();
+      } else {
+        const updatedCampaign = await MarketingCampaign.findByIdAndUpdate(
           campaign._id,
-          { $set: { status: finalStatus } },
+          {
+            $inc: {
+              sentCount,
+              failedCount,
+              skippedCount,
+            },
+            ...(sentLeadEmails.length > 0 ? { $push: { sentLeadEmails: { $each: sentLeadEmails } } } : {}),
+            ...(providersUsed.length > 0 ? { $addToSet: { providersUsed: { $each: providersUsed } } } : {}),
+            ...(failedDetails.length > 0 ? { $push: { failedDetails: { $each: failedDetails } } } : {}),
+          },
           { new: true }
-        ).lean();
+        ).lean() as any;
+
+        finalCampaign = updatedCampaign;
+        if (isFinalBatch && updatedCampaign) {
+          const finalStatus =
+            (updatedCampaign.failedCount || 0) === 0 ? 'completed' : 'partial';
+          finalCampaign = await MarketingCampaign.findByIdAndUpdate(
+            campaign._id,
+            { $set: { status: finalStatus } },
+            { new: true }
+          ).lean();
+        }
       }
 
       return NextResponse.json({

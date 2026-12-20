@@ -170,6 +170,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   const [onlyGmail, setOnlyGmail] = useState(false);
   const [onlyFollowupReady, setOnlyFollowupReady] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [retryingCampaignId, setRetryingCampaignId] = useState<string | null>(null);
   const [editingDomainLeadId, setEditingDomainLeadId] = useState<string | null>(null);
   const [domainDraft, setDomainDraft] = useState('');
   const [expandedCampaignIds, setExpandedCampaignIds] = useState<string[]>([]);
@@ -830,12 +831,15 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       return;
     }
 
+    setRetryingCampaignId(camp._id);
+    setSendMode('batch');
+    setEmailProvider((prev) => (prev === 'resend' ? 'auto' : prev));
     setSelectedIds(matchingIds);
     setSkipAlreadyContacted(false);
-    setCampaignName(`${camp.name} (Reenvio falhas)`);
+    setCampaignName(camp.name);
     setSubView('campaign');
     onToast({
-      message: `${matchingIds.length} contacto(s) falhado(s) selecionados para reenvio.`,
+      message: `${matchingIds.length} contacto(s) falhado(s) selecionados para reenvio (fallback Migadu ativo).`,
       type: 'success',
     });
   };
@@ -868,6 +872,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
           body: JSON.stringify({
             action: 'send_campaign',
             campaignId: activeCampaignId,
+            retryCampaignId: retryingCampaignId || undefined,
             totalCampaignRecipients: total,
             isFinalBatch,
             name: campaignName,
@@ -913,6 +918,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
         type: totalFailed > 0 && totalSent === 0 ? 'error' : 'success',
       });
       setSelectedIds([]);
+      setRetryingCampaignId(null);
       await loadAll();
       onRefreshParent?.();
       setSubView('history');
