@@ -90,6 +90,7 @@ export async function POST(req: Request) {
         attachmentFilenames,
         includeVisualGallery = false,
         layout = 'marketing',
+        emailProvider = 'auto',
       } = body;
 
       if (!testEmail || !String(testEmail).includes('@')) {
@@ -137,6 +138,7 @@ export async function POST(req: Request) {
         text: `${renderedBody}\n\n---\nPara não receber mais contactos: ${unsubscribeUrl}`,
         html,
         attachments: loadedAttachments,
+        preferredProvider: emailProvider === 'migadu' || emailProvider === 'resend' ? emailProvider : 'auto',
         headers: {
           'List-Unsubscribe': `<${unsubscribeUrl}>`,
           'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
@@ -145,14 +147,19 @@ export async function POST(req: Request) {
 
       if (!res.success) {
         return NextResponse.json(
-          { success: false, error: res.error || 'Falha ao enviar e-mail de teste.' },
+          {
+            success: false,
+            error: res.error || 'Falha ao enviar e-mail de teste.',
+            limitReached: Boolean(res.limitReached),
+          },
           { status: 500 }
         );
       }
 
       return NextResponse.json({
         success: true,
-        message: `E-mail de teste enviado para ${testEmail}.`,
+        provider: res.provider,
+        message: `E-mail de teste enviado para ${testEmail} (via ${res.provider === 'migadu' ? 'Migadu SMTP' : 'Resend'}).`,
       });
     }
 
@@ -174,6 +181,7 @@ export async function POST(req: Request) {
         attachmentFilenames = [],
         includeVisualGallery = false,
         layout = 'marketing',
+        emailProvider = 'auto',
       } = body;
 
       if (!subject?.trim() || !rawBody?.trim()) {
@@ -295,6 +303,7 @@ export async function POST(req: Request) {
           text: `${renderedBody}\n\n---\nPara não receber mais contactos comerciais: ${unsubscribeUrl}`,
           html,
           attachments: loadedAttachments,
+          preferredProvider: emailProvider === 'migadu' || emailProvider === 'resend' ? emailProvider : 'auto',
           headers: {
             'List-Unsubscribe': `<${unsubscribeUrl}>`,
             'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
@@ -407,6 +416,7 @@ export async function POST(req: Request) {
         attachmentFilenames = [],
         includeVisualGallery = false,
         layout = 'formal',
+        emailProvider = 'auto',
       } = body;
 
       const cleanEmail = String(toEmail || '').trim().toLowerCase();
@@ -466,6 +476,7 @@ export async function POST(req: Request) {
           : `${renderedBody}\n\n---\nPara não receber mais contactos comerciais: ${unsubscribeUrl}`,
         html,
         attachments: loadedAttachments,
+        preferredProvider: emailProvider === 'migadu' || emailProvider === 'resend' ? emailProvider : 'auto',
         headers: isFormal
           ? undefined
           : {
@@ -492,7 +503,11 @@ export async function POST(req: Request) {
         });
 
         return NextResponse.json(
-          { success: false, error: res.error || 'Falha ao enviar proposta.' },
+          {
+            success: false,
+            error: res.error || 'Falha ao enviar proposta.',
+            limitReached: Boolean(res.limitReached),
+          },
           { status: 500 }
         );
       }
@@ -553,7 +568,8 @@ export async function POST(req: Request) {
 
       return NextResponse.json({
         success: true,
-        message: `Proposta enviada com sucesso para ${cleanEmail}!`,
+        provider: res.provider,
+        message: `Proposta enviada com sucesso para ${cleanEmail} (via ${res.provider === 'migadu' ? 'Migadu SMTP' : 'Resend'})!`,
         campaign,
       });
     }

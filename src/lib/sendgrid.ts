@@ -11,6 +11,8 @@ export const WEHOSTHERE_EMAIL_BANNER =
 export const WEHOSTHERE_MESH_HEADER_BG =
   'background-color:#ffffff;border-bottom:1px solid #e5e7eb;';
 
+export type EmailSendProvider = 'auto' | 'resend' | 'migadu';
+
 export interface SendEmailOptions {
   to: string;
   fromEmail?: string;
@@ -21,6 +23,7 @@ export interface SendEmailOptions {
   text?: string;
   html?: string;
   attachments?: { filename: string; content: string }[];
+  preferredProvider?: EmailSendProvider;
 }
 
 function isResendFallbackTrigger(status: number, errorMsg: string): boolean {
@@ -124,9 +127,19 @@ async function sendViaMigaduSmtp(
  */
 export async function sendEmail(
   opts: SendEmailOptions
-): Promise<{ success: boolean; error?: string; provider?: 'resend' | 'migadu' }> {
+): Promise<{ success: boolean; error?: string; provider?: 'resend' | 'migadu'; limitReached?: boolean }> {
+  const mode: EmailSendProvider = opts.preferredProvider || 'auto';
+
+  if (mode === 'migadu') {
+    const migaduRes = await sendViaMigaduSmtp(opts);
+    return migaduRes.success ? { ...migaduRes, provider: 'migadu' } : migaduRes;
+  }
+
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
+    if (mode === 'resend') {
+      return { success: false, error: 'RESEND_API_KEY não configurado no servidor.' };
+    }
     console.warn('[Resend] RESEND_API_KEY não configurado. Tentando fallback Migadu SMTP...');
     const fallback = await sendViaMigaduSmtp(opts);
     return fallback.success ? { ...fallback, provider: 'migadu' } : fallback;
@@ -163,8 +176,9 @@ export async function sendEmail(
     if (!response.ok) {
       const errorMsg = data?.message || data?.name || 'Erro ao enviar e-mail via Resend API';
       console.error('[Resend] Erro API Resend:', errorMsg, data);
+      const isLimit = isResendFallbackTrigger(response.status, errorMsg);
 
-      if (isResendFallbackTrigger(response.status, errorMsg)) {
+      if (isLimit && mode === 'auto') {
         console.warn(`[Resend] Limite/indisponibilidade detetada (${response.status}). Ativando fallback Migadu SMTP...`);
         const fallback = await sendViaMigaduSmtp(opts);
         if (fallback.success) {
@@ -172,11 +186,12 @@ export async function sendEmail(
         }
         return {
           success: false,
+          limitReached: true,
           error: `Resend: ${errorMsg} | ${fallback.error}`,
         };
       }
 
-      return { success: false, error: errorMsg };
+      return { success: false, error: errorMsg, limitReached: isLimit };
     }
 
     console.log(`[Resend] E-mail enviado para: ${opts.to} | ID: ${data.id}`);
@@ -184,12 +199,15 @@ export async function sendEmail(
   } catch (err: unknown) {
     const errMsg = err instanceof Error ? err.message : String(err);
     console.error('[Resend] Exceção ao enviar e-mail:', errMsg);
-    console.warn('[Resend] Tentando fallback Migadu SMTP após exceção de rede...');
-    const fallback = await sendViaMigaduSmtp(opts);
-    if (fallback.success) {
-      return { success: true, provider: 'migadu' };
+    if (mode === 'auto') {
+      console.warn('[Resend] Tentando fallback Migadu SMTP após exceção de rede...');
+      const fallback = await sendViaMigaduSmtp(opts);
+      if (fallback.success) {
+        return { success: true, provider: 'migadu' };
+      }
+      return { success: false, limitReached: true, error: `Resend: ${errMsg} | ${fallback.error}` };
     }
-    return { success: false, error: `Resend: ${errMsg} | ${fallback.error}` };
+    return { success: false, error: `Resend: ${errMsg}` };
   }
 }
 

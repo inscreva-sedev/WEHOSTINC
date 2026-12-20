@@ -187,6 +187,8 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   const [directCompany, setDirectCompany] = useState('');
   const [directReference, setDirectReference] = useState('');
   const [emailLayout, setEmailLayout] = useState<'marketing' | 'formal'>('marketing');
+  const [emailProvider, setEmailProvider] = useState<'auto' | 'resend' | 'migadu'>('auto');
+  const [providerLimitAlert, setProviderLimitAlert] = useState<string | null>(null);
   const [isUploadingPdf, setIsUploadingPdf] = useState(false);
   const [isSendingDirect, setIsSendingDirect] = useState(false);
   const [campaignName, setCampaignName] = useState('Campanha Dezembro - E-mail Corporativo & Domínios');
@@ -692,14 +694,21 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
           attachmentFilenames: selectedAttachments,
           includeVisualGallery,
           layout: emailLayout,
+          emailProvider,
         }),
       });
       const data = await res.json();
       if (data.success) {
+        setProviderLimitAlert(null);
         onToast({ message: data.message || 'Proposta enviada com sucesso!', type: 'success' });
         await loadAll();
         onRefreshParent?.();
       } else {
+        if (data.limitReached) {
+          setProviderLimitAlert(
+            data.error || 'Limite diário da Resend atingido. Mude o servidor de envio para Migadu SMTP.'
+          );
+        }
         onToast({ message: data.error || 'Falha ao enviar proposta.', type: 'error' });
       }
     } catch {
@@ -745,12 +754,19 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
           attachmentFilenames: selectedAttachments,
           includeVisualGallery,
           layout: emailLayout,
+          emailProvider,
         }),
       });
       const data = await res.json();
       if (data.success) {
+        setProviderLimitAlert(null);
         onToast({ message: data.message || 'E-mail de teste enviado!', type: 'success' });
       } else {
+        if (data.limitReached) {
+          setProviderLimitAlert(
+            data.error || 'Limite diário da Resend atingido. Mude o servidor de envio para Migadu SMTP.'
+          );
+        }
         onToast({ message: data.error || 'Falha ao enviar teste.', type: 'error' });
       }
     } catch {
@@ -847,6 +863,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
             attachmentFilenames: selectedAttachments,
             includeVisualGallery,
             layout: emailLayout,
+            emailProvider,
           }),
         });
         const data = await res.json();
@@ -1668,6 +1685,21 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                 />
               </div>
               <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Servidor de Envio</label>
+                <select
+                  value={emailProvider}
+                  onChange={(e) => {
+                    setEmailProvider(e.target.value as 'auto' | 'resend' | 'migadu');
+                    setProviderLimitAlert(null);
+                  }}
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-900"
+                >
+                  <option value="auto">Automático (Resend → Migadu)</option>
+                  <option value="resend">Apenas Resend</option>
+                  <option value="migadu">Migadu SMTP (Directo)</option>
+                </select>
+              </div>
+              <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">Intervalo entre envios</label>
                 <select
                   value={delayMs}
@@ -1912,6 +1944,32 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                 <div className="text-[11px] text-gray-500">
                   Enviados: {sendProgress.sent} · Falhas: {sendProgress.failed}
                 </div>
+              </div>
+            )}
+
+            {providerLimitAlert && (
+              <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5 text-xs text-amber-900">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="font-bold">Limite diário da Resend atingido</div>
+                    <div className="text-amber-800 mt-0.5">{providerLimitAlert}</div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEmailProvider('migadu');
+                    setProviderLimitAlert(null);
+                    onToast({
+                      message: 'Servidor alterado para Migadu SMTP (Directo). Pode enviar agora!',
+                      type: 'success',
+                    });
+                  }}
+                  className="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 cursor-pointer"
+                >
+                  Mudar para Migadu SMTP
+                </button>
               </div>
             )}
 
