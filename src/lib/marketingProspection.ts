@@ -275,7 +275,7 @@ export const DEFAULT_PROSPECTION_TEMPLATES: ProspectionTemplate[] = [
     subject: '{{nome_empresa}}: comece {{ano_proximo}} com e-mail corporativo ({{sugestao_email}})',
     body: `Olá equipa da {{nome_empresa}},
 
-Esperamos que estejam a ter um excelente fecho de ano no sector de {{sector}}.
+Esperamos que estejam a ter um excelente fecho de ano.
 
 Notámos que a {{nome_empresa}} ainda utiliza um endereço gratuito ({{email_atual}}) na comunicação externa. Hoje, quando um cliente ou parceiro recebe uma proposta de um e-mail profissional como {{sugestao_email}}, a perceção de credibilidade e confiança aumenta imediatamente.
 
