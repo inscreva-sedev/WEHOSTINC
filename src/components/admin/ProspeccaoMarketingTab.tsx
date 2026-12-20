@@ -619,6 +619,11 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       if (found.layout === 'formal') {
         setSendMode('direct');
       }
+      if (templateId === 'proposta_consultor_individual') {
+        setFromName('Afonso Domingos');
+      } else if (found.layout !== 'formal') {
+        setFromName('WEHOSTHERE Comercial');
+      }
       if (templateId === 'followup_7dias') {
         setSkipAlreadyContacted(false);
       }

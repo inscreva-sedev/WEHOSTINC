@@ -338,6 +338,37 @@ https://www.wehosthere.com`,
     body: `Olá equipa da {{nome_empresa}},`,
   },
   {
+    id: 'proposta_consultor_individual',
+    name: 'Candidatura Consultor Individual (Afonso Domingos / WEHOSTHERE)',
+    badge: 'Individual',
+    layout: 'formal',
+    subject: 'Proposta – Desenvolvimento do Website',
+    body: `Exmos. Senhores da {{nome_empresa}},
+
+Em resposta aos Termos de Referência (Ref.: {{referencia}}), venho por este meio submeter a minha candidatura e proposta técnica e financeira na qualidade de Consultor Individual para o desenho e desenvolvimento do website institucional e interactivo da vossa conferência.
+
+Sou Afonso Domingos, Especialista em TI, Desenvolvimento Web Full-Stack, UI/UX e Branding Digital baseado em Maputo, e fundador da plataforma WEHOSTHERE. Desde 2018, tenho concebido e implementado websites institucionais, portais corporativos e plataformas digitais para eventos e organizações em Moçambique, incluindo:
+• Inscreva-se (https://inscreva-se.com) – Plataforma completa de gestão de eventos, inscrições online e bilhética
+• ABN • AfroBiz Network (https://www.abnafrobiznetwork.com) – Ecossistema digital de eventos, mentoria e networking institucional
+• MUV Educação & Engenharia (https://www.muv.co.mz) – Portal institucional e formação técnico-profissional
+• Gabriel Armindo (https://www.gabrielarmindo.com) – Portfólio profissional para especialista MEAL (sector de desenvolvimento)
+• Portfólio completo: {{link_portfolio}}
+
+Seguem em anexo os documentos solicitados:
+1. Proposta Técnica (compreensão dos TdR, arquitectura/sitemap, metodologia em 7 fases, cronograma de execução em 4–6 semanas e garantia pós-lançamento)
+2. Proposta Financeira (discriminação clara entre custos únicos de consultoria/desenvolvimento e custos recorrentes opcionais de domínio, SSL e alojamento)
+3. Curriculum Vitae (Afonso Domingos) com referências profissionais
+
+Coloco-me inteiramente à disposição para qualquer esclarecimento adicional ou reunião de apresentação.
+
+Com os melhores cumprimentos,
+Afonso Domingos
+Consultor Individual – Desenvolvimento Web, UI/UX & Plataformas Digitais (WEHOSTHERE)
+Maputo, Moçambique | +258 84 787 7405 / +258 84 833 5618
+karinganastudio23@gmail.com | info@wehosthere.com
+https://www.wehosthere.com`,
+  },
+  {
     id: 'proposta_consultoria_formal',
     name: 'Candidatura Formal a Consultoria / Concurso (Website & Plataformas)',
     badge: 'Proposta Formal',
