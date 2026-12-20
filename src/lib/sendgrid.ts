@@ -1,4 +1,3 @@
-import nodemailer from 'nodemailer';
 import { SITE_URL } from '@/lib/siteConfig';
 
 // Remetente padrão da plataforma
@@ -76,6 +75,11 @@ async function sendViaMigaduSmtp(
   const bodyText = opts.text || '';
 
   try {
+    if (typeof window !== 'undefined') {
+      return { success: false, error: 'Envio SMTP disponível apenas no servidor.' };
+    }
+    const runtimeRequire = Function('return require')() as NodeRequire;
+    const nodemailer = runtimeRequire('nodemailer') as typeof import('nodemailer');
     const transporter = nodemailer.createTransport({
       host,
       port,
