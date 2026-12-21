@@ -3,8 +3,13 @@ import { connectDB } from '@/lib/mongodb';
 import SalesNotification from '@/lib/models/SalesNotification';
 import User from '@/lib/models/User';
 import { dispatchMessage } from '@/lib/notifications';
+import { hasValidInternalAuth, isAdminRole, requireAdmin, requireAuth } from '@/lib/serverAuth';
 
 export async function POST(request: NextRequest) {
+  if (!hasValidInternalAuth(request)) {
+    const adminAuth = await requireAdmin(request);
+    if (adminAuth.error) return adminAuth.error;
+  }
   try {
     await connectDB();
     
@@ -142,11 +147,14 @@ export async function POST(request: NextRequest) {
 
 // GET para listar notificações do usuário
 export async function GET(request: NextRequest) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
   try {
     await connectDB();
     
     const searchParams = request.nextUrl.searchParams;
-    const userId = searchParams.get('userId');
+    const requestedUserId = searchParams.get('userId');
+    const userId = isAdminRole(auth.user.role) && requestedUserId ? requestedUserId : auth.user.id;
     const status = searchParams.get('status') || 'unread';
     const limit = parseInt(searchParams.get('limit') || '20');
     const offset = parseInt(searchParams.get('offset') || '0');

@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import MonthlyPaymentModel from '@/lib/models/MonthlyPayment';
+import { requireAdmin } from '@/lib/serverAuth';
 
 export async function GET(request: Request) {
+  const adminAuth = await requireAdmin(request);
+  if (adminAuth.error) return adminAuth.error;
   try {
     await connectDB();
     const { searchParams } = new URL(request.url);
@@ -22,6 +25,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(req: Request) {
+  const adminAuth = await requireAdmin(req);
+  if (adminAuth.error) return adminAuth.error;
   try {
     const body = await req.json();
     const {
@@ -77,6 +82,8 @@ export async function POST(req: Request) {
 }
 
 export async function PUT(req: Request) {
+  const adminAuth = await requireAdmin(req);
+  if (adminAuth.error) return adminAuth.error;
   try {
     const body = await req.json();
     const { id, ...updateData } = body;
@@ -105,6 +112,8 @@ export async function PUT(req: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const adminAuth = await requireAdmin(request);
+  if (adminAuth.error) return adminAuth.error;
   try {
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');

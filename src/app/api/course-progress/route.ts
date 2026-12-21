@@ -1,18 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import { CourseProgress } from '@/lib/models/CourseProgress';
+import { isAdminRole, requireAuth } from '@/lib/serverAuth';
 
 export async function GET(request: NextRequest) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
   try {
     await connectDB();
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get('userId');
     const courseId = searchParams.get('courseId');
+    const isAdmin = isAdminRole(auth.user.role);
     
     let query: any = {};
     
-    if (userId) {
-      query.userId = userId;
+    if (isAdmin) {
+      if (userId) query.userId = userId;
+    } else {
+      query.$or = [{ userId: auth.user.id }, { userId: auth.user.email }];
     }
     
     if (courseId) {
@@ -29,10 +35,19 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
   try {
     await connectDB();
     const body = await request.json();
     const { action, progress } = body;
+    const isAdmin = isAdminRole(auth.user.role);
+    if (!isAdmin && progress?.userId && progress.userId !== auth.user.id && progress.userId !== auth.user.email) {
+      return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
+    }
+    if (progress && !isAdmin) {
+      progress.userId = auth.user.id;
+    }
 
     if (action === 'update' && progress) {
       const existing = await CourseProgress.findOne({

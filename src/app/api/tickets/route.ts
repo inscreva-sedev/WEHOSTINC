@@ -5,6 +5,7 @@ import TicketModel from '@/lib/models/Ticket';
 import UserModel from '@/lib/models/User';
 import PushSubscriptionModel from '@/lib/models/PushSubscription';
 import { addAdminNotification, dispatchMessage } from '@/lib/notifications';
+import { isAdminRole, requireAuth } from '@/lib/serverAuth';
 
 const TICKET_STATUS_LABELS: Record<string, string> = {
   open: 'Aberto',
@@ -84,22 +85,32 @@ async function tryMongo() {
 }
 
 export async function GET(req: Request) {
+  const auth = await requireAuth(req);
+  if (auth.error) return auth.error;
+  const isAdmin = isAdminRole(auth.user.role);
   try {
     const { searchParams } = new URL(req.url);
     const userId = searchParams.get('userId');
     if (await tryMongo()) {
-      const query = userId ? { userId } : {};
+      const query = isAdmin
+        ? (userId ? { userId } : {})
+        : { $or: [{ userId: auth.user.id }, { userEmail: auth.user.email }] };
       const tickets = await TicketModel.find(query).sort({ updatedAt: -1 }).lean();
       return NextResponse.json({ tickets: tickets.map(normalizeTicket) });
     }
   } catch (e) { console.error('MongoDB indisponível (tickets):', e); }
   const { searchParams } = new URL(req.url);
   const userId = searchParams.get('userId');
-  const tickets = userId ? FALLBACK_TICKETS.filter(t => t.userId === userId) : FALLBACK_TICKETS;
+  const tickets = isAdmin
+    ? (userId ? FALLBACK_TICKETS.filter(t => t.userId === userId) : FALLBACK_TICKETS)
+    : FALLBACK_TICKETS.filter(t => t.userId === auth.user.id || t.userEmail === auth.user.email);
   return NextResponse.json({ tickets: tickets.map(normalizeTicket) });
 }
 
 export async function POST(req: Request) {
+  const auth = await requireAuth(req);
+  if (auth.error) return auth.error;
+  const isAdmin = isAdminRole(auth.user.role);
   try {
     const body = await req.json();
     const { action, ticket, ticketId, message, status, priority, newStatus } = body;
@@ -107,11 +118,21 @@ export async function POST(req: Request) {
 
     if (action === 'reply') {
       const now = new Date().toISOString();
-      const normalizedMessage = normalizeTicketMessage(message);
-      const finalStatus = newStatus || (normalizedMessage.sender === 'client' ? 'open' : 'answered');
+      const safeRawMsg = isAdmin ? message : { ...message, sender: 'client', senderName: auth.user.name || message?.senderName };
+      const normalizedMessage = normalizeTicketMessage(safeRawMsg);
+      const finalStatus = isAdmin
+        ? (newStatus || (normalizedMessage.sender === 'client' ? 'open' : 'answered'))
+        : 'open';
 
       let updatedTicket: any = null;
       if (useMongo) {
+        if (!isAdmin) {
+          const existing = await TicketModel.findOne({ id: ticketId }).lean() as any;
+          if (!existing) return NextResponse.json({ error: 'Ticket não encontrado' }, { status: 404 });
+          if (existing.userId !== auth.user.id && String(existing.userEmail || '').toLowerCase() !== auth.user.email) {
+            return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
+          }
+        }
         const updated = await TicketModel.findOneAndUpdate(
           { id: ticketId },
           { $push: { messages: normalizedMessage }, $set: { updatedAt: now, status: finalStatus } },
@@ -202,6 +223,9 @@ export async function POST(req: Request) {
     }
 
     if (action === 'update_status') {
+      if (!isAdmin) {
+        return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
+      }
       if (useMongo) {
         await TicketModel.findOneAndUpdate({ id: ticketId }, { status, ...(priority ? { priority } : {}), updatedAt: new Date().toISOString() });
         const docs = await TicketModel.find({}).sort({ updatedAt: -1 }).lean();
@@ -212,6 +236,9 @@ export async function POST(req: Request) {
     }
 
     if (action === 'delete') {
+      if (!isAdmin) {
+        return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
+      }
       const targetId = (ticketId || body.id || '').toLowerCase().trim();
       if (useMongo) {
         if (targetId) {

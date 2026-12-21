@@ -557,7 +557,7 @@ export async function POST(req: Request) {
           return NextResponse.json({ error: 'Usuário não encontrado' }, { status: 404 });
         }
         
-        return NextResponse.json({ success: true, user: updated });
+        return NextResponse.json({ success: true, user: sanitizeSafeUser(updated) });
       }
       
       FALLBACK_USERS = FALLBACK_USERS.map(u =>
@@ -846,33 +846,6 @@ export async function POST(req: Request) {
           ? { ...u, role: newRole, ...(newRole === 'admin' || newRole === 'super_admin' ? { status: 'active' } : {}) }
           : u
       );
-      return NextResponse.json({ success: true, users: FALLBACK_USERS });
-    }
-
-    if (action === 'update_plan') {
-      const targetEmail = (email || body.email || '').trim().toLowerCase();
-      const targetUserId = (userId || body.userId || '').trim();
-      const newPlan = body.plan || 'basic';
-      const newStatus = body.status || 'active';
-      const newDueDate = body.dueDate || new Date().getDate();
-
-      if (useMongo) {
-        const filter = targetUserId ? { id: targetUserId } : { email: new RegExp(`^${targetEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') };
-        await UserModel.findOneAndUpdate(
-          filter,
-          { $set: { plan: newPlan, status: newStatus, dueDate: newDueDate } },
-          { new: true }
-        );
-        const users = await UserModel.find({}).lean();
-        return NextResponse.json({ success: true, users });
-      }
-
-      FALLBACK_USERS = FALLBACK_USERS.map(u => {
-        if ((targetEmail && u.email.toLowerCase() === targetEmail) || (targetUserId && u.id === targetUserId)) {
-          return { ...u, plan: newPlan, status: newStatus, dueDate: newDueDate };
-        }
-        return u;
-      });
       return NextResponse.json({ success: true, users: FALLBACK_USERS });
     }
 

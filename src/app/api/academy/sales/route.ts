@@ -6,10 +6,13 @@ import { CourseModel } from '@/lib/models/CourseModel';
 import { sendCoursePurchaseEmail, sendEmail } from '@/lib/sendgrid';
 import { kivora } from '@/lib/kivora';
 import crypto from 'crypto';
+import { requireAdmin } from '@/lib/serverAuth';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
+  const adminAuth = await requireAdmin(request);
+  if (adminAuth.error) return adminAuth.error;
   try {
     await connectDB();
     const { searchParams } = new URL(request.url);
@@ -61,6 +64,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const adminAuth = await requireAdmin(request);
+  if (adminAuth.error) return adminAuth.error;
   try {
     await connectDB();
     const body = await request.json();

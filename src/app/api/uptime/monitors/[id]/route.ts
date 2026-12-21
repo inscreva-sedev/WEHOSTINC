@@ -1,29 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import UptimeMonitor from '@/lib/models/UptimeMonitor';
+import { isAdminRole, requireAuth } from '@/lib/serverAuth';
+import { assertSafePublicHostname } from '@/lib/ssrfGuard';
 
 // PUT - Atualizar monitor
 export async function PUT(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
   try {
-    // Obter userId do header de autenticação
-    const userId = request.headers.get('x-user-id');
-    
-    if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const userId = auth.user.id;
 
     const body = await request.json();
     const { url, name, isActive, checkInterval, alertsEnabled, alertCooldown } = body;
 
     await connectDB();
 
-    const monitor = await UptimeMonitor.findOne({
-      _id: params.id,
-      userId
-    });
+    const filter = isAdminRole(auth.user.role)
+      ? { _id: params.id }
+      : { _id: params.id, userId };
+    const monitor = await UptimeMonitor.findOne(filter);
 
     if (!monitor) {
       return NextResponse.json({ error: 'Monitor not found' }, { status: 404 });
@@ -32,10 +31,14 @@ export async function PUT(
     // Atualizar campos
     if (url !== undefined) {
       try {
-        new URL(url);
+        const parsedUrl = new URL(url);
+        if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+          return NextResponse.json({ error: 'Only http/https URLs are allowed' }, { status: 400 });
+        }
+        await assertSafePublicHostname(parsedUrl.hostname);
         monitor.url = url;
-      } catch {
-        return NextResponse.json({ error: 'Invalid URL format' }, { status: 400 });
+      } catch (e: any) {
+        return NextResponse.json({ error: e?.message || 'Invalid or disallowed URL' }, { status: 400 });
       }
     }
 
@@ -73,20 +76,17 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
   try {
-    // Obter userId do header de autenticação
-    const userId = request.headers.get('x-user-id');
-    
-    if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const userId = auth.user.id;
 
     await connectDB();
 
-    const monitor = await UptimeMonitor.findOneAndDelete({
-      _id: params.id,
-      userId
-    });
+    const filter = isAdminRole(auth.user.role)
+      ? { _id: params.id }
+      : { _id: params.id, userId };
+    const monitor = await UptimeMonitor.findOneAndDelete(filter);
 
     if (!monitor) {
       return NextResponse.json({ error: 'Monitor not found' }, { status: 404 });

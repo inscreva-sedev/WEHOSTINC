@@ -25,6 +25,7 @@ import WebmailAnalyticsDashboard from '@/components/webmail/WebmailAnalyticsDash
 import ExternalAccountsModal from '@/components/webmail/ExternalAccountsModal';
 import EmailAgentControl from '@/components/EmailAgentControl';
 import { apiEndpoint } from '@/lib/siteConfig';
+import { sanitizeEmailHtml } from '@/lib/sanitizeHtml';
 import dynamic from 'next/dynamic';
 import ContactPicker from '@/components/webmail/ContactPicker';
 import RecipientInput, { normalizeRecipients, findInvalidRecipients, splitRecipients } from '@/components/webmail/RecipientInput';
@@ -6591,7 +6592,7 @@ function WebmailContent() {
                   }
                   const isHtml = /<[a-z][\s\S]*>/i.test(cleanBody);
                   if (isHtml) {
-                    cleanBody = rewriteEmailImages(cleanBody, selectedMessage.attachments);
+                    cleanBody = sanitizeEmailHtml(rewriteEmailImages(cleanBody, selectedMessage.attachments));
                   }
                   return isHtml ? (
                     <div 

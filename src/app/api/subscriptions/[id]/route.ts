@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server';
 import { kivora } from '@/lib/kivora';
+import { requireAdmin } from '@/lib/serverAuth';
 
 export async function DELETE(
   req: Request,
   { params }: { params: { id: string } }
 ) {
+  const adminAuth = await requireAdmin(req);
+  if (adminAuth.error) return adminAuth.error;
   try {
     const subscriptionId = params.id;
 

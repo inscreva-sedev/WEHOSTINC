@@ -6,8 +6,13 @@ import Commission from '@/lib/models/Commission';
 import UserModel from '@/lib/models/User';
 import AffiliateEvent, { buildAnonymizedVisitorLabel } from '@/lib/models/AffiliateEvent';
 import { getAffiliateSettings } from '@/lib/models/AffiliateSettings';
+import { hasValidInternalAuth, requireAdmin } from '@/lib/serverAuth';
 
 export async function POST(request: NextRequest) {
+  if (!hasValidInternalAuth(request)) {
+    const adminAuth = await requireAdmin(request);
+    if (adminAuth.error) return adminAuth.error;
+  }
   try {
     await connectDB();
 

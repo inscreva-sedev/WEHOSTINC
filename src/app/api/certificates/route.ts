@@ -1,19 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import { Certificate } from '@/lib/models/Certificate';
+import { hasValidInternalAuth, isAdminRole, requireAdmin, requireAuth } from '@/lib/serverAuth';
 
 export async function GET(request: NextRequest) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
   try {
     await connectDB();
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get('userId');
     const courseId = searchParams.get('courseId');
     const certificateNumber = searchParams.get('certificateNumber');
+    const isAdmin = isAdminRole(auth.user.role);
     
     let query: any = {};
     
-    if (userId) {
-      query.userId = userId;
+    if (isAdmin) {
+      if (userId) query.userId = userId;
+    } else {
+      query.userId = auth.user.id;
     }
     
     if (courseId) {
@@ -40,6 +46,10 @@ export async function POST(request: NextRequest) {
     const { action, certificate } = body;
 
     if (action === 'create' && certificate) {
+      if (!hasValidInternalAuth(request)) {
+        const adminAuth = await requireAdmin(request);
+        if (adminAuth.error) return adminAuth.error;
+      }
       // Check if certificate already exists
       const existing = await Certificate.findOne({
         userId: certificate.userId,

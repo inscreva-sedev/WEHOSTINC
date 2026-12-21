@@ -2,7 +2,11 @@ const dns = require('dns');
 dns.setServers(['8.8.8.8', '1.1.1.1']);
 const { MongoClient } = require('mongodb');
 
-const uri = 'mongodb+srv://karinganastudio23:VIbemongodb@cluster0.oe0akin.mongodb.net/wehostheredb?retryWrites=true&w=majority';
+const uri = process.env.MONGODB_URI;
+if (!uri) {
+  console.error('Erro: variável de ambiente MONGODB_URI não definida.');
+  process.exit(1);
+}
 
 async function inspectEmail() {
   const client = new MongoClient(uri);

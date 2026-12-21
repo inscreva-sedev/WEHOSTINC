@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import RentalRequestModel from '@/lib/models/RentalRequest';
+import { isAdminRole, requireAdmin, requireAuth } from '@/lib/serverAuth';
 
 let FALLBACK_RENTAL_REQUESTS: any[] = [];
 
@@ -14,22 +15,32 @@ async function tryMongo() {
   }
 }
 
-export async function GET() {
+export async function GET(req: Request) {
+  const auth = await requireAuth(req);
+  if (auth.error) return auth.error;
   try {
     if (await tryMongo()) {
-      const requests = await RentalRequestModel.find({}).sort({ createdAt: -1 }).lean();
+      const filter = isAdminRole(auth.user.role)
+        ? {}
+        : { $or: [{ userId: auth.user.id }, { userEmail: auth.user.email }, { clientEmail: auth.user.email }] };
+      const requests = await RentalRequestModel.find(filter).sort({ createdAt: -1 }).lean();
       return NextResponse.json({ requests });
     }
   } catch (e) {
     console.error('MongoDB indisponível (rental-requests):', e);
   }
-  return NextResponse.json({ requests: FALLBACK_RENTAL_REQUESTS });
+  return NextResponse.json({ requests: isAdminRole(auth.user.role) ? FALLBACK_RENTAL_REQUESTS : [] });
 }
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
     const { action, request, requestId, updates } = body;
+
+    if (action !== 'create') {
+      const adminAuth = await requireAdmin(req);
+      if (adminAuth.error) return adminAuth.error;
+    }
 
     if (await tryMongo()) {
       if (action === 'create') {

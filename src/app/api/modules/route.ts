@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import { ModuleModel } from '@/lib/models/ModuleModel';
 import { LessonModel } from '@/lib/models/LessonModel';
+import { requireAdmin } from '@/lib/serverAuth';
 
 export async function GET(request: NextRequest) {
   try {
@@ -23,6 +24,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const adminAuth = await requireAdmin(request);
+  if (adminAuth.error) return adminAuth.error;
   try {
     console.log('[API Modules] Iniciando POST request');
     await connectDB();

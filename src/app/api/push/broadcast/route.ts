@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import PushSubscriptionModel from '@/lib/models/PushSubscription';
 import webpush from 'web-push';
+import { hasValidInternalAuth, requireAdmin } from '@/lib/serverAuth';
 
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
 const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY;
@@ -19,6 +20,10 @@ if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
  * Body: { title, message, url, icon?, tag?, adminOnly? }
  */
 export async function POST(request: NextRequest) {
+  if (!hasValidInternalAuth(request)) {
+    const adminAuth = await requireAdmin(request);
+    if (adminAuth.error) return adminAuth.error;
+  }
   try {
     if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
       return NextResponse.json(

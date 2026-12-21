@@ -2,19 +2,32 @@ import { NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
 
+function escapeXml(str: string): string {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
 export async function GET(req: Request) {
   try {
     const url = new URL(req.url);
-    const email = (url.searchParams.get('email') || url.searchParams.get('emailaddress') || '').trim();
-    const name = url.searchParams.get('name') || email.split('@')[0] || 'Utilizador';
-    const domain = email.includes('@') ? email.split('@')[1] : 'wehosthere.com';
+    const rawEmail = (url.searchParams.get('email') || url.searchParams.get('emailaddress') || '').trim();
+    const rawName = url.searchParams.get('name') || rawEmail.split('@')[0] || 'Utilizador';
+    const rawDomain = rawEmail.includes('@') ? rawEmail.split('@')[1] : 'wehosthere.com';
 
-    const imapServer = process.env.DEFAULT_IMAP_SERVER || 'imap.migadu.com';
-    const smtpServer = process.env.DEFAULT_SMTP_SERVER || 'smtp.migadu.com';
+    const email = escapeXml(rawEmail);
+    const name = escapeXml(rawName);
+    const safeDomain = rawDomain.replace(/[^a-zA-Z0-9.-]/g, '') || 'wehosthere.com';
+
+    const imapServer = escapeXml(process.env.DEFAULT_IMAP_SERVER || 'imap.migadu.com');
+    const smtpServer = escapeXml(process.env.DEFAULT_SMTP_SERVER || 'smtp.migadu.com');
 
     // Gerar UUIDs consistentes para a carga útil da Apple
-    const profileUuid = 'WEHOST-' + Buffer.from(`profile-${email}`).toString('hex').slice(0, 32);
-    const payloadUuid = 'WEHOST-' + Buffer.from(`payload-${email}`).toString('hex').slice(0, 32);
+    const profileUuid = 'WEHOST-' + Buffer.from(`profile-${rawEmail}`).toString('hex').slice(0, 32);
+    const payloadUuid = 'WEHOST-' + Buffer.from(`payload-${rawEmail}`).toString('hex').slice(0, 32);
 
     const mobileconfig = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -95,7 +108,7 @@ export async function GET(req: Request) {
       status: 200,
       headers: {
         'Content-Type': 'application/x-apple-aspen-config; charset=utf-8',
-        'Content-Disposition': `attachment; filename="${domain}-email.mobileconfig"`,
+        'Content-Disposition': `attachment; filename="${safeDomain}-email.mobileconfig"`,
         'Cache-Control': 'no-cache'
       }
     });

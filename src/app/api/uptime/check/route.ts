@@ -3,8 +3,16 @@ import { connectDB } from '@/lib/mongodb';
 import UptimeMonitor from '@/lib/models/UptimeMonitor';
 import User from '@/lib/models/User';
 import { dispatchMessage } from '@/lib/notifications';
+import { getSessionUser, hasValidInternalAuth, isAdminRole, requireCronSecret } from '@/lib/serverAuth';
+import { safeFetchPublicUrl } from '@/lib/ssrfGuard';
 
 export async function POST(request: NextRequest) {
+  const isInternal = hasValidInternalAuth(request);
+  const cronError = isInternal ? null : requireCronSecret(request);
+  const sessionUser = isInternal || !cronError ? null : await getSessionUser(request);
+  if (!isInternal && cronError && !sessionUser) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   try {
     await connectDB();
     
@@ -21,6 +29,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Monitor not found' }, { status: 404 });
     }
 
+    if (sessionUser && !isAdminRole(sessionUser.role) && String(monitor.userId) !== String(sessionUser.id)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
     if (!monitor.isActive) {
       return NextResponse.json({ error: 'Monitor is not active' }, { status: 400 });
     }
@@ -33,9 +45,8 @@ export async function POST(request: NextRequest) {
     let responseTime: number = 0;
 
     try {
-      const response = await fetch(monitor.url, {
-        method: 'GET',
-        signal: AbortSignal.timeout(10000), // 10 segundos timeout
+      const response = await safeFetchPublicUrl(monitor.url, {
+        timeoutMs: 10000,
       });
       
       responseTime = Date.now() - startTime;

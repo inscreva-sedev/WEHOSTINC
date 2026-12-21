@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import SystemForRentModel from '@/lib/models/SystemForRent';
+import { requireAdmin } from '@/lib/serverAuth';
 
 const DEFAULT_SYSTEMS_DATA = [
   {
@@ -98,6 +99,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const adminAuth = await requireAdmin(req);
+  if (adminAuth.error) return adminAuth.error;
   try {
     const body = await req.json();
     const { action, system, systemId, updates } = body;

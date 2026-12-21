@@ -3,8 +3,13 @@ import { connectDB } from '@/lib/mongodb';
 import User from '@/lib/models/User';
 import Order from '@/lib/models/Order';
 import { dispatchMessage } from '@/lib/notifications';
+import { hasValidInternalAuth, requireAdmin, requireCronSecret } from '@/lib/serverAuth';
 
 export async function POST(request: NextRequest) {
+  if (!hasValidInternalAuth(request) && requireCronSecret(request) !== null) {
+    const adminAuth = await requireAdmin(request);
+    if (adminAuth.error) return adminAuth.error;
+  }
   try {
     const body = await request.json();
     const { inactiveDays = 90, priority = 'high' } = body;

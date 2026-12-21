@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import CouponModel from '@/lib/models/Coupon';
+import { hasValidInternalAuth, requireAdmin } from '@/lib/serverAuth';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,6 +59,8 @@ export async function GET(request: NextRequest) {
     }
 
     // List mode for admin
+    const adminAuth = await requireAdmin(request);
+    if (adminAuth.error) return adminAuth.error;
     const coupons = await CouponModel.find({}).sort({ createdAt: -1 });
     return NextResponse.json({ success: true, coupons });
   } catch (error: any) {
@@ -67,6 +70,10 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  if (!hasValidInternalAuth(request)) {
+    const adminAuth = await requireAdmin(request);
+    if (adminAuth.error) return adminAuth.error;
+  }
   try {
     await connectDB();
     const body = await request.json();

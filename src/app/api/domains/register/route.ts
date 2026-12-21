@@ -3,13 +3,22 @@ import { registerDomainWithProvider } from '@/lib/reseller';
 import { connectDB } from '@/lib/mongodb';
 import SiteModel from '@/lib/models/Site';
 import OrderModel from '@/lib/models/Order';
+import { hasValidInternalAuth, isAdminRole, requireAuth } from '@/lib/serverAuth';
 
 export async function POST(req: NextRequest) {
+  const isInternal = hasValidInternalAuth(req);
+  const auth = isInternal ? null : await requireAuth(req);
+  if (auth?.error) return auth.error;
   try {
     const body = await req.json();
     const { domain, clientName, clientEmail, clientPhone, years } = body;
 
-    if (!domain || !clientEmail) {
+    const effectiveEmail =
+      isInternal || isAdminRole(auth?.user?.role)
+        ? clientEmail
+        : auth!.user.email;
+
+    if (!domain || !effectiveEmail) {
       return NextResponse.json(
         { error: 'Campos domain e clientEmail são obrigatórios.' },
         { status: 400 }
@@ -17,7 +26,7 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanDomain = domain.toLowerCase().trim();
-    const cleanEmail = clientEmail.toLowerCase().trim();
+    const cleanEmail = effectiveEmail.toLowerCase().trim();
 
     const result = await registerDomainWithProvider({
       domain: cleanDomain,

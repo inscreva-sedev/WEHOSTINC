@@ -2,11 +2,17 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import User from '@/lib/models/User';
 import Order from '@/lib/models/Order';
+import { hasValidInternalAuth, isAdminRole, requireAuth } from '@/lib/serverAuth';
 
 export async function POST(request: NextRequest) {
+  const isInternal = hasValidInternalAuth(request);
+  const auth = isInternal ? null : await requireAuth(request);
+  if (auth?.error) return auth.error;
   try {
     const body = await request.json();
-    const { userId } = body;
+    const { userId: requestedUserId } = body;
+    const isAdmin = isInternal || isAdminRole(auth?.user?.role);
+    const userId = isAdmin && requestedUserId ? requestedUserId : auth?.user?.id;
 
     if (!userId) {
       return NextResponse.json({ error: 'userId is required' }, { status: 400 });

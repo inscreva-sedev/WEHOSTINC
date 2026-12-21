@@ -2,20 +2,23 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import UptimeMonitor from '@/lib/models/UptimeMonitor';
 import User from '@/lib/models/User';
+import { isAdminRole, requireAuth } from '@/lib/serverAuth';
+import { assertSafePublicHostname } from '@/lib/ssrfGuard';
 
 // GET - Listar monitores do usuário
 export async function GET(request: NextRequest) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
   try {
-    // Obter userId do header de autenticação
-    const userId = request.headers.get('x-user-id');
-    
-    if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const userId = auth.user.id;
 
     await connectDB();
 
-    const monitors = await UptimeMonitor.find({ userId })
+    const filter = isAdminRole(auth.user.role) && request.nextUrl.searchParams.get('all') === 'true'
+      ? {}
+      : { userId };
+
+    const monitors = await UptimeMonitor.find(filter)
       .sort({ createdAt: -1 })
       .lean();
 
@@ -29,13 +32,10 @@ export async function GET(request: NextRequest) {
 
 // POST - Criar novo monitor
 export async function POST(request: NextRequest) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
   try {
-    // Obter userId do header de autenticação
-    const userId = request.headers.get('x-user-id');
-    
-    if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const userId = auth.user.id;
 
     const body = await request.json();
     const { url, name, checkInterval, alertsEnabled, alertCooldown } = body;
@@ -45,11 +45,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'URL and name are required' }, { status: 400 });
     }
 
-    // Validar URL
+    // Validar URL e proteger contra SSRF
+    let parsedUrl: URL;
     try {
-      new URL(url);
-    } catch {
-      return NextResponse.json({ error: 'Invalid URL format' }, { status: 400 });
+      parsedUrl = new URL(url);
+      if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+        return NextResponse.json({ error: 'Only http/https URLs are allowed' }, { status: 400 });
+      }
+      await assertSafePublicHostname(parsedUrl.hostname);
+    } catch (e: any) {
+      return NextResponse.json({ error: e?.message || 'Invalid or disallowed URL' }, { status: 400 });
     }
 
     await connectDB();

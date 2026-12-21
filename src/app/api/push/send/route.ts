@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import User from '@/lib/models/User';
 import webpush from 'web-push';
+import { hasValidInternalAuth, requireAdmin } from '@/lib/serverAuth';
 
 // Configurar VAPID (em produção, usar variáveis de ambiente)
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
@@ -19,6 +20,10 @@ if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
 }
 
 export async function POST(request: NextRequest) {
+  if (!hasValidInternalAuth(request)) {
+    const adminAuth = await requireAdmin(request);
+    if (adminAuth.error) return adminAuth.error;
+  }
   try {
     await connectDB();
     

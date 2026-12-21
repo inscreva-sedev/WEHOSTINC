@@ -6,10 +6,13 @@ import { LessonModel } from '@/lib/models/LessonModel';
 import EnrollmentModel from '@/lib/models/Enrollment';
 import { CourseProgress } from '@/lib/models/CourseProgress';
 import UserModel from '@/lib/models/User';
+import { requireAdmin } from '@/lib/serverAuth';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
+  const adminAuth = await requireAdmin(request);
+  if (adminAuth.error) return adminAuth.error;
   try {
     await connectDB();
     const { searchParams } = new URL(request.url);

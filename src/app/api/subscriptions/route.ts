@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server';
 import { kivora } from '@/lib/kivora';
+import { requireAuth } from '@/lib/serverAuth';
 
 export async function POST(req: Request) {
+  const auth = await requireAuth(req);
+  if (auth.error) return auth.error;
   try {
     const body = await req.json();
     const { customer, amount, interval, reference } = body;
@@ -35,6 +38,8 @@ export async function POST(req: Request) {
 }
 
 export async function GET(req: Request) {
+  const auth = await requireAuth(req);
+  if (auth.error) return auth.error;
   try {
     const { searchParams } = new URL(req.url);
     const subscriptionId = searchParams.get('id');

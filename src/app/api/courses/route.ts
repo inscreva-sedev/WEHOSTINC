@@ -3,6 +3,7 @@ import { connectDB } from '@/lib/mongodb';
 import { CourseModel } from '@/lib/models/CourseModel';
 import { ModuleModel } from '@/lib/models/ModuleModel';
 import { LessonModel } from '@/lib/models/LessonModel';
+import { requireAdmin } from '@/lib/serverAuth';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,6 +19,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const adminAuth = await requireAdmin(request);
+  if (adminAuth.error) return adminAuth.error;
   try {
     console.log('[API Courses] Iniciando POST request');
     await connectDB();

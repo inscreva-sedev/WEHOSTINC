@@ -2,8 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import User from '@/lib/models/User';
 import Order from '@/lib/models/Order';
+import { requireAdmin } from '@/lib/serverAuth';
 
 export async function POST(request: NextRequest) {
+  const adminAuth = await requireAdmin(request);
+  if (adminAuth.error) return adminAuth.error;
   try {
     const body = await request.json();
     const { inactiveDays = 90 } = body; // Padrão: 90 dias

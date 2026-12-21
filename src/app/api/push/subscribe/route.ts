@@ -1,19 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import PushSubscriptionModel from '@/lib/models/PushSubscription';
-import UserModel from '@/lib/models/User';
+import { getSessionUser, isAdminRole } from '@/lib/serverAuth';
 
 export async function POST(request: NextRequest) {
   try {
     await connectDB();
-    
+    const sessionUser = await getSessionUser(request);
+
     const body = await request.json();
-    const { 
-      userId, 
-      userEmail, 
-      userName, 
-      isAdmin = false, 
-      role = 'user',
+    const {
       subscription,
       deviceType = 'mobile'
     } = body;
@@ -24,33 +20,22 @@ export async function POST(request: NextRequest) {
 
     const userAgent = request.headers.get('user-agent') || '';
 
-    // Determinar se é admin verificando o banco ou a flag
-    let resolvedIsAdmin = Boolean(isAdmin);
-    let resolvedRole: 'super_admin' | 'admin' | 'user' = role === 'admin' || role === 'super_admin' ? role : 'user';
+    // Segurança: derivar identidade e privilégios exclusivamente da sessão autenticada
+    const resolvedIsAdmin = sessionUser ? isAdminRole(sessionUser.role) : false;
+    const resolvedRole: 'super_admin' | 'admin' | 'user' = sessionUser ? sessionUser.role : 'user';
+    const resolvedUserId = sessionUser?.id || undefined;
+    const resolvedUserEmail = sessionUser?.email ? sessionUser.email.toLowerCase().trim() : undefined;
+    const resolvedUserName = sessionUser?.name || undefined;
 
-    if (userEmail) {
-      const dbUser = await UserModel.findOne({ email: userEmail.toLowerCase().trim() });
-      if (dbUser && (dbUser.role === 'admin' || dbUser.role === 'super_admin')) {
-        resolvedIsAdmin = true;
-        resolvedRole = dbUser.role;
-      }
-    } else if (userId) {
-      const dbUser = await UserModel.findOne({ $or: [{ id: userId }, { _id: userId.length === 24 ? userId : null }] });
-      if (dbUser && (dbUser.role === 'admin' || dbUser.role === 'super_admin')) {
-        resolvedIsAdmin = true;
-        resolvedRole = dbUser.role;
-      }
-    }
-
-    // Upsert na coleção PushSubscription (suporta múltiplos aparelhos por admin)
+    // Upsert na coleção PushSubscription (suporta múltiplos aparelhos por utilizador autenticado)
     await PushSubscriptionModel.findOneAndUpdate(
       { endpoint: subscription.endpoint },
       {
         endpoint: subscription.endpoint,
         keys: subscription.keys,
-        userId: userId || undefined,
-        userEmail: userEmail ? userEmail.toLowerCase().trim() : undefined,
-        userName: userName || undefined,
+        userId: resolvedUserId,
+        userEmail: resolvedUserEmail,
+        userName: resolvedUserName,
         role: resolvedRole,
         isAdmin: resolvedIsAdmin,
         userAgent,

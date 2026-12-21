@@ -51,6 +51,12 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const wmEmail = getWebmailSessionEmail(req);
+  const portalUser = wmEmail ? null : await getSessionUser(req);
+  if (!wmEmail && !portalUser) {
+    return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
+  }
+
   try {
     const clientIp = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || 'unknown';
     const rl = rateLimit(getRateLimitIdentifier(clientIp, 'upload'), 15, 60000);

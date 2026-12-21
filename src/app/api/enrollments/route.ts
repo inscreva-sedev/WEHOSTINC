@@ -2,21 +2,36 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import EnrollmentModel from '@/lib/models/Enrollment';
 import crypto from 'crypto';
+import { hasValidInternalAuth, isAdminRole, requireAdmin, requireAuth } from '@/lib/serverAuth';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
+  const isInternal = hasValidInternalAuth(request);
+  const auth = isInternal ? null : await requireAuth(request);
+  if (auth?.error) return auth.error;
   try {
     await connectDB();
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get('userId');
     const courseId = searchParams.get('courseId');
     const email = searchParams.get('email');
-    
+    const isAdmin = isInternal || isAdminRole(auth?.user?.role);
+
     const filter: any = {};
-    if (userId) filter.userId = userId;
-    if (courseId) filter.courseId = courseId;
-    if (email) filter.studentEmail = email.toLowerCase().trim();
+    if (isAdmin) {
+      if (userId) filter.userId = userId;
+      if (courseId) filter.courseId = courseId;
+      if (email) filter.studentEmail = email.toLowerCase().trim();
+    } else {
+      const sessionEmail = auth!.user.email.toLowerCase().trim();
+      const sessionId = auth!.user.id;
+      if (courseId) filter.courseId = courseId;
+      filter.$or = [
+        { studentEmail: sessionEmail },
+        ...(sessionId ? [{ userId: sessionId }] : []),
+      ];
+    }
     
     const enrollments = await EnrollmentModel.find(filter).sort({ enrolledAt: -1 }).lean();
     return NextResponse.json({ enrollments });
@@ -27,6 +42,10 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  if (!hasValidInternalAuth(request)) {
+    const adminAuth = await requireAdmin(request);
+    if (adminAuth.error) return adminAuth.error;
+  }
   try {
     await connectDB();
     const body = await request.json();

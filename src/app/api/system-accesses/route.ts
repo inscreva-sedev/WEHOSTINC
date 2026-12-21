@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import SystemAccessModel from '@/lib/models/SystemAccess';
+import { isAdminRole, requireAdmin, requireAuth } from '@/lib/serverAuth';
 
 let FALLBACK_SYSTEM_ACCESSES: any[] = [];
 
@@ -14,19 +15,26 @@ async function tryMongo() {
   }
 }
 
-export async function GET() {
+export async function GET(req: Request) {
+  const auth = await requireAuth(req);
+  if (auth.error) return auth.error;
   try {
     if (await tryMongo()) {
-      const accesses = await SystemAccessModel.find({}).sort({ createdAt: -1 }).lean();
+      const filter = isAdminRole(auth.user.role)
+        ? {}
+        : { $or: [{ userId: auth.user.id }, { userEmail: auth.user.email }, { clientEmail: auth.user.email }] };
+      const accesses = await SystemAccessModel.find(filter).sort({ createdAt: -1 }).lean();
       return NextResponse.json({ accesses });
     }
   } catch (e) {
     console.error('MongoDB indisponível (system-accesses):', e);
   }
-  return NextResponse.json({ accesses: FALLBACK_SYSTEM_ACCESSES });
+  return NextResponse.json({ accesses: isAdminRole(auth.user.role) ? FALLBACK_SYSTEM_ACCESSES : [] });
 }
 
 export async function POST(req: Request) {
+  const adminAuth = await requireAdmin(req);
+  if (adminAuth.error) return adminAuth.error;
   try {
     const body = await req.json();
     const { action, access, accessId, updates } = body;

@@ -1,26 +1,34 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import User from '@/lib/models/User';
+import { hasValidInternalAuth, isAdminRole, requireAuth } from '@/lib/serverAuth';
 
 export async function POST(request: NextRequest) {
+  const isInternal = hasValidInternalAuth(request);
+  const auth = isInternal ? null : await requireAuth(request);
+  if (auth?.error) return auth.error;
   try {
     await connectDB();
     
     const body = await request.json();
     const { userId, email, title = 'Teste Push', message = 'Esta é uma notificação de teste' } = body;
 
-    if (!userId && !email) {
+    const isAdmin = isInternal || isAdminRole(auth?.user?.role);
+    const effectiveUserId = isAdmin ? userId : auth?.user?.id;
+    const effectiveEmail = isAdmin ? email : auth?.user?.email;
+
+    if (!effectiveUserId && !effectiveEmail) {
       return NextResponse.json({ error: 'User ID or email is required' }, { status: 400 });
     }
 
     // Buscar usuário por ID ou email
     let user;
-    if (userId) {
-      user = await User.findById(userId);
+    if (effectiveUserId) {
+      user = await User.findById(effectiveUserId).catch(() => null);
     }
     
-    if (!user && email) {
-      user = await User.findOne({ email: email.toLowerCase() });
+    if (!user && effectiveEmail) {
+      user = await User.findOne({ email: effectiveEmail.toLowerCase() });
     }
     
     if (!user) {

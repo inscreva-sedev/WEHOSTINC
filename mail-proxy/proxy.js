@@ -45,8 +45,18 @@ function getDefaultTlsOptions() {
 // Resolução dinâmica de SNI (Server Name Indication) para múltiplos domínios de clientes
 function sniCallback(servername, cb) {
   try {
-    const certPath = path.join(CONFIG.certsDir, `${servername}.crt`);
-    const keyPath = path.join(CONFIG.certsDir, `${servername}.key`);
+    const cleanName = String(servername || '').trim().toLowerCase();
+    if (!cleanName || cleanName.length > 253 || !/^[a-z0-9.-]+$/.test(cleanName) || cleanName.includes('..')) {
+      return cb(null, defaultContext);
+    }
+
+    const baseDir = path.resolve(CONFIG.certsDir);
+    const certPath = path.resolve(baseDir, `${cleanName}.crt`);
+    const keyPath = path.resolve(baseDir, `${cleanName}.key`);
+
+    if (!certPath.startsWith(baseDir + path.sep) || !keyPath.startsWith(baseDir + path.sep)) {
+      return cb(null, defaultContext);
+    }
 
     if (fs.existsSync(certPath) && fs.existsSync(keyPath)) {
       const ctx = tls.createSecureContext({

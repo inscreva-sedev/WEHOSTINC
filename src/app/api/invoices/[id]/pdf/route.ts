@@ -1,9 +1,8 @@
 import { NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
 import { connectDB } from '@/lib/mongodb';
 import InvoiceModel from '@/lib/models/Invoice';
-import UserModel from '@/lib/models/User';
 import { generateInvoicePdf } from '@/lib/invoiceGenerator';
+import { getSessionUser, hasValidInternalAuth, isAdminRole } from '@/lib/serverAuth';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,52 +11,17 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   try {
-    await connectDB();
+    const isInternal = hasValidInternalAuth(req);
+    const sessionUser = isInternal ? null : await getSessionUser(req);
 
-    // Identificar usuário/admin de forma resiliente
-    let userEmail = '';
-    let isAdmin = false;
-
-    try {
-      const session = await getServerSession();
-      if (session?.user) {
-        userEmail = ((session.user as any)?.email || '').toLowerCase();
-        isAdmin = (session.user as any)?.role === 'admin' || (session.user as any)?.role === 'super_admin';
-      }
-    } catch {}
-
-    const origin = req.headers.get('origin');
-    const referer = req.headers.get('referer');
-    const isSameOrigin = 
-      !origin || 
-      origin.includes('wehosthere.com') || 
-      origin.includes('localhost') || 
-      (referer && (referer.includes('wehosthere.com') || referer.includes('localhost')));
-
-    const candidateEmail = req.headers.get('x-user-email')?.toLowerCase()?.trim();
-    if (isSameOrigin && candidateEmail) {
-      userEmail = candidateEmail;
-      const dbUser = await UserModel.findOne({ email: candidateEmail }).lean();
-      if (dbUser && (dbUser.role === 'admin' || dbUser.role === 'super_admin' || dbUser.email === 'admin@wehosthere.com')) {
-        isAdmin = true;
-      }
-    }
-
-    const { searchParams } = new URL(req.url);
-    const queryEmail = (searchParams.get('customerEmail') || searchParams.get('email') || '').toLowerCase().trim();
-    if (queryEmail && isSameOrigin && !userEmail) {
-      userEmail = queryEmail;
-    }
-
-    if (isSameOrigin && referer && referer.includes('/admin')) {
-      isAdmin = true;
-    }
-
-    const isFromDashboard = isSameOrigin && referer && (referer.includes('/dashboard') || referer.includes('/admin'));
-
-    if (!isAdmin && !userEmail && !isFromDashboard) {
+    if (!isInternal && !sessionUser) {
       return NextResponse.json({ success: false, error: 'Não autorizado' }, { status: 401 });
     }
+
+    await connectDB();
+
+    const isAdmin = isInternal || isAdminRole(sessionUser?.role);
+    const userEmail = (sessionUser?.email || '').toLowerCase().trim();
 
     const invoiceId = decodeURIComponent(params.id || '').trim();
     const escapedId = invoiceId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -74,9 +38,9 @@ export async function GET(
       return NextResponse.json({ success: false, error: 'Fatura não encontrada' }, { status: 404 });
     }
 
-    // Verificar permissão: admin, cliente dono da fatura, ou originado do próprio dashboard do utilizador
-    const isOwner = userEmail && invoice.customerEmail?.toLowerCase() === userEmail.toLowerCase();
-    if (!isAdmin && !isOwner && !isFromDashboard) {
+    // Verificar permissão: admin, chamada interna ou cliente dono da fatura
+    const isOwner = Boolean(userEmail && invoice.customerEmail?.toLowerCase().trim() === userEmail);
+    if (!isAdmin && !isOwner) {
       return NextResponse.json({ success: false, error: 'Não autorizado' }, { status: 403 });
     }
 

@@ -4,6 +4,7 @@ import UserModel from '@/lib/models/User';
 import Newsletter from '@/lib/models/Newsletter';
 import CommunicationLog from '@/lib/models/CommunicationLog';
 import { sendStoryBroadcastEmail } from '@/lib/sendgrid';
+import { requireAdmin } from '@/lib/serverAuth';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,6 +14,8 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.wehosthere.com
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function POST(req: Request) {
+  const adminAuth = await requireAdmin(req);
+  if (adminAuth.error) return adminAuth.error;
   try {
     const body = await req.json();
 

@@ -1060,11 +1060,13 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
           )}
         </div>
         <div className="bg-white border border-gray-200 rounded-lg p-4">
-          <span className="text-[11px] font-medium uppercase tracking-wider text-gray-500">Validados</span>
+          <span className="text-[11px] font-medium uppercase tracking-wider text-gray-500">Por Contactar</span>
           {loading ? (
-            <Loader2 className="w-5 h-5 animate-spin text-gray-400 mt-2" />
+            <Loader2 className="w-5 h-5 animate-spin text-amber-500/60 mt-2" />
           ) : (
-            <p className="text-2xl font-semibold tabular-nums text-[#171a20] mt-1">{stats.validado}</p>
+            <p className="text-2xl font-semibold tabular-nums text-amber-600 mt-1">
+              {stats.aguarda_validacao + stats.validado}
+            </p>
           )}
         </div>
         <div className="bg-white border border-gray-200 rounded-lg p-4">

@@ -2,8 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import AbandonedCart from '@/lib/models/AbandonedCart';
 import { dispatchMessage } from '@/lib/notifications';
+import { hasValidInternalAuth, requireAdmin, requireCronSecret } from '@/lib/serverAuth';
 
 export async function POST(request: NextRequest) {
+  if (!hasValidInternalAuth(request) && requireCronSecret(request) !== null) {
+    const adminAuth = await requireAdmin(request);
+    if (adminAuth.error) return adminAuth.error;
+  }
   try {
     await connectDB();
 
