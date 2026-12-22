@@ -15,6 +15,7 @@ import {
   Paperclip,
   Mic,
   Square,
+  Download,
   Image as ImageIcon,
 } from 'lucide-react';
 
@@ -87,6 +88,7 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
   } | null>(null);
   const [loadingQr, setLoadingQr] = useState(false);
   const [pairingPhone, setPairingPhone] = useState('258848335618');
+  const [syncingChats, setSyncingChats] = useState(false);
 
   // Media & Audio recording state
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -255,6 +257,27 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
       onToast({ message: 'Erro de rede ao enviar.', type: 'error' });
     } finally {
       setSendingReply(false);
+    }
+  };
+
+  const handleSyncChats = async () => {
+    setSyncingChats(true);
+    try {
+      const res = await fetch('/api/admin/whatsapp/sync', { method: 'POST' });
+      const data = await res.json();
+      if (res.ok) {
+        onToast({
+          message: `Sincronizado: ${data.importedChats || 0} conversas e ${data.importedMessages || 0} mensagens!`,
+          type: 'success',
+        });
+        await loadConversations();
+      } else {
+        onToast({ message: data.error || 'Erro ao sincronizar.', type: 'error' });
+      }
+    } catch {
+      onToast({ message: 'Erro de rede ao sincronizar.', type: 'error' });
+    } finally {
+      setSyncingChats(false);
     }
   };
 
@@ -559,14 +582,26 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
               <span className="text-xs font-semibold uppercase tracking-wide text-[#5c5e62]">
                 Atendimentos
               </span>
-              <button
-                type="button"
-                onClick={loadConversations}
-                className="p-1.5 rounded hover:bg-[#eaeaea] text-[#393c41]"
-                title="Atualizar"
-              >
-                <RefreshCw className={`w-4 h-4 ${loadingInbox ? 'animate-spin' : ''}`} />
-              </button>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={handleSyncChats}
+                  disabled={syncingChats}
+                  className="px-2 py-1 rounded hover:bg-[#eaeaea] text-[#393c41] text-[11px] font-medium flex items-center gap-1"
+                  title="Importar conversas recentes do WhatsApp"
+                >
+                  <Download className={`w-3.5 h-3.5 ${syncingChats ? 'animate-pulse' : ''}`} />
+                  {syncingChats ? 'Sync...' : 'Sincronizar'}
+                </button>
+                <button
+                  type="button"
+                  onClick={loadConversations}
+                  className="p-1.5 rounded hover:bg-[#eaeaea] text-[#393c41]"
+                  title="Atualizar"
+                >
+                  <RefreshCw className={`w-4 h-4 ${loadingInbox ? 'animate-spin' : ''}`} />
+                </button>
+              </div>
             </div>
             <div className="divide-y divide-[#f0f0f0] overflow-y-auto max-h-[500px]">
               {conversations.length === 0 ? (
