@@ -511,3 +511,34 @@ export async function fetchEvolutionChatMessages(remoteJid: string, limit = 20):
     return [];
   }
 }
+
+
+export async function fetchEvolutionContacts(): Promise<Map<string, string>> {
+  const { baseUrl, apiKey, instance, isConfigured } = getEvolutionCredentials();
+  const map = new Map<string, string>();
+  if (!isConfigured) return map;
+
+  try {
+    const res = await fetch(`${baseUrl}/chat/findContacts/${encodeURIComponent(instance)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: apiKey },
+      body: JSON.stringify({}),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) return map;
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : [];
+    for (const c of list) {
+      const jid = String(c?.remoteJid || c?.id || '');
+      const name = String(c?.name || c?.verifiedName || c?.pushName || '').trim();
+      if (jid && name && !/^\d+$/.test(name)) {
+        map.set(jid, name);
+        const digits = jid.split('@')[0].replace(/\D/g, '');
+        if (digits) map.set(digits, name);
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return map;
+}

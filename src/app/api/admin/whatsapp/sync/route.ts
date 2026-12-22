@@ -6,6 +6,7 @@ import { WhatsAppMessage } from '@/models/WhatsAppMessage';
 import {
   fetchEvolutionChatMessages,
   fetchEvolutionChats,
+  fetchEvolutionContacts,
 } from '@/lib/whatsapp/evolutionApi';
 import { normalizeWhatsAppPhone } from '@/lib/whatsapp/cloudApi';
 
@@ -28,9 +29,14 @@ export async function POST(req: NextRequest) {
 
   try {
     await connectDB();
-    const allChats = await fetchEvolutionChats(60);
 
-    // Ordena pelos chats mais recentes primeiro e limita a 12 para resposta rápida (< 5s)
+    // Busca chats e agenda de contactos em paralelo
+    const [allChats, contactsMap] = await Promise.all([
+      fetchEvolutionChats(80),
+      fetchEvolutionContacts(),
+    ]);
+
+    // Ordena exatamente pelos chats mais recentes primeiro (mesma ordem do WhatsApp)
     const recentChats = [...allChats]
       .filter((c: any) => {
         const jid = String(c?.remoteJid || c?.id || '');
@@ -41,17 +47,18 @@ export async function POST(req: NextRequest) {
           jid !== 'status@broadcast'
         );
       })
-      .sort(
-        (a: any, b: any) =>
-          new Date(b?.updatedAt || 0).getTime() - new Date(a?.updatedAt || 0).getTime()
-      )
-      .slice(0, 12);
+      .sort((a: any, b: any) => {
+        const tsA = Number(a?.lastMessage?.messageTimestamp || 0) * 1000 || new Date(a?.updatedAt || 0).getTime();
+        const tsB = Number(b?.lastMessage?.messageTimestamp || 0) * 1000 || new Date(b?.updatedAt || 0).getTime();
+        return tsB - tsA;
+      })
+      .slice(0, 15);
 
-    // Busca mensagens de todos os 12 chats em paralelo
+    // Busca mensagens de todos os chats em paralelo
     const chatBundles = await Promise.all(
       recentChats.map(async (chat: any) => {
         const remoteJid = String(chat?.remoteJid || chat?.id || '');
-        const msgs = await fetchEvolutionChatMessages(remoteJid, 15);
+        const msgs = await fetchEvolutionChatMessages(remoteJid, 20);
         if (msgs.length === 0 && chat?.lastMessage) {
           return { chat, remoteJid, msgs: [chat.lastMessage] };
         }
@@ -71,6 +78,7 @@ export async function POST(req: NextRequest) {
       const altJidMsg = ordered.find((m) =>
         String(m?.key?.remoteJidAlt || '').endsWith('@s.whatsapp.net')
       );
+      const rawLidDigits = normalizeWhatsAppPhone(remoteJid.split('@')[0]);
       const effectiveJid =
         remoteJid.endsWith('@lid') && altJidMsg?.key?.remoteJidAlt
           ? String(altJidMsg.key.remoteJidAlt)
@@ -85,11 +93,21 @@ export async function POST(req: NextRequest) {
         : new Date(chat?.updatedAt || Date.now());
 
       const customerMsg = ordered.find(
-        (m) => !m?.key?.fromMe && m?.pushName && m.pushName !== 'Você'
+        (m) => !m?.key?.fromMe && m?.pushName && m.pushName !== 'Você' && !/^\d+$/.test(m.pushName)
       );
-      const resolvedName = String(
-        chat?.name || chat?.pushName || customerMsg?.pushName || ''
-      ).trim();
+
+      // Prioridade de nome: agenda de contactos (findContacts) -> chat.name/pushName -> pushName da mensagem
+      const rawCandidate =
+        contactsMap.get(effectiveJid) ||
+        contactsMap.get(phone) ||
+        contactsMap.get(remoteJid) ||
+        chat?.name ||
+        chat?.pushName ||
+        customerMsg?.pushName ||
+        '';
+      const resolvedName = String(rawCandidate).trim();
+      const hasNiceName =
+        resolvedName && resolvedName !== 'Cliente WhatsApp' && !/^\d+$/.test(resolvedName);
 
       const lastText = extractMsgText(lastMsg) || 'Conversa sincronizada';
 
@@ -97,22 +115,32 @@ export async function POST(req: NextRequest) {
         { phone },
         {
           $set: {
-            'metadata.remoteJid': effectiveJid,
-            ...(resolvedName && resolvedName !== 'Cliente WhatsApp'
-              ? { contactName: resolvedName }
-              : {}),
-          },
-          $setOnInsert: {
-            contactName: resolvedName || 'Cliente WhatsApp',
-            mode: 'human',
-            status: 'open',
             lastMessageText: lastText,
             lastMessageAt: lastTs,
+            'metadata.remoteJid': effectiveJid,
+            ...(hasNiceName ? { contactName: resolvedName } : {}),
+          },
+          $setOnInsert: {
+            contactName: hasNiceName ? resolvedName : 'Cliente WhatsApp',
+            mode: 'human',
+            status: 'open',
           },
         },
         { upsert: true, new: true }
       );
       importedChats++;
+
+      // Se antes havia uma conversa duplicada com o ID @lid bruto, migra mensagens e remove duplicado
+      if (remoteJid.endsWith('@lid') && rawLidDigits && rawLidDigits !== phone) {
+        const oldLidConv = await WhatsAppConversation.findOne({ phone: rawLidDigits }).lean() as any;
+        if (oldLidConv && String(oldLidConv._id) !== String(conversation._id)) {
+          await WhatsAppMessage.updateMany(
+            { conversationId: oldLidConv._id },
+            { $set: { conversationId: conversation._id, phone } }
+          );
+          await WhatsAppConversation.deleteOne({ _id: oldLidConv._id });
+        }
+      }
 
       const existingIds = new Set(
         (
