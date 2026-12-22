@@ -11,44 +11,75 @@ import { normalizeWhatsAppPhone } from '@/lib/whatsapp/cloudApi';
 
 export const dynamic = 'force-dynamic';
 
+function extractMsgText(m: any): string {
+  const obj = m?.message || {};
+  if (obj.conversation) return String(obj.conversation);
+  if (obj.extendedTextMessage?.text) return String(obj.extendedTextMessage.text);
+  if (obj.imageMessage) return obj.imageMessage.caption || '[Imagem]';
+  if (obj.audioMessage) return '[Áudio]';
+  if (obj.documentMessage) return `[Documento: ${obj.documentMessage.fileName || 'arquivo'}]`;
+  if (obj.templateMessage) return '[Mensagem de template]';
+  return '';
+}
+
 export async function POST(req: NextRequest) {
   const { error } = await requireAdmin(req);
   if (error) return error;
 
   try {
     await connectDB();
-    const chats = await fetchEvolutionChats(20);
+    const allChats = await fetchEvolutionChats(60);
+
+    // Ordena pelos chats mais recentes primeiro e limita a 12 para resposta rápida (< 5s)
+    const recentChats = [...allChats]
+      .filter((c: any) => {
+        const jid = String(c?.remoteJid || c?.id || '');
+        return (
+          jid &&
+          !jid.endsWith('@g.us') &&
+          !jid.endsWith('@newsletter') &&
+          jid !== 'status@broadcast'
+        );
+      })
+      .sort(
+        (a: any, b: any) =>
+          new Date(b?.updatedAt || 0).getTime() - new Date(a?.updatedAt || 0).getTime()
+      )
+      .slice(0, 12);
+
+    // Busca mensagens de todos os 12 chats em paralelo
+    const chatBundles = await Promise.all(
+      recentChats.map(async (chat: any) => {
+        const remoteJid = String(chat?.remoteJid || chat?.id || '');
+        const msgs = await fetchEvolutionChatMessages(remoteJid, 15);
+        if (msgs.length === 0 && chat?.lastMessage) {
+          return { chat, remoteJid, msgs: [chat.lastMessage] };
+        }
+        return { chat, remoteJid, msgs };
+      })
+    );
+
     let importedChats = 0;
     let importedMessages = 0;
 
-    for (const chat of chats) {
-      const remoteJid = String(chat?.remoteJid || chat?.id || '');
+    for (const { chat, remoteJid, msgs } of chatBundles) {
       const phone = normalizeWhatsAppPhone(remoteJid.split('@')[0]);
-      if (!phone) continue;
+      if (!phone || msgs.length === 0) continue;
 
-      const contactName = String(chat?.pushName || chat?.name || 'Cliente WhatsApp').trim();
-      const rawMsgs = await fetchEvolutionChatMessages(remoteJid, 15);
-      if (rawMsgs.length === 0) continue;
-
-      const ordered = [...rawMsgs].sort(
+      const ordered = [...msgs].sort(
         (a, b) => Number(a?.messageTimestamp || 0) - Number(b?.messageTimestamp || 0)
       );
       const lastMsg = ordered[ordered.length - 1];
       const lastTs = lastMsg?.messageTimestamp
         ? new Date(Number(lastMsg.messageTimestamp) * 1000)
-        : new Date();
+        : new Date(chat?.updatedAt || Date.now());
 
-      const extractText = (m: any): string => {
-        const obj = m?.message || {};
-        if (obj.conversation) return String(obj.conversation);
-        if (obj.extendedTextMessage?.text) return String(obj.extendedTextMessage.text);
-        if (obj.imageMessage) return obj.imageMessage.caption || '[Imagem]';
-        if (obj.audioMessage) return '[Áudio]';
-        if (obj.documentMessage) return `[Documento: ${obj.documentMessage.fileName || 'arquivo'}]`;
-        return '';
-      };
+      const customerMsg = ordered.find((m) => !m?.key?.fromMe && m?.pushName);
+      const contactName = String(
+        chat?.pushName || chat?.name || customerMsg?.pushName || 'Cliente WhatsApp'
+      ).trim();
 
-      const lastText = extractText(lastMsg) || 'Conversa sincronizada';
+      const lastText = extractMsgText(lastMsg) || 'Conversa sincronizada';
 
       const conversation = await WhatsAppConversation.findOneAndUpdate(
         { phone },
@@ -59,19 +90,30 @@ export async function POST(req: NextRequest) {
             status: 'open',
             lastMessageText: lastText,
             lastMessageAt: lastTs,
+            metadata: { remoteJid },
           },
         },
         { upsert: true, new: true }
       );
       importedChats++;
 
+      const existingIds = new Set(
+        (
+          await WhatsAppMessage.find({
+            conversationId: conversation._id,
+            waMessageId: { $in: ordered.map((m) => String(m?.key?.id || '')).filter(Boolean) },
+          })
+            .select('waMessageId')
+            .lean()
+        ).map((x: any) => String(x.waMessageId))
+      );
+
+      const toInsert: any[] = [];
       for (const m of ordered) {
         const waId = String(m?.key?.id || '').trim();
-        if (!waId) continue;
-        const exists = await WhatsAppMessage.exists({ waMessageId: waId });
-        if (exists) continue;
+        if (!waId || existingIds.has(waId)) continue;
 
-        const text = extractText(m);
+        const text = extractMsgText(m);
         if (!text) continue;
 
         const fromMe = Boolean(m?.key?.fromMe);
@@ -79,7 +121,7 @@ export async function POST(req: NextRequest) {
           ? new Date(Number(m.messageTimestamp) * 1000)
           : new Date();
 
-        await WhatsAppMessage.create({
+        toInsert.push({
           conversationId: conversation._id,
           phone,
           waMessageId: waId,
@@ -90,7 +132,11 @@ export async function POST(req: NextRequest) {
           status: fromMe ? 'sent' : 'received',
           createdAt: ts,
         });
-        importedMessages++;
+      }
+
+      if (toInsert.length > 0) {
+        await WhatsAppMessage.insertMany(toInsert, { ordered: false }).catch(() => null);
+        importedMessages += toInsert.length;
       }
     }
 
