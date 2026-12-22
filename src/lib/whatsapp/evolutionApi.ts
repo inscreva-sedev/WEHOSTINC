@@ -137,6 +137,8 @@ export async function getEvolutionInstanceStatus(phoneNumber?: string): Promise<
   state: 'open' | 'connecting' | 'close' | 'unconfigured' | 'error';
   qrcode?: string;
   pairingCode?: string;
+  connectedPhone?: string;
+  profileName?: string;
   error?: string;
 }> {
   const { baseUrl, apiKey, instance, isConfigured } = getEvolutionCredentials();
@@ -160,7 +162,33 @@ export async function getEvolutionInstanceStatus(phoneNumber?: string): Promise<
       ).toLowerCase();
 
       if (rawState === 'open') {
-        return { configured: true, state: 'open' };
+        let connectedPhone = '';
+        let profileName = '';
+        try {
+          const infoRes = await fetch(
+            `${baseUrl}/instance/fetchInstances?instanceName=${encodeURIComponent(instance)}`,
+            {
+              headers: { apikey: apiKey },
+              signal: AbortSignal.timeout(8000),
+            }
+          );
+          if (infoRes.ok) {
+            const infoData = await infoRes.json();
+            const list = Array.isArray(infoData) ? infoData : [infoData];
+            const found =
+              list.find((item: any) => (item?.name || item?.instance?.instanceName) === instance) ||
+              list[0];
+            const ownerJid = String(found?.ownerJid || found?.instance?.owner || '');
+            if (ownerJid) {
+              const digits = ownerJid.split('@')[0].split(':')[0].replace(/\D/g, '');
+              if (digits) connectedPhone = `+${digits}`;
+            }
+            profileName = String(found?.profileName || found?.instance?.profileName || '').trim();
+          }
+        } catch {
+          // ignore
+        }
+        return { configured: true, state: 'open', connectedPhone, profileName };
       }
 
       // Se não está conectado, tenta obter o QR Code (ou Código de Pareamento por número)
@@ -222,6 +250,30 @@ export async function getEvolutionInstanceStatus(phoneNumber?: string): Promise<
       state: 'error',
       error: err?.message || 'Não foi possível conectar à Evolution API.',
     };
+  }
+}
+
+export async function logoutEvolutionInstance(): Promise<{
+  success: boolean;
+  error?: string;
+}> {
+  const { baseUrl, apiKey, instance, isConfigured } = getEvolutionCredentials();
+  if (!isConfigured) {
+    return { success: false, error: 'Evolution API não configurada.' };
+  }
+  try {
+    const res = await fetch(`${baseUrl}/instance/logout/${encodeURIComponent(instance)}`, {
+      method: 'DELETE',
+      headers: { apikey: apiKey },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      return { success: false, error: data?.message || data?.error || `HTTP ${res.status}` };
+    }
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Erro ao desconectar instância.' };
   }
 }
 

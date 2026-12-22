@@ -4,6 +4,7 @@ import {
   getActiveWhatsAppProvider,
   getEvolutionCredentials,
   getEvolutionInstanceStatus,
+  logoutEvolutionInstance,
 } from '@/lib/whatsapp/evolutionApi';
 
 export const dynamic = 'force-dynamic';
@@ -23,4 +24,18 @@ export async function GET(req: NextRequest) {
     instance: evoCreds.instance,
     ...evoStatus,
   });
+}
+
+export async function DELETE(req: NextRequest) {
+  const { error } = await requireAdmin(req);
+  if (error) return error;
+
+  const res = await logoutEvolutionInstance();
+  if (!res.success) {
+    return NextResponse.json(
+      { error: res.error || 'Falha ao desconectar WhatsApp.' },
+      { status: 502 }
+    );
+  }
+  return NextResponse.json({ success: true });
 }

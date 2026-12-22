@@ -83,10 +83,13 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
     state: string;
     qrcode?: string;
     pairingCode?: string;
+    connectedPhone?: string;
+    profileName?: string;
     instance?: string;
     error?: string;
   } | null>(null);
   const [loadingQr, setLoadingQr] = useState(false);
+  const [disconnecting, setDisconnecting] = useState(false);
   const [pairingPhone, setPairingPhone] = useState('258848335618');
   const [syncingChats, setSyncingChats] = useState(false);
 
@@ -194,6 +197,24 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
       onToast({ message: 'Erro ao consultar status do QR Code.', type: 'error' });
     } finally {
       setLoadingQr(false);
+    }
+  };
+
+  const handleDisconnectEvolution = async () => {
+    setDisconnecting(true);
+    try {
+      const res = await fetch('/api/admin/whatsapp/evolution', { method: 'DELETE' });
+      const data = await res.json();
+      if (res.ok) {
+        onToast({ message: 'WhatsApp desconectado com sucesso.', type: 'success' });
+        await loadEvolutionStatus();
+      } else {
+        onToast({ message: data.error || 'Erro ao desconectar.', type: 'error' });
+      }
+    } catch {
+      onToast({ message: 'Erro de rede ao desconectar.', type: 'error' });
+    } finally {
+      setDisconnecting(false);
     }
   };
 
@@ -489,7 +510,11 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
             <p className="text-sm font-medium tracking-tight text-[#171a20]">
               {isConfigured
                 ? activeProvider === 'evolution'
-                  ? `WhatsApp via QR Code (Evolution API${evoStatus?.state === 'open' ? ' · Online' : ''})`
+                  ? `WhatsApp via QR Code (Evolution API${
+                      evoStatus?.state === 'open'
+                        ? ` · Online${evoStatus.connectedPhone ? ` (${evoStatus.connectedPhone})` : ''}`
+                        : ''
+                    })`
                   : 'Meta WhatsApp Cloud API conectada'
                 : 'Credenciais WhatsApp pendentes (.env)'}
             </p>
@@ -897,16 +922,28 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
               </p>
             </div>
           ) : evoStatus.state === 'open' ? (
-            <div className="p-5 rounded bg-[#f4f4f4] border border-[#e2e3e3] flex items-center gap-3">
-              <CheckCircle2 className="w-6 h-6 text-[#3e6ae1] shrink-0" />
-              <div>
-                <p className="text-sm font-medium text-[#171a20]">
-                  WhatsApp conectado na instância &quot;{evoStatus.instance}&quot;
-                </p>
-                <p className="text-xs text-[#5c5e62]">
-                  O seu telemóvel continua funcionando normalmente (Status, chamadas e chats) junto com o Agente de IA.
-                </p>
+            <div className="p-5 rounded bg-[#f4f4f4] border border-[#e2e3e3] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <CheckCircle2 className="w-6 h-6 text-[#3e6ae1] shrink-0" />
+                <div>
+                  <p className="text-sm font-medium text-[#171a20]">
+                    WhatsApp conectado na instância &quot;{evoStatus.instance}&quot;
+                    {evoStatus.connectedPhone ? ` · ${evoStatus.connectedPhone}` : ''}
+                    {evoStatus.profileName ? ` (${evoStatus.profileName})` : ''}
+                  </p>
+                  <p className="text-xs text-[#5c5e62]">
+                    O seu telemóvel continua funcionando normalmente (Status, chamadas e chats) junto com o Agente de IA.
+                  </p>
+                </div>
               </div>
+              <button
+                type="button"
+                onClick={handleDisconnectEvolution}
+                disabled={disconnecting}
+                className="px-4 py-2 rounded text-xs font-medium bg-white border border-[#d0d1d2] text-[#171a20] hover:bg-[#e9e9ea] disabled:opacity-50 shrink-0"
+              >
+                {disconnecting ? 'A desconectar...' : 'Desconectar WhatsApp'}
+              </button>
             </div>
           ) : (
             <div className="space-y-4">
