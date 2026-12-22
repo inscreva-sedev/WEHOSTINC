@@ -63,20 +63,32 @@ export async function POST(req: NextRequest) {
     let importedMessages = 0;
 
     for (const { chat, remoteJid, msgs } of chatBundles) {
-      const phone = normalizeWhatsAppPhone(remoteJid.split('@')[0]);
-      if (!phone || msgs.length === 0) continue;
-
       const ordered = [...msgs].sort(
         (a, b) => Number(a?.messageTimestamp || 0) - Number(b?.messageTimestamp || 0)
       );
+
+      // Se vier @lid, tenta extrair o número real em remoteJidAlt de alguma mensagem da conversa
+      const altJidMsg = ordered.find((m) =>
+        String(m?.key?.remoteJidAlt || '').endsWith('@s.whatsapp.net')
+      );
+      const effectiveJid =
+        remoteJid.endsWith('@lid') && altJidMsg?.key?.remoteJidAlt
+          ? String(altJidMsg.key.remoteJidAlt)
+          : remoteJid;
+
+      const phone = normalizeWhatsAppPhone(effectiveJid.split('@')[0]);
+      if (!phone || msgs.length === 0) continue;
+
       const lastMsg = ordered[ordered.length - 1];
       const lastTs = lastMsg?.messageTimestamp
         ? new Date(Number(lastMsg.messageTimestamp) * 1000)
         : new Date(chat?.updatedAt || Date.now());
 
-      const customerMsg = ordered.find((m) => !m?.key?.fromMe && m?.pushName);
-      const contactName = String(
-        chat?.pushName || chat?.name || customerMsg?.pushName || 'Cliente WhatsApp'
+      const customerMsg = ordered.find(
+        (m) => !m?.key?.fromMe && m?.pushName && m.pushName !== 'Você'
+      );
+      const resolvedName = String(
+        chat?.name || chat?.pushName || customerMsg?.pushName || ''
       ).trim();
 
       const lastText = extractMsgText(lastMsg) || 'Conversa sincronizada';
@@ -84,13 +96,18 @@ export async function POST(req: NextRequest) {
       const conversation = await WhatsAppConversation.findOneAndUpdate(
         { phone },
         {
+          $set: {
+            'metadata.remoteJid': effectiveJid,
+            ...(resolvedName && resolvedName !== 'Cliente WhatsApp'
+              ? { contactName: resolvedName }
+              : {}),
+          },
           $setOnInsert: {
-            contactName,
+            contactName: resolvedName || 'Cliente WhatsApp',
             mode: 'human',
             status: 'open',
             lastMessageText: lastText,
             lastMessageAt: lastTs,
-            metadata: { remoteJid },
           },
         },
         { upsert: true, new: true }
