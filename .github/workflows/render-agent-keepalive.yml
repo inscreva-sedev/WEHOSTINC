@@ -40,3 +40,10 @@ jobs:
               "https://www.wehosthere.com/api/cron/meeting-reminders" || true
           fi
 
+      - name: Keep Evolution API (WhatsApp) Awake on Render
+        run: |
+          echo "Mantendo Evolution API acordada no Render..."
+          EVO_URL="${{ vars.EVOLUTION_API_URL || 'https://wehosthere-evolution.onrender.com' }}"
+          curl -fsS -m 30 "$EVO_URL/" || true
+          echo "Ping Evolution API concluído."
+

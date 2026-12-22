@@ -3,6 +3,8 @@ import UserModel from '@/lib/models/User';
 import { WhatsAppConversation } from '@/models/WhatsAppConversation';
 import { WhatsAppMessage } from '@/models/WhatsAppMessage';
 import { getWhatsAppAgentConfig } from '@/models/WhatsAppAgentConfig';
+import AdminNotificationModel from '@/lib/models/AdminNotification';
+import { sendPushToAdmins } from '@/lib/pushService';
 import {
   downloadWhatsAppMedia,
   markWhatsAppMessageAsRead,
@@ -133,6 +135,23 @@ async function processBotResponseForPhone(phone: string) {
     if (agentResult.shouldHandoff) {
       conversation.mode = 'human';
       conversation.handoffReason = agentResult.handoffReason || 'Transferido pelo agente';
+
+      const contactLabel = conversation.contactName || `+${phone}`;
+      const reasonText = conversation.handoffReason;
+      void AdminNotificationModel.create({
+        title: `WhatsApp: Atendimento Humano (${contactLabel})`,
+        message: `${reasonText} · Última mensagem: "${combinedIncoming.slice(0, 120)}"`,
+        type: 'support_ticket',
+        link: '/admin/comunicacao',
+        metadata: { channel: 'whatsapp', phone, conversationId: String(conversation._id) },
+      }).catch((err: any) => console.warn('[WhatsApp Handoff] Falha AdminNotification:', err));
+
+      void sendPushToAdmins({
+        title: `WhatsApp: ${contactLabel}`,
+        message: `Bot transferiu para humano (${reasonText}).`,
+        url: '/admin/comunicacao',
+        tag: `whatsapp-handoff-${phone}`,
+      }).catch((err: any) => console.warn('[WhatsApp Handoff] Falha Push:', err));
     }
     await conversation.save();
   } catch (err) {

@@ -18,7 +18,29 @@ import {
   Download,
   Image as ImageIcon,
   ExternalLink,
+  Search,
+  Trash2,
+  RotateCcw,
 } from 'lucide-react';
+
+const QUICK_REPLIES: Array<{ label: string; text: string }> = [
+  {
+    label: 'Planos',
+    text: 'Temos hospedagem a partir de 550 MT/mês (Básico), 2.500 MT/mês (Profissional) e 6.200 MT/mês (Empresarial), todos com cPanel e SSD NVMe. Veja detalhes em https://www.wehosthere.com/hospedagem',
+  },
+  {
+    label: '.co.mz',
+    text: 'Para registar um domínio .co.mz ou .org.mz precisamos de: Alvará/Registo Comercial e NUIT da entidade. Ativação em 24-48h! Pesquise o seu domínio em https://www.wehosthere.com/dominios',
+  },
+  {
+    label: 'Pagamentos',
+    text: 'Aceitamos M-Pesa (Vodacom), e-Mola (Movitel), cartões Visa/Mastercard e Transferência Bancária. Nunca envie o seu PIN no chat.',
+  },
+  {
+    label: 'Orçamento',
+    text: 'Pode simular o orçamento do seu site ou loja online instantaneamente aqui: https://www.wehosthere.com/site-quote',
+  },
+];
 
 interface ConversationItem {
   _id: string;
@@ -118,6 +140,10 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
   const [loadingInbox, setLoadingInbox] = useState(true);
   const [replyText, setReplyText] = useState('');
   const [sendingReply, setSendingReply] = useState(false);
+  const [inboxSearch, setInboxSearch] = useState('');
+  const [inboxFilter, setInboxFilter] = useState<'all' | 'bot' | 'human' | 'unread'>('all');
+  const [deletingConv, setDeletingConv] = useState(false);
+  const chatBottomRef = useRef<HTMLDivElement | null>(null);
 
   // Simulator state
   const [simHistory, setSimHistory] = useState<
@@ -183,10 +209,13 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
     }
   };
 
-  const loadEvolutionStatus = async (withNumber?: string) => {
-    setLoadingQr(true);
+  const loadEvolutionStatus = async (withNumber?: string, statusOnly = false) => {
+    if (!statusOnly) setLoadingQr(true);
     try {
-      const qs = withNumber ? `?number=${encodeURIComponent(withNumber.replace(/\D/g, ''))}` : '';
+      const params = new URLSearchParams();
+      if (withNumber) params.set('number', withNumber.replace(/\D/g, ''));
+      if (statusOnly) params.set('mode', 'status');
+      const qs = params.toString() ? `?${params.toString()}` : '';
       const res = await fetch(`/api/admin/whatsapp/evolution${qs}`);
       const data = await res.json();
       if (res.ok) {
@@ -201,9 +230,11 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
         }
       }
     } catch {
-      onToast({ message: 'Erro ao consultar status do QR Code.', type: 'error' });
+      if (!statusOnly) {
+        onToast({ message: 'Erro ao consultar status do QR Code.', type: 'error' });
+      }
     } finally {
-      setLoadingQr(false);
+      if (!statusOnly) setLoadingQr(false);
     }
   };
 
@@ -225,11 +256,67 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
     }
   };
 
+  const handleDeleteConversation = async () => {
+    if (!activeConv) return;
+    if (typeof window !== 'undefined' && !window.confirm(`Apagar a conversa de "${activeConv.contactName}" e todo o histórico local?`)) {
+      return;
+    }
+    setDeletingConv(true);
+    try {
+      const res = await fetch(
+        `/api/admin/whatsapp/conversations?conversationId=${encodeURIComponent(activeConv._id)}`,
+        { method: 'DELETE' }
+      );
+      if (res.ok) {
+        setConversations((prev) => prev.filter((c) => c._id !== activeConv._id));
+        setActiveConv(null);
+        setSelectedId('');
+        setMessages([]);
+        onToast({ message: 'Conversa removida.', type: 'success' });
+      } else {
+        const data = await res.json().catch(() => ({}));
+        onToast({ message: data.error || 'Erro ao apagar conversa.', type: 'error' });
+      }
+    } catch {
+      onToast({ message: 'Erro de rede ao apagar conversa.', type: 'error' });
+    } finally {
+      setDeletingConv(false);
+    }
+  };
+
+  const handleResendMessage = async (textToResend: string) => {
+    if (!activeConv || !textToResend.trim() || sendingReply) return;
+    setSendingReply(true);
+    try {
+      const res = await fetch('/api/admin/whatsapp/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ conversationId: activeConv._id, text: textToResend.trim() }),
+      });
+      const data = await res.json();
+      if (data.message) setMessages((prev) => [...prev, data.message]);
+      if (data.conversation) setActiveConv(data.conversation);
+      if (res.ok) {
+        onToast({ message: 'Mensagem reenviada!', type: 'success' });
+      } else {
+        onToast({ message: data.error || 'Falha ao reenviar.', type: 'error' });
+      }
+    } catch {
+      onToast({ message: 'Erro de rede ao reenviar.', type: 'error' });
+    } finally {
+      setSendingReply(false);
+    }
+  };
+
   useEffect(() => {
     void loadConversations();
     void loadConfig();
-    void loadEvolutionStatus();
+    void loadEvolutionStatus(undefined, true);
   }, []);
+
+  useEffect(() => {
+    chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages.length, selectedId]);
 
   // Atualização em tempo real na Inbox (polling silencioso a cada 4s enquanto a aba estiver visível)
   useEffect(() => {
@@ -691,13 +778,65 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                 </button>
               </div>
             </div>
+            <div className="p-2.5 border-b border-[#e5e5e5] space-y-2 bg-white">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-[#5c5e62] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={inboxSearch}
+                  onChange={(e) => setInboxSearch(e.target.value)}
+                  placeholder="Buscar nome ou número..."
+                  className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#f4f4f4] border border-transparent focus:border-[#d0d1d2] focus:bg-white rounded focus:outline-none"
+                />
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {(
+                  [
+                    { id: 'all', label: 'Todas' },
+                    { id: 'bot', label: 'Bot IA' },
+                    { id: 'human', label: 'Humano' },
+                    { id: 'unread', label: 'Não lidas' },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setInboxFilter(f.id)}
+                    className={`px-2 py-1 rounded text-[10px] font-medium transition-colors ${
+                      inboxFilter === f.id
+                        ? 'bg-[#171a20] text-white'
+                        : 'bg-[#f4f4f4] text-[#5c5e62] hover:bg-[#e9e9ea]'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="divide-y divide-[#f0f0f0] overflow-y-auto max-h-[500px]">
-              {conversations.length === 0 ? (
-                <div className="p-6 text-center text-xs text-[#5c5e62]">
-                  Nenhuma conversa recebida ainda. Use a aba &quot;Testar Agente IA&quot; para validar as respostas antes de ligar o número.
-                </div>
-              ) : (
-                conversations.map((conv) => (
+              {(() => {
+                const q = inboxSearch.trim().toLowerCase();
+                const filtered = conversations.filter((c) => {
+                  if (inboxFilter === 'bot' && c.mode !== 'bot') return false;
+                  if (inboxFilter === 'human' && c.mode !== 'human') return false;
+                  if (inboxFilter === 'unread' && !(c.unreadCount > 0)) return false;
+                  if (!q) return true;
+                  return (
+                    (c.contactName || '').toLowerCase().includes(q) ||
+                    (c.phone || '').toLowerCase().includes(q) ||
+                    (c.lastMessageText || '').toLowerCase().includes(q)
+                  );
+                });
+                if (filtered.length === 0) {
+                  return (
+                    <div className="p-6 text-center text-xs text-[#5c5e62]">
+                      {conversations.length === 0
+                        ? 'Nenhuma conversa recebida ainda. Use a aba "Testar Agente IA" para validar as respostas antes de ligar o número.'
+                        : 'Nenhuma conversa corresponde ao filtro.'}
+                    </div>
+                  );
+                }
+                return filtered.map((conv) => (
                   <button
                     key={conv._id}
                     type="button"
@@ -730,8 +869,8 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                       )}
                     </div>
                   </button>
-                ))
-              )}
+                ));
+              })()}
             </div>
           </div>
 
@@ -774,6 +913,15 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                         Devolver ao Bot IA
                       </button>
                     )}
+                    <button
+                      type="button"
+                      onClick={handleDeleteConversation}
+                      disabled={deletingConv}
+                      title="Apagar conversa local"
+                      className="p-1.5 rounded bg-[#f4f4f4] hover:bg-red-50 text-[#5c5e62] hover:text-red-600 disabled:opacity-50"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 </div>
 
@@ -817,8 +965,46 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                             Ferramentas: {m.toolCalls.join(', ')}
                           </div>
                         )}
+                        {m.direction === 'outbound' && (
+                          <div className="mt-1 flex items-center justify-end gap-2 text-[9px] opacity-75">
+                            <span>
+                              {m.status === 'read'
+                                ? 'Lida'
+                                : m.status === 'delivered'
+                                ? 'Entregue'
+                                : m.status === 'failed'
+                                ? `Falhou${m.errorMessage ? `: ${m.errorMessage}` : ''}`
+                                : 'Enviada'}
+                            </span>
+                            {m.status === 'failed' && m.messageType === 'text' && (
+                              <button
+                                type="button"
+                                onClick={() => handleResendMessage(m.text)}
+                                className="inline-flex items-center gap-0.5 underline font-semibold hover:opacity-100"
+                              >
+                                <RotateCcw className="w-2.5 h-2.5" />
+                                Reenviar
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
+                  ))}
+                  <div ref={chatBottomRef} />
+                </div>
+
+                {/* Respostas rápidas */}
+                <div className="px-3 pt-2 pb-1 border-t border-[#e5e5e5] bg-[#fafafa] flex flex-wrap gap-1.5">
+                  {QUICK_REPLIES.map((qr) => (
+                    <button
+                      key={qr.label}
+                      type="button"
+                      onClick={() => setReplyText(qr.text)}
+                      className="px-2.5 py-1 rounded text-[11px] font-medium bg-white border border-[#e2e3e3] text-[#393c41] hover:border-[#171a20] hover:text-[#171a20] transition-colors"
+                    >
+                      {qr.label}
+                    </button>
                   ))}
                 </div>
 

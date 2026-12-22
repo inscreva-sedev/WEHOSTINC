@@ -882,6 +882,36 @@ export function replaceTemplateVariables(
 // -------------------------------------------------------------
 
 export async function getAdminNotifications(): Promise<AdminNotification[]> {
+  if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch('/api/admin/notifications', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : Array.isArray(data?.notifications) ? data.notifications : [];
+        return list.map((n: any) => ({
+          id: n._id?.toString() || n.id,
+          title: n.title,
+          message: n.message,
+          type: n.type,
+          read: n.read,
+          createdAt: n.createdAt,
+          link: n.link,
+          userEmail: n.userEmail,
+          userName: n.userName,
+          metadata: n.metadata,
+        }));
+      }
+    } catch {
+      // Fallback para localStorage
+    }
+    try {
+      const stored = localStorage.getItem(NOTIFICATIONS_STORAGE_KEY);
+      return stored ? JSON.parse(stored) : [];
+    } catch {
+      return [];
+    }
+  }
+
   try {
     const AdminNotification = (await import('@/lib/models/AdminNotification')).default;
     const notifications = await AdminNotification.find({})

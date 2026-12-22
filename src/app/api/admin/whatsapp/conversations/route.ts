@@ -99,3 +99,32 @@ export async function PATCH(req: NextRequest) {
     );
   }
 }
+
+export async function DELETE(req: NextRequest) {
+  const { error } = await requireAdmin(req);
+  if (error) return error;
+
+  try {
+    await connectDB();
+    const { searchParams } = new URL(req.url);
+    const conversationId = searchParams.get('conversationId');
+
+    if (!conversationId) {
+      return NextResponse.json({ error: 'conversationId é obrigatório.' }, { status: 400 });
+    }
+
+    await WhatsAppMessage.deleteMany({ conversationId });
+    const deleted = await WhatsAppConversation.findByIdAndDelete(conversationId).lean();
+
+    if (!deleted) {
+      return NextResponse.json({ error: 'Conversa não encontrada.' }, { status: 404 });
+    }
+
+    return NextResponse.json({ success: true });
+  } catch (err: any) {
+    return NextResponse.json(
+      { error: err?.message || 'Erro ao apagar conversa.' },
+      { status: 500 }
+    );
+  }
+}

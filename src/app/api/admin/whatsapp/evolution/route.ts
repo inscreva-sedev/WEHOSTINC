@@ -15,8 +15,9 @@ export async function GET(req: NextRequest) {
 
   const { searchParams } = new URL(req.url);
   const phoneNumber = searchParams.get('number') || undefined;
+  const statusOnly = searchParams.get('mode') === 'status';
 
-  const evoStatus = await getEvolutionInstanceStatus(phoneNumber);
+  const evoStatus = await getEvolutionInstanceStatus(phoneNumber, statusOnly);
   const evoCreds = getEvolutionCredentials();
 
   return NextResponse.json({

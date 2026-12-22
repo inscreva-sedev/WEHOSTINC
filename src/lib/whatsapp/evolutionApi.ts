@@ -132,7 +132,10 @@ export async function downloadEvolutionMediaBase64(
   }
 }
 
-export async function getEvolutionInstanceStatus(phoneNumber?: string): Promise<{
+export async function getEvolutionInstanceStatus(
+  phoneNumber?: string,
+  statusOnly = false
+): Promise<{
   configured: boolean;
   state: 'open' | 'connecting' | 'close' | 'unconfigured' | 'error';
   qrcode?: string;
@@ -198,6 +201,14 @@ export async function getEvolutionInstanceStatus(phoneNumber?: string): Promise<
           // ignore
         }
         return { configured: true, state: 'open', connectedPhone, profileName, counts };
+      }
+
+      // Checagem leve no carregamento do painel: evita iniciar sessão QR sem o admin pedir
+      if (statusOnly && !phoneNumber) {
+        return {
+          configured: true,
+          state: rawState === 'connecting' ? 'connecting' : 'close',
+        };
       }
 
       // Se não está conectado, tenta obter o QR Code (ou Código de Pareamento por número)
