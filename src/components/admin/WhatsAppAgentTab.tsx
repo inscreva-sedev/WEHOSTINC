@@ -1,0 +1,661 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import {
+  Bot,
+  CheckCircle2,
+  MessageCircle,
+  RefreshCw,
+  Send,
+  Settings,
+  Sparkles,
+  UserCheck,
+  AlertTriangle,
+} from 'lucide-react';
+
+interface ConversationItem {
+  _id: string;
+  phone: string;
+  contactName: string;
+  mode: 'bot' | 'human';
+  status: 'open' | 'resolved' | 'archived';
+  lastMessageText: string;
+  lastMessageAt: string;
+  unreadCount: number;
+  handoffReason?: string;
+}
+
+interface MessageItem {
+  _id: string;
+  direction: 'inbound' | 'outbound';
+  senderType: 'customer' | 'bot' | 'human' | 'system';
+  messageType: string;
+  text: string;
+  status: string;
+  toolCalls?: string[];
+  errorMessage?: string;
+  createdAt: string;
+}
+
+interface AgentConfigState {
+  enabled: boolean;
+  agentName: string;
+  systemInstructions: string;
+  extraFaq: string;
+  handoffKeywords: string[];
+  debounceMs: number;
+  maxHistoryMessages: number;
+}
+
+interface WhatsAppAgentTabProps {
+  onToast: (toast: { message: string; type: 'success' | 'error' }) => void;
+}
+
+export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
+  const [subTab, setSubTab] = useState<'inbox' | 'simulator' | 'config'>('inbox');
+  const [isConfigured, setIsConfigured] = useState<boolean>(false);
+
+  // Inbox state
+  const [conversations, setConversations] = useState<ConversationItem[]>([]);
+  const [selectedId, setSelectedId] = useState<string>('');
+  const [activeConv, setActiveConv] = useState<ConversationItem | null>(null);
+  const [messages, setMessages] = useState<MessageItem[]>([]);
+  const [loadingInbox, setLoadingInbox] = useState(true);
+  const [replyText, setReplyText] = useState('');
+  const [sendingReply, setSendingReply] = useState(false);
+
+  // Simulator state
+  const [simHistory, setSimHistory] = useState<
+    Array<{ role: 'user' | 'assistant'; text: string; meta?: string }>
+  >([]);
+  const [simInput, setSimInput] = useState('');
+  const [simLoading, setSimLoading] = useState(false);
+
+  // Config state
+  const [config, setConfig] = useState<AgentConfigState | null>(null);
+  const [keywordsInput, setKeywordsInput] = useState('');
+  const [savingConfig, setSavingConfig] = useState(false);
+
+  const loadConversations = async () => {
+    setLoadingInbox(true);
+    try {
+      const res = await fetch('/api/admin/whatsapp/conversations');
+      const data = await res.json();
+      if (res.ok) {
+        setConversations(data.conversations || []);
+        setIsConfigured(Boolean(data.isConfigured));
+      }
+    } catch {
+      onToast({ message: 'Erro ao carregar conversas WhatsApp.', type: 'error' });
+    } finally {
+      setLoadingInbox(false);
+    }
+  };
+
+  const loadConversationDetail = async (id: string) => {
+    setSelectedId(id);
+    try {
+      const res = await fetch(`/api/admin/whatsapp/conversations?conversationId=${encodeURIComponent(id)}`);
+      const data = await res.json();
+      if (res.ok) {
+        setActiveConv(data.conversation);
+        setMessages(data.messages || []);
+        setConversations((prev) =>
+          prev.map((c) => (c._id === id ? { ...c, unreadCount: 0 } : c))
+        );
+      }
+    } catch {
+      onToast({ message: 'Erro ao abrir conversa.', type: 'error' });
+    }
+  };
+
+  const loadConfig = async () => {
+    try {
+      const res = await fetch('/api/admin/whatsapp/config');
+      const data = await res.json();
+      if (res.ok && data.config) {
+        setConfig(data.config);
+        setKeywordsInput((data.config.handoffKeywords || []).join(', '));
+        setIsConfigured(Boolean(data.credentials?.isConfigured));
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  useEffect(() => {
+    void loadConversations();
+    void loadConfig();
+  }, []);
+
+  const handleToggleMode = async (mode: 'bot' | 'human') => {
+    if (!activeConv) return;
+    try {
+      const res = await fetch('/api/admin/whatsapp/conversations', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ conversationId: activeConv._id, mode }),
+      });
+      const data = await res.json();
+      if (res.ok && data.conversation) {
+        setActiveConv(data.conversation);
+        setConversations((prev) =>
+          prev.map((c) => (c._id === activeConv._id ? data.conversation : c))
+        );
+        onToast({
+          message:
+            mode === 'bot'
+              ? 'Conversa devolvida ao Agente IA.'
+              : 'Atendimento assumido por humano.',
+          type: 'success',
+        });
+      }
+    } catch {
+      onToast({ message: 'Erro ao alterar modo da conversa.', type: 'error' });
+    }
+  };
+
+  const handleSendManualReply = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeConv || !replyText.trim()) return;
+    setSendingReply(true);
+    try {
+      const res = await fetch('/api/admin/whatsapp/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ conversationId: activeConv._id, text: replyText.trim() }),
+      });
+      const data = await res.json();
+      if (data.message) {
+        setMessages((prev) => [...prev, data.message]);
+      }
+      if (data.conversation) {
+        setActiveConv(data.conversation);
+      }
+      if (res.ok) {
+        setReplyText('');
+        onToast({ message: 'Mensagem enviada no WhatsApp!', type: 'success' });
+      } else {
+        onToast({ message: data.error || 'Falha ao enviar mensagem.', type: 'error' });
+      }
+    } catch {
+      onToast({ message: 'Erro de rede ao enviar.', type: 'error' });
+    } finally {
+      setSendingReply(false);
+    }
+  };
+
+  const handleSimulateSend = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = simInput.trim();
+    if (!text || simLoading) return;
+
+    const historyForApi = simHistory.map((h) => ({ role: h.role, text: h.text }));
+    setSimHistory((prev) => [...prev, { role: 'user', text }]);
+    setSimInput('');
+    setSimLoading(true);
+
+    try {
+      const res = await fetch('/api/admin/whatsapp/simulate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text, history: historyForApi }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        const toolsLabel =
+          Array.isArray(data.toolCalls) && data.toolCalls.length > 0
+            ? `Tools: ${data.toolCalls.join(', ')} | `
+            : '';
+        setSimHistory((prev) => [
+          ...prev,
+          {
+            role: 'assistant',
+            text: data.replyText || '',
+            meta: `${toolsLabel}Motor: ${data.provider || 'ia'}${
+              data.shouldHandoff ? ' | Handoff Humano' : ''
+            }`,
+          },
+        ]);
+      } else {
+        onToast({ message: data.error || 'Erro no simulador.', type: 'error' });
+      }
+    } catch {
+      onToast({ message: 'Erro ao contactar simulador.', type: 'error' });
+    } finally {
+      setSimLoading(false);
+    }
+  };
+
+  const handleSaveConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!config) return;
+    setSavingConfig(true);
+    try {
+      const payload = {
+        ...config,
+        handoffKeywords: keywordsInput
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+      };
+      const res = await fetch('/api/admin/whatsapp/config', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setConfig(data.config);
+        onToast({ message: 'Configuração do agente WhatsApp guardada!', type: 'success' });
+      } else {
+        onToast({ message: data.error || 'Erro ao guardar configuração.', type: 'error' });
+      }
+    } catch {
+      onToast({ message: 'Erro ao guardar configuração.', type: 'error' });
+    } finally {
+      setSavingConfig(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Banner de Status da API Oficial */}
+      <div className="bg-white rounded-xl border border-[#e5e5e5] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex items-start gap-3">
+          {isConfigured ? (
+            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+          ) : (
+            <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
+          )}
+          <div>
+            <p className="text-sm font-semibold text-[#171a20]">
+              {isConfigured
+                ? 'Meta WhatsApp Cloud API conectada'
+                : 'Credenciais Meta Cloud API pendentes (.env)'}
+            </p>
+            <p className="text-xs text-[#5c5e62]">
+              Webhook URL: <code className="bg-[#f4f4f4] px-1.5 py-0.5 rounded">/api/webhooks/whatsapp</code>
+              {!isConfigured &&
+                ' — Configure WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_VERIFY_TOKEN e WHATSAPP_APP_SECRET.'}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setSubTab('inbox')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 ${
+              subTab === 'inbox' ? 'bg-[#171a20] text-white' : 'bg-[#f4f4f4] text-[#393c41]'
+            }`}
+          >
+            <MessageCircle className="w-3.5 h-3.5" />
+            Conversas ({conversations.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('simulator')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 ${
+              subTab === 'simulator' ? 'bg-[#3e6ae1] text-white' : 'bg-[#f4f4f4] text-[#393c41]'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            Testar Agente IA
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('config')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 ${
+              subTab === 'config' ? 'bg-[#171a20] text-white' : 'bg-[#f4f4f4] text-[#393c41]'
+            }`}
+          >
+            <Settings className="w-3.5 h-3.5" />
+            Configurar & FAQ
+          </button>
+        </div>
+      </div>
+
+      {/* SUB-ABA 1: INBOX DE CONVERSAS */}
+      {subTab === 'inbox' && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 bg-white rounded-xl border border-[#e5e5e5] overflow-hidden min-h-[540px]">
+          {/* Lista de Conversas */}
+          <div className="border-r border-[#e5e5e5] flex flex-col">
+            <div className="p-3 border-b border-[#e5e5e5] flex items-center justify-between bg-[#fafafa]">
+              <span className="text-xs font-semibold uppercase tracking-wide text-[#5c5e62]">
+                Atendimentos WhatsApp
+              </span>
+              <button
+                type="button"
+                onClick={loadConversations}
+                className="p-1.5 rounded hover:bg-[#eaeaea] text-[#393c41]"
+                title="Atualizar"
+              >
+                <RefreshCw className={`w-4 h-4 ${loadingInbox ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
+            <div className="divide-y divide-[#f0f0f0] overflow-y-auto max-h-[500px]">
+              {conversations.length === 0 ? (
+                <div className="p-6 text-center text-xs text-[#5c5e62]">
+                  Nenhuma conversa recebida ainda. Use a aba &quot;Testar Agente IA&quot; para validar as respostas antes de ligar o número.
+                </div>
+              ) : (
+                conversations.map((conv) => (
+                  <button
+                    key={conv._id}
+                    type="button"
+                    onClick={() => loadConversationDetail(conv._id)}
+                    className={`w-full text-left p-3 hover:bg-[#f7f7f8] transition ${
+                      selectedId === conv._id ? 'bg-[#f0f4ff]' : ''
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold text-[#171a20] truncate">
+                        {conv.contactName || `+${conv.phone}`}
+                      </span>
+                      <span
+                        className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
+                          conv.mode === 'bot'
+                            ? 'bg-blue-50 text-blue-700'
+                            : 'bg-amber-50 text-amber-700'
+                        }`}
+                      >
+                        {conv.mode === 'bot' ? 'Bot IA' : 'Humano'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#5c5e62] mt-0.5">+{conv.phone}</p>
+                    <div className="flex items-center justify-between gap-2 mt-1">
+                      <p className="text-xs text-[#393c41] truncate">{conv.lastMessageText}</p>
+                      {conv.unreadCount > 0 && (
+                        <span className="bg-emerald-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                          {conv.unreadCount}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+
+          {/* Janela de Chat */}
+          <div className="lg:col-span-2 flex flex-col justify-between">
+            {!activeConv ? (
+              <div className="flex-1 flex items-center justify-center p-8 text-sm text-[#5c5e62]">
+                Selecione uma conversa à esquerda para visualizar o histórico e responder.
+              </div>
+            ) : (
+              <>
+                <div className="p-3 border-b border-[#e5e5e5] flex flex-wrap items-center justify-between gap-2 bg-[#fafafa]">
+                  <div>
+                    <p className="text-sm font-semibold text-[#171a20]">
+                      {activeConv.contactName} (+{activeConv.phone})
+                    </p>
+                    {activeConv.handoffReason && (
+                      <p className="text-[11px] text-amber-700">
+                        Motivo handoff: {activeConv.handoffReason}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {activeConv.mode === 'bot' ? (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleMode('human')}
+                        className="px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-100 text-amber-800 hover:bg-amber-200 flex items-center gap-1.5"
+                      >
+                        <UserCheck className="w-3.5 h-3.5" />
+                        Assumir Atendimento
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleMode('bot')}
+                        className="px-3 py-1.5 rounded-lg text-xs font-medium bg-blue-100 text-blue-800 hover:bg-blue-200 flex items-center gap-1.5"
+                      >
+                        <Bot className="w-3.5 h-3.5" />
+                        Devolver ao Bot IA
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex-1 p-4 space-y-3 overflow-y-auto max-h-[380px] bg-[#f6f7f9]">
+                  {messages.map((m) => (
+                    <div
+                      key={m._id}
+                      className={`flex ${
+                        m.direction === 'outbound' ? 'justify-end' : 'justify-start'
+                      }`}
+                    >
+                      <div
+                        className={`max-w-[80%] rounded-xl px-3.5 py-2 text-xs whitespace-pre-wrap ${
+                          m.direction === 'outbound'
+                            ? m.senderType === 'bot'
+                              ? 'bg-[#171a20] text-white'
+                              : 'bg-[#3e6ae1] text-white'
+                            : 'bg-white border border-[#e5e5e5] text-[#171a20]'
+                        }`}
+                      >
+                        <div className="text-[10px] opacity-70 mb-1">
+                          {m.senderType === 'bot'
+                            ? 'Agente IA'
+                            : m.senderType === 'human'
+                            ? 'Atendente'
+                            : 'Cliente'}
+                        </div>
+                        {m.text}
+                        {m.toolCalls && m.toolCalls.length > 0 && (
+                          <div className="mt-1.5 text-[10px] opacity-75">
+                            Ferramentas: {m.toolCalls.join(', ')}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <form
+                  onSubmit={handleSendManualReply}
+                  className="p-3 border-t border-[#e5e5e5] flex gap-2 bg-white"
+                >
+                  <input
+                    type="text"
+                    value={replyText}
+                    onChange={(e) => setReplyText(e.target.value)}
+                    placeholder="Escreva uma resposta manual (pausa o bot automaticamente)..."
+                    className="flex-1 px-3 py-2 text-sm border border-[#d0d1d2] rounded-lg focus:outline-none focus:border-[#171a20]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={sendingReply || !replyText.trim()}
+                    className="px-4 py-2 bg-[#171a20] text-white rounded-lg text-sm font-medium disabled:opacity-50 flex items-center gap-1.5"
+                  >
+                    <Send className="w-4 h-4" />
+                    Enviar
+                  </button>
+                </form>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* SUB-ABA 2: SIMULADOR DE TESTES IA */}
+      {subTab === 'simulator' && (
+        <div className="bg-white rounded-xl border border-[#e5e5e5] p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-base font-semibold text-[#171a20]">
+                Simulador do Agente WhatsApp
+              </h3>
+              <p className="text-xs text-[#5c5e62]">
+                Teste perguntas sobre preços, domínios (.co.mz), hospedagem, criação de sites e geração de links de checkout em tempo real.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSimHistory([])}
+              className="text-xs text-[#5c5e62] hover:text-[#171a20] underline"
+            >
+              Limpar conversa
+            </button>
+          </div>
+
+          <div className="border border-[#e5e5e5] rounded-xl bg-[#f6f7f9] p-4 min-h-[320px] max-h-[420px] overflow-y-auto space-y-3">
+            {simHistory.length === 0 ? (
+              <div className="text-xs text-[#5c5e62] text-center py-12">
+                Experimente perguntar: &quot;Olá, quanto custa um domínio .co.mz e hospedagem para empresa?&quot;
+              </div>
+            ) : (
+              simHistory.map((item, idx) => (
+                <div
+                  key={idx}
+                  className={`flex ${item.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                >
+                  <div
+                    className={`max-w-[80%] rounded-xl px-3.5 py-2.5 text-xs whitespace-pre-wrap ${
+                      item.role === 'user'
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-white border border-[#e5e5e5] text-[#171a20]'
+                    }`}
+                  >
+                    {item.text}
+                    {item.meta && (
+                      <div className="mt-1.5 pt-1 border-t border-[#eeeeee] text-[10px] text-[#5c5e62]">
+                        {item.meta}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <form onSubmit={handleSimulateSend} className="flex gap-2">
+            <input
+              type="text"
+              value={simInput}
+              onChange={(e) => setSimInput(e.target.value)}
+              placeholder="Simular mensagem de cliente no WhatsApp..."
+              className="flex-1 px-3 py-2 text-sm border border-[#d0d1d2] rounded-lg focus:outline-none focus:border-[#3e6ae1]"
+            />
+            <button
+              type="submit"
+              disabled={simLoading || !simInput.trim()}
+              className="px-4 py-2 bg-[#3e6ae1] text-white rounded-lg text-sm font-medium disabled:opacity-50"
+            >
+              {simLoading ? 'A pensar...' : 'Testar'}
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* SUB-ABA 3: CONFIGURAÇÃO E FAQ */}
+      {subTab === 'config' && config && (
+        <form
+          onSubmit={handleSaveConfig}
+          className="bg-white rounded-xl border border-[#e5e5e5] p-6 space-y-5"
+        >
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-base font-semibold text-[#171a20]">
+                Configuração do Agente WhatsApp
+              </h3>
+              <p className="text-xs text-[#5c5e62]">
+                Ajuste o comportamento, tempo de agrupamento (debounce) e FAQ extra sem mexer no código.
+              </p>
+            </div>
+            <label className="flex items-center gap-2 text-sm font-medium text-[#171a20] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={config.enabled}
+                onChange={(e) => setConfig({ ...config, enabled: e.target.checked })}
+                className="w-4 h-4"
+              />
+              Bot Ativo
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-[#393c41] mb-1">
+                Nome do Assistente
+              </label>
+              <input
+                type="text"
+                value={config.agentName}
+                onChange={(e) => setConfig({ ...config, agentName: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-[#d0d1d2] rounded-lg"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#393c41] mb-1">
+                Debounce para agrupar mensagens seguidas (ms)
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={15000}
+                step={500}
+                value={config.debounceMs}
+                onChange={(e) =>
+                  setConfig({ ...config, debounceMs: Number(e.target.value) || 0 })
+                }
+                className="w-full px-3 py-2 text-sm border border-[#d0d1d2] rounded-lg"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[#393c41] mb-1">
+              Palavras-chave para transferência imediata para humano (separadas por vírgula)
+            </label>
+            <input
+              type="text"
+              value={keywordsInput}
+              onChange={(e) => setKeywordsInput(e.target.value)}
+              className="w-full px-3 py-2 text-sm border border-[#d0d1d2] rounded-lg"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[#393c41] mb-1">
+              Instruções de Personalidade & Tom de Voz
+            </label>
+            <textarea
+              rows={6}
+              value={config.systemInstructions}
+              onChange={(e) => setConfig({ ...config, systemInstructions: e.target.value })}
+              className="w-full px-3 py-2 text-sm border border-[#d0d1d2] rounded-lg font-mono text-xs"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[#393c41] mb-1">
+              FAQ Extra / Promoções / Regras Temporárias
+            </label>
+            <textarea
+              rows={4}
+              value={config.extraFaq}
+              onChange={(e) => setConfig({ ...config, extraFaq: e.target.value })}
+              placeholder="Ex: Promoção de Natal com 15% de desconto usando cupão NATAL15..."
+              className="w-full px-3 py-2 text-sm border border-[#d0d1d2] rounded-lg"
+            />
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={savingConfig}
+              className="px-5 py-2.5 bg-[#171a20] text-white rounded-lg text-sm font-medium disabled:opacity-50"
+            >
+              {savingConfig ? 'A guardar...' : 'Guardar Configuração'}
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}

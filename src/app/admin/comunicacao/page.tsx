@@ -4,9 +4,10 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { 
-  ArrowLeft, Send, Users, FileText, History, RefreshCw, Sparkles, CheckCircle2, XCircle, Search, Filter, Plus, Edit2, Trash2, Mail, Info, Clock, AlertCircle, Building2
+  ArrowLeft, Send, Users, FileText, History, RefreshCw, Sparkles, CheckCircle2, XCircle, Search, Filter, Plus, Edit2, Trash2, Mail, Info, Clock, AlertCircle, Building2, MessageCircle
 } from 'lucide-react';
 import ProspeccaoMarketingTab from '@/components/admin/ProspeccaoMarketingTab';
+import WhatsAppAgentTab from '@/components/admin/WhatsAppAgentTab';
 import { auth, User } from '@/lib/auth';
 import { dataManager } from '@/lib/data';
 import PageLoader from '@/components/PageLoader';
@@ -35,8 +36,8 @@ export default function AdminCommunicationPage() {
   const [newsletterSubscribers, setNewsletterSubscribers] = useState<any[]>([]);
   const [blogPosts, setBlogPosts] = useState<any[]>([]);
 
-  // Abas do Painel ('manual' | 'bulk' | 'prospeccao' | 'templates' | 'history')
-  const [activeTab, setActiveTab] = useState<'manual' | 'bulk' | 'prospeccao' | 'templates' | 'history'>('manual');
+  // Abas do Painel ('manual' | 'bulk' | 'prospeccao' | 'whatsapp' | 'templates' | 'history')
+  const [activeTab, setActiveTab] = useState<'manual' | 'bulk' | 'prospeccao' | 'whatsapp' | 'templates' | 'history'>('manual');
 
   // Estado do Toast Alert
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
@@ -657,6 +658,18 @@ export default function AdminCommunicationPage() {
             </button>
 
             <button
+              onClick={() => setActiveTab('whatsapp')}
+              className={`flex items-center gap-2 px-4 py-2 font-medium text-xs sm:text-sm rounded-md transition-all cursor-pointer shrink-0 ${
+                activeTab === 'whatsapp'
+                  ? 'bg-emerald-600 text-white'
+                  : 'text-[#393c41] hover:bg-[#f4f4f4]'
+              }`}
+            >
+              <MessageCircle className="w-4 h-4" />
+              Agente WhatsApp (IA)
+            </button>
+
+            <button
               onClick={() => setActiveTab('templates')}
               className={`flex items-center gap-2 px-4 py-2 font-medium text-xs sm:text-sm rounded-md transition-all cursor-pointer shrink-0 ${
                 activeTab === 'templates'
@@ -1253,6 +1266,11 @@ export default function AdminCommunicationPage() {
         {/* ABA 5: PROSPEÇÃO B2B / MARKETING */}
         {activeTab === 'prospeccao' && (
           <ProspeccaoMarketingTab onToast={setToast} onRefreshParent={loadData} />
+        )}
+
+        {/* ABA 6: AGENTE DE ATENDIMENTO WHATSAPP (META CLOUD API) */}
+        {activeTab === 'whatsapp' && (
+          <WhatsAppAgentTab onToast={setToast} />
         )}
 
       </div>
