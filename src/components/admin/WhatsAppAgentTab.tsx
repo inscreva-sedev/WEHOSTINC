@@ -11,6 +11,7 @@ import {
   Sparkles,
   UserCheck,
   AlertTriangle,
+  QrCode,
 } from 'lucide-react';
 
 interface ConversationItem {
@@ -52,8 +53,18 @@ interface WhatsAppAgentTabProps {
 }
 
 export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
-  const [subTab, setSubTab] = useState<'inbox' | 'simulator' | 'config'>('inbox');
+  const [subTab, setSubTab] = useState<'inbox' | 'simulator' | 'config' | 'qrcode'>('inbox');
   const [isConfigured, setIsConfigured] = useState<boolean>(false);
+  const [activeProvider, setActiveProvider] = useState<'evolution' | 'meta'>('meta');
+  const [evoStatus, setEvoStatus] = useState<{
+    configured: boolean;
+    state: string;
+    qrcode?: string;
+    pairingCode?: string;
+    instance?: string;
+    error?: string;
+  } | null>(null);
+  const [loadingQr, setLoadingQr] = useState(false);
 
   // Inbox state
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
@@ -84,6 +95,7 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
       if (res.ok) {
         setConversations(data.conversations || []);
         setIsConfigured(Boolean(data.isConfigured));
+        if (data.provider) setActiveProvider(data.provider);
       }
     } catch {
       onToast({ message: 'Erro ao carregar conversas WhatsApp.', type: 'error' });
@@ -123,9 +135,26 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
     }
   };
 
+  const loadEvolutionStatus = async () => {
+    setLoadingQr(true);
+    try {
+      const res = await fetch('/api/admin/whatsapp/evolution');
+      const data = await res.json();
+      if (res.ok) {
+        setEvoStatus(data);
+        if (data.provider) setActiveProvider(data.provider);
+      }
+    } catch {
+      onToast({ message: 'Erro ao consultar status do QR Code.', type: 'error' });
+    } finally {
+      setLoadingQr(false);
+    }
+  };
+
   useEffect(() => {
     void loadConversations();
     void loadConfig();
+    void loadEvolutionStatus();
   }, []);
 
   const handleToggleMode = async (mode: 'bot' | 'human') => {
@@ -271,13 +300,20 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
           <div>
             <p className="text-sm font-semibold text-[#171a20]">
               {isConfigured
-                ? 'Meta WhatsApp Cloud API conectada'
-                : 'Credenciais Meta Cloud API pendentes (.env)'}
+                ? activeProvider === 'evolution'
+                  ? `WhatsApp conectado via QR Code (Evolution API${evoStatus?.state === 'open' ? ' — Online' : ''})`
+                  : 'Meta WhatsApp Cloud API conectada'
+                : 'Credenciais WhatsApp pendentes (.env)'}
             </p>
             <p className="text-xs text-[#5c5e62]">
-              Webhook URL: <code className="bg-[#f4f4f4] px-1.5 py-0.5 rounded">/api/webhooks/whatsapp</code>
+              Webhook:{' '}
+              <code className="bg-[#f4f4f4] px-1.5 py-0.5 rounded">
+                {activeProvider === 'evolution'
+                  ? '/api/webhooks/whatsapp-evolution'
+                  : '/api/webhooks/whatsapp'}
+              </code>
               {!isConfigured &&
-                ' — Configure WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_VERIFY_TOKEN e WHATSAPP_APP_SECRET.'}
+                ' — Configure EVOLUTION_API_URL + EVOLUTION_API_KEY (QR Code) ou WHATSAPP_ACCESS_TOKEN (Meta).'}
             </p>
           </div>
         </div>
@@ -302,6 +338,19 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
           >
             <Sparkles className="w-3.5 h-3.5" />
             Testar Agente IA
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSubTab('qrcode');
+              void loadEvolutionStatus();
+            }}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 ${
+              subTab === 'qrcode' ? 'bg-emerald-600 text-white' : 'bg-[#f4f4f4] text-[#393c41]'
+            }`}
+          >
+            <QrCode className="w-3.5 h-3.5" />
+            QR Code
           </button>
           <button
             type="button"
@@ -548,6 +597,80 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
               {simLoading ? 'A pensar...' : 'Testar'}
             </button>
           </form>
+        </div>
+      )}
+
+      {/* SUB-ABA 4: CONEXÃO QR CODE (EVOLUTION API) */}
+      {subTab === 'qrcode' && (
+        <div className="bg-white rounded-xl border border-[#e5e5e5] p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-base font-semibold text-[#171a20]">
+                Conexão via QR Code (WhatsApp Business no Telemóvel + Bot)
+              </h3>
+              <p className="text-xs text-[#5c5e62]">
+                Escaneie com o seu WhatsApp Business em Aparelhos Conectados. Se responder manualmente pelo telemóvel, o bot pausa automaticamente naquela conversa.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={loadEvolutionStatus}
+              disabled={loadingQr}
+              className="px-3 py-1.5 rounded-lg text-xs font-medium bg-[#f4f4f4] hover:bg-[#e9e9e9] text-[#171a20] flex items-center gap-1.5"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingQr ? 'animate-spin' : ''}`} />
+              Atualizar
+            </button>
+          </div>
+
+          {!evoStatus?.configured ? (
+            <div className="p-4 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1.5">
+              <p className="font-semibold">Evolution API ainda não configurada no servidor.</p>
+              <p>
+                Adicione <code>WHATSAPP_PROVIDER=&quot;evolution&quot;</code>,{' '}
+                <code>EVOLUTION_API_URL</code>, <code>EVOLUTION_API_KEY</code> e{' '}
+                <code>EVOLUTION_INSTANCE_NAME</code> nas variáveis de ambiente do Render/Vercel e aponte o webhook da instância para{' '}
+                <code>https://www.wehosthere.com/api/webhooks/whatsapp-evolution</code> (evento <code>MESSAGES_UPSERT</code>).
+              </p>
+            </div>
+          ) : evoStatus.state === 'open' ? (
+            <div className="p-5 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center gap-3">
+              <CheckCircle2 className="w-6 h-6 text-emerald-600 shrink-0" />
+              <div>
+                <p className="text-sm font-semibold text-emerald-900">
+                  WhatsApp conectado na instância &quot;{evoStatus.instance}&quot;!
+                </p>
+                <p className="text-xs text-emerald-700">
+                  O seu telemóvel continua funcionando normalmente (Status, chamadas e chats) junto com o Agente de IA.
+                </p>
+              </div>
+            </div>
+          ) : evoStatus.qrcode ? (
+            <div className="flex flex-col items-center justify-center p-6 border border-[#e5e5e5] rounded-xl bg-[#fafafa] space-y-3">
+              <img
+                src={
+                  evoStatus.qrcode.startsWith('data:')
+                    ? evoStatus.qrcode
+                    : `data:image/png;base64,${evoStatus.qrcode}`
+                }
+                alt="QR Code WhatsApp"
+                className="w-60 h-60 rounded-lg border border-[#e5e5e5] bg-white p-2"
+              />
+              <p className="text-xs text-[#393c41] text-center">
+                Abra o <strong>WhatsApp Business</strong> no telemóvel → <strong>Aparelhos conectados</strong> → <strong>Conectar aparelho</strong> e aponte a câmara.
+              </p>
+              {evoStatus.pairingCode && (
+                <p className="text-xs font-mono bg-white px-3 py-1.5 rounded border border-[#e5e5e5]">
+                  Código de pareamento: <strong>{evoStatus.pairingCode}</strong>
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="p-4 rounded-lg bg-[#f6f7f9] text-xs text-[#5c5e62]">
+              Estado atual: <strong>{evoStatus.state}</strong>
+              {evoStatus.error ? ` — ${evoStatus.error}` : ''}
+            </div>
+          )}
         </div>
       )}
 

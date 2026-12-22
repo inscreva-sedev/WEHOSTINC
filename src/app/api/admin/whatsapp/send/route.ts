@@ -3,7 +3,7 @@ import { requireAdmin } from '@/lib/serverAuth';
 import { connectDB } from '@/lib/mongodb';
 import { WhatsAppConversation } from '@/models/WhatsAppConversation';
 import { WhatsAppMessage } from '@/models/WhatsAppMessage';
-import { sendWhatsAppTextMessage } from '@/lib/whatsapp/cloudApi';
+import { sendWhatsAppMessageUnified } from '@/lib/whatsapp/evolutionApi';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanText = String(text).trim();
-    const sendRes = await sendWhatsAppTextMessage(conversation.phone, cleanText, true);
+    const sendRes = await sendWhatsAppMessageUnified(conversation.phone, cleanText);
 
     const savedMsg = await WhatsAppMessage.create({
       conversationId: conversation._id,

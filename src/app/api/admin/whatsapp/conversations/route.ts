@@ -3,7 +3,10 @@ import { requireAdmin } from '@/lib/serverAuth';
 import { connectDB } from '@/lib/mongodb';
 import { WhatsAppConversation } from '@/models/WhatsAppConversation';
 import { WhatsAppMessage } from '@/models/WhatsAppMessage';
-import { getWhatsAppCredentials } from '@/lib/whatsapp/cloudApi';
+import {
+  getActiveWhatsAppProvider,
+  isAnyWhatsAppProviderConfigured,
+} from '@/lib/whatsapp/evolutionApi';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,11 +46,10 @@ export async function GET(req: NextRequest) {
       .limit(100)
       .lean();
 
-    const creds = getWhatsAppCredentials();
-
     return NextResponse.json({
       conversations,
-      isConfigured: creds.isConfigured,
+      isConfigured: isAnyWhatsAppProviderConfigured(),
+      provider: getActiveWhatsAppProvider(),
     });
   } catch (err: any) {
     return NextResponse.json(

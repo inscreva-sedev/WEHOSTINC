@@ -7,8 +7,11 @@ import {
   downloadWhatsAppMedia,
   markWhatsAppMessageAsRead,
   normalizeWhatsAppPhone,
-  sendWhatsAppTextMessage,
 } from './cloudApi';
+import {
+  downloadEvolutionMediaBase64,
+  sendWhatsAppMessageUnified,
+} from './evolutionApi';
 import { ConversationTurn, generateWhatsAppAgentReply, transcribeWhatsAppAudio } from './agent';
 
 // Buffer em memória para agrupar mensagens seguidas do mesmo cliente (debounce)
@@ -109,7 +112,7 @@ async function processBotResponseForPhone(phone: string) {
       config,
     });
 
-    const sendRes = await sendWhatsAppTextMessage(phone, agentResult.replyText, true);
+    const sendRes = await sendWhatsAppMessageUnified(phone, agentResult.replyText);
 
     await WhatsAppMessage.create({
       conversationId: conversation._id,
@@ -293,5 +296,158 @@ export async function handleWhatsAppWebhookPayload(payload: any): Promise<void> 
         }
       }
     }
+  }
+}
+
+
+export async function handleEvolutionWebhookPayload(payload: any): Promise<void> {
+  const event = String(payload?.event || '').toLowerCase();
+  if (event !== 'messages.upsert' && event !== 'messages_upsert') {
+    return;
+  }
+
+  const data = payload?.data;
+  if (!data?.key) return;
+
+  const remoteJid = String(data.key.remoteJid || '');
+  // Ignora grupos (@g.us) e Status/Stories (status@broadcast)
+  if (!remoteJid || remoteJid.endsWith('@g.us') || remoteJid === 'status@broadcast') {
+    return;
+  }
+
+  const phone = normalizeWhatsAppPhone(remoteJid.split('@')[0]);
+  if (!phone) return;
+
+  const waMessageId = String(data.key.id || '').trim();
+  const fromMe = Boolean(data.key.fromMe);
+
+  await connectDB();
+
+  // Deduplicação: se o próprio bot enviou essa mensagem, já está gravada no banco
+  if (waMessageId) {
+    const alreadyExists = await WhatsAppMessage.exists({ waMessageId });
+    if (alreadyExists) return;
+  }
+
+  const msgObj = data.message || {};
+  let messageType: 'text' | 'audio' | 'image' | 'document' = 'text';
+  let text = '';
+
+  if (msgObj.conversation) {
+    text = String(msgObj.conversation).trim();
+  } else if (msgObj.extendedTextMessage?.text) {
+    text = String(msgObj.extendedTextMessage.text).trim();
+  } else if (msgObj.imageMessage) {
+    messageType = 'image';
+    text = msgObj.imageMessage.caption
+      ? `[Imagem]: ${msgObj.imageMessage.caption}`
+      : '[Imagem enviada pelo cliente]';
+  } else if (msgObj.documentMessage) {
+    messageType = 'document';
+    text = msgObj.documentMessage.fileName
+      ? `[Documento enviado: ${msgObj.documentMessage.fileName}]`
+      : '[Documento enviado pelo cliente]';
+  } else if (msgObj.audioMessage) {
+    messageType = 'audio';
+    text = '[Áudio recebido]';
+    if (!fromMe) {
+      const media = await downloadEvolutionMediaBase64(data);
+      if (media) {
+        const transcript = await transcribeWhatsAppAudio(media.buffer, media.mimeType);
+        if (transcript) {
+          text = `[Áudio transcrito]: ${transcript}`;
+        }
+      }
+    }
+  } else {
+    return; // Ignora reações, stickers ou eventos de sistema sem texto
+  }
+
+  if (!text) return;
+
+  const now = new Date();
+  const contactName = !fromMe && data.pushName ? String(data.pushName).trim() : '';
+
+  // Se VOCÊ respondeu manualmente pelo telemóvel (fromMe=true), pausa o bot na conversa!
+  if (fromMe) {
+    const conversation = await WhatsAppConversation.findOneAndUpdate(
+      { phone },
+      {
+        $set: {
+          mode: 'human',
+          handoffReason: 'Respondido manualmente pelo telemóvel',
+          lastMessageText: text,
+          lastMessageAt: now,
+          unreadCount: 0,
+        },
+        $setOnInsert: {
+          contactName: 'Cliente WhatsApp',
+          status: 'open',
+        },
+      },
+      { upsert: true, new: true }
+    );
+
+    await WhatsAppMessage.create({
+      conversationId: conversation._id,
+      phone,
+      waMessageId: waMessageId || undefined,
+      direction: 'outbound',
+      senderType: 'human',
+      messageType,
+      text,
+      status: 'sent',
+    });
+    return;
+  }
+
+  // Mensagem recebida de cliente
+  const config = await getWhatsAppAgentConfig();
+  let matchedUserId = '';
+  try {
+    const last9 = phone.slice(-9);
+    if (last9.length >= 8) {
+      const user = (await UserModel.findOne({ phone: { $regex: `${last9}$` } })
+        .select('id _id')
+        .lean()) as any;
+      if (user) matchedUserId = String(user.id || user._id || '');
+    }
+  } catch {
+    // ignore
+  }
+
+  const conversation = await WhatsAppConversation.findOneAndUpdate(
+    { phone },
+    {
+      $set: {
+        lastMessageText: text,
+        lastMessageAt: now,
+        lastInboundAt: now,
+        status: 'open',
+        ...(contactName ? { contactName } : {}),
+        ...(matchedUserId ? { userId: matchedUserId } : {}),
+      },
+      $inc: { unreadCount: 1 },
+      $setOnInsert: {
+        mode: 'bot',
+        contactName: contactName || 'Cliente WhatsApp',
+      },
+    },
+    { upsert: true, new: true }
+  );
+
+  await WhatsAppMessage.create({
+    conversationId: conversation._id,
+    phone,
+    waMessageId: waMessageId || undefined,
+    direction: 'inbound',
+    senderType: 'customer',
+    messageType,
+    text,
+    status: 'received',
+  });
+
+  if (config.enabled && conversation.mode === 'bot') {
+    scheduleBotResponse(phone, config.debounceMs ?? 3500);
   }
 }
