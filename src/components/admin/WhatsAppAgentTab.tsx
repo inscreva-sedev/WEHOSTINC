@@ -23,6 +23,7 @@ import {
   RotateCcw,
   Check,
   CheckCheck,
+  FileText,
 } from 'lucide-react';
 
 function getInitials(name: string, phone: string): string {
@@ -48,6 +49,34 @@ function formatWaTime(iso?: string): string {
     return d.toLocaleTimeString('pt-MZ', { hour: '2-digit', minute: '2-digit' });
   }
   return d.toLocaleDateString('pt-MZ', { day: '2-digit', month: '2-digit' });
+}
+
+function formatWaClock(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString('pt-MZ', { hour: '2-digit', minute: '2-digit' });
+}
+
+function getWaDateKey(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function formatWaDateLabel(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const now = new Date();
+  const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  const yesterdayKey = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
+  const key = getWaDateKey(iso);
+  if (key === todayKey) return 'Hoje';
+  if (key === yesterdayKey) return 'Ontem';
+  return d.toLocaleDateString('pt-MZ', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
 const QUICK_REPLIES: Array<{ label: string; text: string }> = [
@@ -783,19 +812,19 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
 
       {/* SUB-ABA 1: INBOX DE CONVERSAS */}
       {subTab === 'inbox' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-0 bg-white rounded-md border border-[#e2e3e3] overflow-hidden min-h-[540px]">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-0 bg-white rounded-md border border-[#d1d7db] overflow-hidden lg:h-[640px] min-h-[540px]">
           {/* Lista de Conversas */}
-          <div className="border-r border-[#e5e5e5] flex flex-col">
-            <div className="p-3 border-b border-[#e5e5e5] flex items-center justify-between bg-[#fafafa]">
-              <span className="text-xs font-semibold uppercase tracking-wide text-[#5c5e62]">
-                Atendimentos
+          <div className="border-r border-[#d1d7db] flex flex-col min-h-0 max-h-[420px] lg:max-h-none bg-white">
+            <div className="px-3 py-2.5 border-b border-[#d1d7db] flex items-center justify-between bg-[#f0f2f5] shrink-0">
+              <span className="text-[13px] font-semibold text-[#111b21]">
+                Conversas
               </span>
               <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={handleSyncChats}
                   disabled={syncingChats}
-                  className="px-2 py-1 rounded hover:bg-[#eaeaea] text-[#393c41] text-[11px] font-medium flex items-center gap-1"
+                  className="px-2.5 py-1 rounded-full hover:bg-[#dfe5e7] text-[#54656f] text-[11px] font-medium flex items-center gap-1 disabled:opacity-50"
                   title="Importar conversas recentes do WhatsApp"
                 >
                   <Download className={`w-3.5 h-3.5 ${syncingChats ? 'animate-pulse' : ''}`} />
@@ -804,22 +833,22 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                 <button
                   type="button"
                   onClick={() => loadConversations()}
-                  className="p-1.5 rounded hover:bg-[#eaeaea] text-[#393c41]"
+                  className="p-1.5 rounded-full hover:bg-[#dfe5e7] text-[#54656f]"
                   title="Atualizar"
                 >
                   <RefreshCw className={`w-4 h-4 ${loadingInbox ? 'animate-spin' : ''}`} />
                 </button>
               </div>
             </div>
-            <div className="p-2.5 border-b border-[#e5e5e5] space-y-2 bg-white">
+            <div className="px-3 py-2 border-b border-[#f0f2f5] space-y-2 bg-white shrink-0">
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-[#5c5e62] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-[#54656f] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={inboxSearch}
                   onChange={(e) => setInboxSearch(e.target.value)}
-                  placeholder="Buscar nome ou número..."
-                  className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#f4f4f4] border border-transparent focus:border-[#d0d1d2] focus:bg-white rounded focus:outline-none"
+                  placeholder="Pesquisar ou buscar conversa..."
+                  className="w-full pl-9 pr-3 py-1.5 text-[13px] bg-[#f0f2f5] text-[#111b21] placeholder:text-[#667781] border border-transparent focus:border-[#008069] focus:bg-white rounded-lg focus:outline-none transition-colors"
                 />
               </div>
               <div className="flex flex-wrap gap-1">
@@ -846,7 +875,7 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                 ))}
               </div>
             </div>
-            <div className="divide-y divide-[#f0f2f5] overflow-y-auto max-h-[520px] bg-white">
+            <div className="flex-1 min-h-0 divide-y divide-[#f0f2f5] overflow-y-auto bg-white">
               {(() => {
                 const q = inboxSearch.trim().toLowerCase();
                 const filtered = conversations.filter((c) => {
@@ -927,7 +956,7 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
           </div>
 
           {/* Janela de Chat (estilo WhatsApp Web) */}
-          <div className="lg:col-span-2 flex flex-col justify-between bg-[#efeae2]">
+          <div className="lg:col-span-2 flex flex-col min-h-[480px] lg:min-h-0 bg-[#efeae2]">
             {!activeConv ? (
               <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-[#f0f2f5] border-b-[6px] border-[#25d366]">
                 <MessageCircle className="w-12 h-12 text-[#8696a0] mb-3" />
@@ -938,7 +967,7 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
               </div>
             ) : (
               <>
-                <div className="px-4 py-2.5 border-b border-[#d1d7db] flex flex-wrap items-center justify-between gap-2 bg-[#f0f2f5]">
+                <div className="px-4 py-2.5 border-b border-[#d1d7db] flex flex-wrap items-center justify-between gap-2 bg-[#f0f2f5] shrink-0">
                   <div className="flex items-center gap-3 min-w-0">
                     <div
                       className={`w-9 h-9 rounded-full shrink-0 flex items-center justify-center text-xs font-semibold ${
@@ -994,7 +1023,7 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                 </div>
 
                 <div
-                  className="flex-1 px-4 sm:px-8 py-4 space-y-2 overflow-y-auto max-h-[400px]"
+                  className="flex-1 min-h-0 px-4 sm:px-8 py-4 space-y-2 overflow-y-auto"
                   style={{
                     backgroundColor: '#efeae2',
                     backgroundImage:
@@ -1002,74 +1031,110 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                     backgroundSize: '20px 20px',
                   }}
                 >
-                  {messages.map((m) => (
-                    <div
-                      key={m._id}
-                      className={`flex ${
-                        m.direction === 'outbound' ? 'justify-end' : 'justify-start'
-                      }`}
-                    >
-                      <div
-                        className={`max-w-[78%] rounded-lg px-3 py-2 text-[13px] leading-snug whitespace-pre-wrap shadow-sm ${
-                          m.direction === 'outbound'
-                            ? 'bg-[#d9fdd3] text-[#111b21] rounded-tr-none'
-                            : 'bg-white text-[#111b21] rounded-tl-none'
-                        }`}
-                      >
-                        {m.direction === 'outbound' && (
-                          <div className="text-[10px] font-medium text-[#008069] mb-0.5">
-                            {m.senderType === 'bot' ? 'Agente IA' : 'Você'}
+                  {messages.map((m, idx) => {
+                    const prev = idx > 0 ? messages[idx - 1] : null;
+                    const dateKey = getWaDateKey(m.createdAt);
+                    const showDateDivider =
+                      dateKey && dateKey !== (prev ? getWaDateKey(prev.createdAt) : '');
+                    return (
+                      <div key={m._id} className="space-y-2">
+                        {showDateDivider && (
+                          <div className="flex justify-center my-2">
+                            <span className="bg-white/95 text-[#54656f] text-[11px] font-medium px-3 py-1 rounded-lg shadow-sm">
+                              {formatWaDateLabel(m.createdAt)}
+                            </span>
                           </div>
                         )}
-                        {m.mediaUrl && m.messageType === 'image' && (
-                          <img
-                            src={m.mediaUrl}
-                            alt="Mídia WhatsApp"
-                            className="max-w-full max-h-56 rounded mb-1.5"
-                          />
-                        )}
-                        {m.mediaUrl && m.messageType === 'audio' && (
-                          <audio controls src={m.mediaUrl} className="w-56 h-8 mb-1.5" />
-                        )}
-                        {renderWhatsAppFormattedText(m.text)}
-                        {m.toolCalls && m.toolCalls.length > 0 && (
-                          <div className="mt-1 text-[10px] text-[#54656f]">
-                            Tools: {m.toolCalls.join(', ')}
+                        <div
+                          className={`flex ${
+                            m.direction === 'outbound' ? 'justify-end' : 'justify-start'
+                          }`}
+                        >
+                          <div
+                            className={`max-w-[78%] rounded-lg px-3 py-2 text-[13px] leading-snug whitespace-pre-wrap shadow-sm ${
+                              m.direction === 'outbound'
+                                ? 'bg-[#d9fdd3] text-[#111b21] rounded-tr-none'
+                                : 'bg-white text-[#111b21] rounded-tl-none'
+                            }`}
+                          >
+                            {m.direction === 'outbound' && (
+                              <div className="text-[10px] font-medium text-[#008069] mb-0.5">
+                                {m.senderType === 'bot' ? 'Agente IA' : 'Você'}
+                              </div>
+                            )}
+                            {m.mediaUrl && m.messageType === 'image' && (
+                              <img
+                                src={m.mediaUrl}
+                                alt="Mídia WhatsApp"
+                                className="max-w-full max-h-56 rounded mb-1.5"
+                              />
+                            )}
+                            {m.mediaUrl && m.messageType === 'audio' && (
+                              <audio controls src={m.mediaUrl} className="w-56 h-8 mb-1.5" />
+                            )}
+                            {m.messageType === 'document' &&
+                              (m.mediaUrl ? (
+                                <a
+                                  href={m.mediaUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  download={m.fileName || undefined}
+                                  className="flex items-center gap-2 p-2 mb-1.5 rounded bg-black/5 hover:bg-black/10 transition-colors"
+                                >
+                                  <FileText className="w-4 h-4 text-[#008069] shrink-0" />
+                                  <span className="text-xs font-medium truncate underline">
+                                    {m.fileName || 'Documento'}
+                                  </span>
+                                </a>
+                              ) : (
+                                <div className="flex items-center gap-2 p-2 mb-1.5 rounded bg-black/5">
+                                  <FileText className="w-4 h-4 text-[#54656f] shrink-0" />
+                                  <span className="text-xs font-medium truncate">
+                                    {m.fileName || 'Documento'}
+                                  </span>
+                                </div>
+                              ))}
+                            {renderWhatsAppFormattedText(m.text)}
+                            {m.toolCalls && m.toolCalls.length > 0 && (
+                              <div className="mt-1 text-[10px] text-[#54656f]">
+                                Tools: {m.toolCalls.join(', ')}
+                              </div>
+                            )}
+                            <div className="mt-1 flex items-center justify-end gap-1.5 text-[10px] text-[#667781]">
+                              <span>{formatWaClock(m.createdAt)}</span>
+                              {m.direction === 'outbound' &&
+                                (m.status === 'read' ? (
+                                  <CheckCheck className="w-3.5 h-3.5 text-[#53bdeb]" />
+                                ) : m.status === 'delivered' ? (
+                                  <CheckCheck className="w-3.5 h-3.5 text-[#8696a0]" />
+                                ) : m.status === 'failed' ? (
+                                  <span className="text-red-600 font-medium inline-flex items-center gap-1">
+                                    Falhou
+                                    {m.messageType === 'text' && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleResendMessage(m.text)}
+                                        className="inline-flex items-center gap-0.5 underline font-semibold"
+                                      >
+                                        <RotateCcw className="w-2.5 h-2.5" />
+                                        Reenviar
+                                      </button>
+                                    )}
+                                  </span>
+                                ) : (
+                                  <Check className="w-3.5 h-3.5 text-[#8696a0]" />
+                                ))}
+                            </div>
                           </div>
-                        )}
-                        <div className="mt-1 flex items-center justify-end gap-1.5 text-[10px] text-[#667781]">
-                          <span>{formatWaTime(m.createdAt)}</span>
-                          {m.direction === 'outbound' &&
-                            (m.status === 'read' ? (
-                              <CheckCheck className="w-3.5 h-3.5 text-[#53bdeb]" />
-                            ) : m.status === 'delivered' ? (
-                              <CheckCheck className="w-3.5 h-3.5 text-[#8696a0]" />
-                            ) : m.status === 'failed' ? (
-                              <span className="text-red-600 font-medium inline-flex items-center gap-1">
-                                Falhou
-                                {m.messageType === 'text' && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleResendMessage(m.text)}
-                                    className="inline-flex items-center gap-0.5 underline font-semibold"
-                                  >
-                                    <RotateCcw className="w-2.5 h-2.5" />
-                                    Reenviar
-                                  </button>
-                                )}
-                              </span>
-                            ) : (
-                              <Check className="w-3.5 h-3.5 text-[#8696a0]" />
-                            ))}
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                   <div ref={chatBottomRef} />
                 </div>
 
                 {/* Respostas rápidas */}
-                <div className="px-3 pt-2 pb-1 bg-[#f0f2f5] border-t border-[#e2e6e9] flex flex-wrap gap-1.5">
+                <div className="px-3 pt-2 pb-1 bg-[#f0f2f5] border-t border-[#e2e6e9] flex flex-wrap gap-1.5 shrink-0">
                   {QUICK_REPLIES.map((qr) => (
                     <button
                       key={qr.label}
@@ -1084,7 +1149,7 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
 
                 <form
                   onSubmit={handleSendManualReply}
-                  className="px-3 py-2.5 flex items-center gap-2 bg-[#f0f2f5]"
+                  className="px-3 py-2.5 flex items-center gap-2 bg-[#f0f2f5] shrink-0"
                 >
                   <input
                     ref={fileInputRef}
@@ -1113,7 +1178,7 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                     }
                     className="flex-1 px-4 py-2 text-sm bg-white border border-transparent rounded-full focus:outline-none focus:ring-1 focus:ring-[#008069]"
                   />
-                  {replyText.trim() ? (
+                  {replyText.trim() && !isRecording ? (
                     <button
                       type="submit"
                       disabled={sendingReply}
@@ -1146,29 +1211,43 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
 
       {/* SUB-ABA 2: SIMULADOR DE TESTES IA */}
       {subTab === 'simulator' && (
-        <div className="bg-white rounded-md border border-[#e2e3e3] p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-base font-semibold text-[#171a20]">
-                Simulador do Agente WhatsApp
-              </h3>
-              <p className="text-xs text-[#5c5e62]">
-                Teste perguntas sobre preços, domínios (.co.mz), hospedagem, criação de sites e geração de links de checkout em tempo real.
-              </p>
+        <div className="bg-white rounded-md border border-[#d1d7db] overflow-hidden">
+          <div className="px-4 py-3 bg-[#f0f2f5] border-b border-[#d1d7db] flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-full bg-[#008069] text-white flex items-center justify-center shrink-0">
+                <Bot className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm font-semibold text-[#111b21] truncate">
+                  Simulador do Agente WhatsApp
+                </h3>
+                <p className="text-[11px] text-[#667781] truncate">
+                  Teste perguntas sobre preços, domínios (.co.mz), hospedagem, sites e checkout em tempo real.
+                </p>
+              </div>
             </div>
             <button
               type="button"
               onClick={() => setSimHistory([])}
-              className="text-xs text-[#5c5e62] hover:text-[#171a20] underline"
+              className="text-xs font-medium text-[#54656f] hover:text-[#111b21] px-3 py-1.5 rounded-full hover:bg-[#dfe5e7] shrink-0"
             >
               Limpar conversa
             </button>
           </div>
 
-          <div className="border border-[#e5e5e5] rounded-xl bg-[#f6f7f9] p-4 min-h-[320px] max-h-[420px] overflow-y-auto space-y-3">
+          <div
+            className="px-4 sm:px-8 py-4 min-h-[340px] max-h-[440px] overflow-y-auto space-y-2"
+            style={{
+              backgroundColor: '#efeae2',
+              backgroundImage: 'radial-gradient(rgba(11, 20, 26, 0.045) 1px, transparent 0)',
+              backgroundSize: '20px 20px',
+            }}
+          >
             {simHistory.length === 0 ? (
-              <div className="text-xs text-[#5c5e62] text-center py-12">
-                Experimente perguntar: &quot;Olá, quanto custa um domínio .co.mz e hospedagem para empresa?&quot;
+              <div className="flex justify-center py-12">
+                <span className="bg-white/95 text-[#54656f] text-xs px-4 py-2 rounded-lg shadow-sm text-center max-w-md">
+                  Experimente perguntar: &quot;Olá, quanto custa um domínio .co.mz e hospedagem para empresa?&quot;
+                </span>
               </div>
             ) : (
               simHistory.map((item, idx) => (
@@ -1177,15 +1256,20 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                   className={`flex ${item.role === 'user' ? 'justify-end' : 'justify-start'}`}
                 >
                   <div
-                    className={`max-w-[80%] rounded-md px-3.5 py-2.5 text-xs whitespace-pre-wrap ${
+                    className={`max-w-[78%] rounded-lg px-3 py-2 text-[13px] leading-snug whitespace-pre-wrap shadow-sm ${
                       item.role === 'user'
-                        ? 'bg-[#171a20] text-white'
-                        : 'bg-white border border-[#e2e3e3] text-[#171a20]'
+                        ? 'bg-[#d9fdd3] text-[#111b21] rounded-tr-none'
+                        : 'bg-white text-[#111b21] rounded-tl-none'
                     }`}
                   >
+                    {item.role === 'assistant' && (
+                      <div className="text-[10px] font-medium text-[#008069] mb-0.5">
+                        Agente IA
+                      </div>
+                    )}
                     {renderWhatsAppFormattedText(item.text)}
                     {item.meta && (
-                      <div className="mt-1.5 pt-1 border-t border-[#eeeeee] text-[10px] text-[#5c5e62]">
+                      <div className="mt-1.5 pt-1 border-t border-black/10 text-[10px] text-[#667781]">
                         {item.meta}
                       </div>
                     )}
@@ -1195,19 +1279,23 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
             )}
           </div>
 
-          <form onSubmit={handleSimulateSend} className="flex gap-2">
+          <form
+            onSubmit={handleSimulateSend}
+            className="px-3 py-2.5 bg-[#f0f2f5] border-t border-[#d1d7db] flex items-center gap-2"
+          >
             <input
               type="text"
               value={simInput}
               onChange={(e) => setSimInput(e.target.value)}
               placeholder="Simular mensagem de cliente no WhatsApp..."
-              className="flex-1 px-3 py-2 text-sm border border-[#d0d1d2] rounded-lg focus:outline-none focus:border-[#3e6ae1]"
+              className="flex-1 px-4 py-2 text-sm bg-white border border-transparent rounded-full focus:outline-none focus:ring-1 focus:ring-[#008069]"
             />
             <button
               type="submit"
               disabled={simLoading || !simInput.trim()}
-              className="px-4 py-2 bg-[#3e6ae1] text-white rounded-lg text-sm font-medium disabled:opacity-50"
+              className="px-4 py-2 bg-[#008069] hover:bg-[#017561] text-white rounded-full text-xs font-medium disabled:opacity-50 flex items-center gap-1.5"
             >
+              <Send className="w-3.5 h-3.5" />
               {simLoading ? 'A pensar...' : 'Testar'}
             </button>
           </form>
