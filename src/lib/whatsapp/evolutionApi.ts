@@ -205,26 +205,72 @@ export async function getEvolutionInstanceStatus(phoneNumber?: string): Promise<
       let connectData = connectRes.ok ? await connectRes.json().catch(() => ({})) : {};
       let pairingCode = connectData?.pairingCode || connectData?.qrcode?.pairingCode;
 
-      // Se a instância estava em modo QR em cache, reinicia e solicita o pairingCode com timeout maior
+      // Em Evolution API v2, se a instância já tiver entrado em modo QR (count > 0),
+      // ela só gera pairingCode após recriar a instância limpa preservando o webhook
       if (cleanNumber && !pairingCode) {
-        await fetch(`${baseUrl}/instance/restart/${encodeURIComponent(instance)}`, {
-          method: 'POST',
+        let savedWebhook: any = null;
+        try {
+          const whRes = await fetch(
+            `${baseUrl}/webhook/find/${encodeURIComponent(instance)}`,
+            { headers: { apikey: apiKey }, signal: AbortSignal.timeout(8000) }
+          );
+          if (whRes.ok) savedWebhook = await whRes.json().catch(() => null);
+        } catch {
+          // ignore
+        }
+
+        await fetch(`${baseUrl}/instance/delete/${encodeURIComponent(instance)}`, {
+          method: 'DELETE',
           headers: { apikey: apiKey },
           signal: AbortSignal.timeout(15000),
         }).catch(() => null);
 
-        await new Promise((r) => setTimeout(r, 2500));
+        await new Promise((r) => setTimeout(r, 1500));
 
-        connectRes = await fetch(
-          `${baseUrl}/instance/connect/${encodeURIComponent(instance)}?number=${encodeURIComponent(cleanNumber)}`,
-          {
-            headers: { apikey: apiKey },
-            signal: AbortSignal.timeout(60000),
+        const createPayload: Record<string, any> = {
+          instanceName: instance,
+          integration: 'WHATSAPP-BAILEYS',
+          qrcode: true,
+          number: cleanNumber,
+        };
+        if (savedWebhook?.url) {
+          createPayload.webhook = {
+            url: savedWebhook.url,
+            byEvents: Boolean(savedWebhook.webhookByEvents),
+            base64: Boolean(savedWebhook.webhookBase64),
+            events: Array.isArray(savedWebhook.events)
+              ? savedWebhook.events
+              : ['MESSAGES_UPSERT'],
+          };
+        }
+
+        const createRes = await fetch(`${baseUrl}/instance/create`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', apikey: apiKey },
+          body: JSON.stringify(createPayload),
+          signal: AbortSignal.timeout(30000),
+        }).catch(() => null);
+
+        if (createRes?.ok) {
+          const createData = await createRes.json().catch(() => ({}));
+          pairingCode = createData?.qrcode?.pairingCode || createData?.pairingCode;
+          if (createData?.qrcode?.base64) {
+            connectData = createData.qrcode;
           }
-        );
-        if (connectRes.ok) {
-          connectData = await connectRes.json().catch(() => ({}));
-          pairingCode = connectData?.pairingCode || connectData?.qrcode?.pairingCode;
+        }
+
+        if (!pairingCode) {
+          connectRes = await fetch(
+            `${baseUrl}/instance/connect/${encodeURIComponent(instance)}?number=${encodeURIComponent(cleanNumber)}`,
+            {
+              headers: { apikey: apiKey },
+              signal: AbortSignal.timeout(60000),
+            }
+          );
+          if (connectRes.ok) {
+            connectData = await connectRes.json().catch(() => ({}));
+            pairingCode = connectData?.pairingCode || connectData?.qrcode?.pairingCode;
+          }
         }
       }
 
