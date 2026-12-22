@@ -143,11 +143,13 @@ export async function getEvolutionInstanceStatus(
   connectedPhone?: string;
   profileName?: string;
   counts?: { contacts: number; chats: number; messages: number };
+  debugSteps?: string[];
   error?: string;
 }> {
   const { baseUrl, apiKey, instance, isConfigured } = getEvolutionCredentials();
+  const debugSteps: string[] = [];
   if (!isConfigured) {
-    return { configured: false, state: 'unconfigured' };
+    return { configured: false, state: 'unconfigured', debugSteps: ['missing_env_vars'] };
   }
 
   try {
@@ -158,6 +160,7 @@ export async function getEvolutionInstanceStatus(
         signal: AbortSignal.timeout(25000),
       }
     );
+    debugSteps.push(`connectionState:http_${stateRes.status}`);
 
     if (stateRes.ok) {
       const stateData = await stateRes.json();
@@ -218,108 +221,95 @@ export async function getEvolutionInstanceStatus(
         `${baseUrl}/instance/connect/${encodeURIComponent(instance)}${connectQuery}`,
         {
           headers: { apikey: apiKey },
-          signal: AbortSignal.timeout(cleanNumber ? 60000 : 25000),
+          signal: AbortSignal.timeout(cleanNumber ? 35000 : 25000),
         }
       );
 
       let connectData = connectRes.ok ? await connectRes.json().catch(() => ({})) : {};
-      let pairingCode = connectData?.pairingCode || connectData?.qrcode?.pairingCode;
+      let pairingCode = connectData?.pairingCode || connectData?.qrcode?.pairingCode || '';
+      debugSteps.push(
+        `connect#1:http_${connectRes.status},count=${connectData?.count ?? 'na'},pairing=${pairingCode ? 'ok' : 'null'},qr=${connectData?.base64 ? 'yes' : 'no'}`
+      );
 
-      // Em Evolution API v2, se a instância já tiver entrado em modo QR (count > 0),
-      // ela só gera pairingCode após recriar a instância limpa preservando o webhook
+      // Fluxo comprovado na Evolution API v2 (preserva histórico/mensagens!):
+      // 1) Se vier pairingCode null (ex.: sessão QR ou conflito 401), faz DELETE /instance/logout
+      // 2) Chama /instance/connect?number= até 3x (a 1ª inicializa o socket com count:1/null, a 2ª/3ª devolve o código de 8 dígitos)
       if (cleanNumber && !pairingCode) {
-        let savedWebhook: any = null;
-        try {
-          const whRes = await fetch(
-            `${baseUrl}/webhook/find/${encodeURIComponent(instance)}`,
-            { headers: { apikey: apiKey }, signal: AbortSignal.timeout(8000) }
-          );
-          if (whRes.ok) savedWebhook = await whRes.json().catch(() => null);
-        } catch {
-          // ignore
-        }
-
-        await fetch(`${baseUrl}/instance/delete/${encodeURIComponent(instance)}`, {
-          method: 'DELETE',
-          headers: { apikey: apiKey },
-          signal: AbortSignal.timeout(15000),
-        }).catch(() => null);
-
-        await new Promise((r) => setTimeout(r, 1500));
-
-        const createPayload: Record<string, any> = {
-          instanceName: instance,
-          integration: 'WHATSAPP-BAILEYS',
-          qrcode: true,
-          number: cleanNumber,
-        };
-        if (savedWebhook?.url) {
-          createPayload.webhook = {
-            url: savedWebhook.url,
-            byEvents: Boolean(savedWebhook.webhookByEvents),
-            base64: Boolean(savedWebhook.webhookBase64),
-            events: Array.isArray(savedWebhook.events)
-              ? savedWebhook.events
-              : ['MESSAGES_UPSERT'],
-          };
-        }
-
-        const createRes = await fetch(`${baseUrl}/instance/create`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', apikey: apiKey },
-          body: JSON.stringify(createPayload),
-          signal: AbortSignal.timeout(30000),
-        }).catch(() => null);
-
-        if (createRes?.ok) {
-          const createData = await createRes.json().catch(() => ({}));
-          pairingCode = createData?.qrcode?.pairingCode || createData?.pairingCode;
-          if (createData?.qrcode?.base64) {
-            connectData = createData.qrcode;
+        const logoutRes = await fetch(
+          `${baseUrl}/instance/logout/${encodeURIComponent(instance)}`,
+          {
+            method: 'DELETE',
+            headers: { apikey: apiKey },
+            signal: AbortSignal.timeout(15000),
           }
+        ).catch((err: any) => {
+          debugSteps.push(`logout:err_${err?.name || 'fail'}`);
+          return null;
+        });
+        if (logoutRes) {
+          debugSteps.push(`logout:http_${logoutRes.status}`);
         }
 
-        // A 1ª chamada inicializa o socket Baileys (count: 1, pairingCode: null);
-        // uma 2ª chamada logo após devolve o código de 8 dígitos!
-        for (let attempt = 0; attempt < 2 && !pairingCode; attempt++) {
-          if (attempt > 0) {
-            await new Promise((r) => setTimeout(r, 1500));
-          }
-          connectRes = await fetch(
-            `${baseUrl}/instance/connect/${encodeURIComponent(instance)}?number=${encodeURIComponent(cleanNumber)}`,
-            {
-              headers: { apikey: apiKey },
-              signal: AbortSignal.timeout(60000),
+        for (let attempt = 1; attempt <= 3 && !pairingCode; attempt++) {
+          await new Promise((r) => setTimeout(r, 2000));
+          try {
+            connectRes = await fetch(
+              `${baseUrl}/instance/connect/${encodeURIComponent(instance)}?number=${encodeURIComponent(cleanNumber)}`,
+              {
+                headers: { apikey: apiKey },
+                signal: AbortSignal.timeout(35000),
+              }
+            );
+            connectData = connectRes.ok ? await connectRes.json().catch(() => ({})) : {};
+            pairingCode = connectData?.pairingCode || connectData?.qrcode?.pairingCode || '';
+            debugSteps.push(
+              `retry#${attempt}:http_${connectRes.status},count=${connectData?.count ?? 'na'},pairing=${pairingCode ? 'ok' : 'null'},qr=${connectData?.base64 ? 'yes' : 'no'}`
+            );
+            if (!connectRes.ok && connectData?.message) {
+              debugSteps.push(`retry#${attempt}:msg=${String(connectData.message).slice(0, 80)}`);
             }
-          );
-          if (connectRes.ok) {
-            connectData = await connectRes.json().catch(() => ({}));
-            pairingCode = connectData?.pairingCode || connectData?.qrcode?.pairingCode;
+          } catch (err: any) {
+            debugSteps.push(`retry#${attempt}:err_${err?.name || 'fail'}`);
           }
+        }
+
+        if (!pairingCode) {
+          console.error('[WhatsApp Pairing] Falhou ao gerar pairingCode:', {
+            instance,
+            cleanNumber,
+            rawState,
+            debugSteps,
+          });
         }
       }
 
-      if (connectRes.ok) {
+      if (connectRes.ok || pairingCode || connectData?.base64) {
         return {
           configured: true,
           state: rawState === 'connecting' ? 'connecting' : 'close',
           qrcode: connectData?.base64 || connectData?.qrcode?.base64,
-          pairingCode,
+          pairingCode: pairingCode || undefined,
+          debugSteps,
         };
       }
 
       return {
         configured: true,
         state: rawState === 'connecting' ? 'connecting' : 'close',
+        debugSteps,
+        error: connectData?.message || `HTTP ${connectRes.status}`,
       };
     }
 
-    return { configured: true, state: 'error', error: `HTTP ${stateRes.status}` };
+    return { configured: true, state: 'error', error: `HTTP ${stateRes.status}`, debugSteps };
   } catch (err: any) {
+    debugSteps.push(`exception:${err?.name || 'fail'}:${err?.message || ''}`);
+    console.error('[WhatsApp Evolution] Exceção em getEvolutionInstanceStatus:', debugSteps);
     return {
       configured: true,
       state: 'error',
       error: err?.message || 'Não foi possível conectar à Evolution API.',
+      debugSteps,
     };
   }
 }

@@ -111,8 +111,10 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
     counts?: { contacts: number; chats: number; messages: number };
     instance?: string;
     managerUrl?: string;
+    debugSteps?: string[];
     error?: string;
   } | null>(null);
+  const [pairingDebug, setPairingDebug] = useState<string[]>([]);
   const [loadingQr, setLoadingQr] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
   const [pairingPhone, setPairingPhone] = useState('258848335618');
@@ -221,10 +223,14 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
       if (res.ok) {
         setEvoStatus(data);
         if (data.provider) setActiveProvider(data.provider);
+        if (withNumber) {
+          setPairingDebug(Array.isArray(data.debugSteps) ? data.debugSteps : []);
+          console.info('[WhatsApp Pairing Logs]', data.debugSteps, data);
+        }
         if (withNumber && data.state !== 'open' && !data.pairingCode) {
           onToast({
             message:
-              'A Evolution API não devolveu o código de 8 dígitos. Tente clicar novamente ou use o QR Code acima.',
+              'A Evolution API não devolveu o código de 8 dígitos. Veja os logs abaixo do botão.',
             type: 'error',
           });
         }
@@ -634,9 +640,9 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                     : '/api/webhooks/whatsapp'}
                 </code>
               </span>
-              {activeProvider === 'evolution' && evoStatus?.managerUrl && (
+              {activeProvider === 'evolution' && (
                 <a
-                  href={evoStatus.managerUrl}
+                  href={evoStatus?.managerUrl || 'https://wehosthere-evolution.onrender.com/manager'}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-[11px] font-medium text-[#3e6ae1] hover:text-[#3457b2] hover:underline"
@@ -1150,17 +1156,15 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              {evoStatus?.managerUrl && (
-                <a
-                  href={evoStatus.managerUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-4 py-2 rounded text-xs font-medium bg-[#171a20] hover:bg-[#2a2e36] text-white flex items-center gap-1.5"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  Abrir Evolution
-                </a>
-              )}
+              <a
+                href={evoStatus?.managerUrl || 'https://wehosthere-evolution.onrender.com/manager'}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-4 py-2 rounded text-xs font-medium bg-[#171a20] hover:bg-[#2a2e36] text-white flex items-center gap-1.5"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                Abrir Evolution
+              </a>
               <button
                 type="button"
                 onClick={() => loadEvolutionStatus()}
@@ -1259,6 +1263,19 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                     <span className="text-xl font-mono font-semibold tracking-widest text-[#171a20]">
                       {evoStatus.pairingCode}
                     </span>
+                  </div>
+                )}
+                {pairingDebug.length > 0 && !evoStatus.pairingCode && (
+                  <div className="p-3 bg-white border border-[#e2e3e3] rounded text-[11px] font-mono text-[#5c5e62] space-y-1">
+                    <p className="font-sans font-semibold text-[#171a20]">
+                      Logs de captura (Evolution API):
+                    </p>
+                    {pairingDebug.map((step, i) => (
+                      <div key={i}>{step}</div>
+                    ))}
+                    {evoStatus.error && (
+                      <div className="text-red-600">erro: {evoStatus.error}</div>
+                    )}
                   </div>
                 )}
               </div>
