@@ -170,29 +170,28 @@ export async function getEvolutionInstanceStatus(phoneNumber?: string): Promise<
         `${baseUrl}/instance/connect/${encodeURIComponent(instance)}${connectQuery}`,
         {
           headers: { apikey: apiKey },
-          signal: AbortSignal.timeout(25000),
+          signal: AbortSignal.timeout(cleanNumber ? 60000 : 25000),
         }
       );
 
       let connectData = connectRes.ok ? await connectRes.json().catch(() => ({})) : {};
       let pairingCode = connectData?.pairingCode || connectData?.qrcode?.pairingCode;
 
-      // Em Evolution API v2, se a instância já estiver em modo 'connecting' (QR Code),
-      // o Baileys só gera o pairingCode após fazer logout da sessão pendente e reconectar com ?number=
+      // Se a instância estava em modo QR em cache, reinicia e solicita o pairingCode com timeout maior
       if (cleanNumber && !pairingCode) {
-        await fetch(`${baseUrl}/instance/logout/${encodeURIComponent(instance)}`, {
-          method: 'DELETE',
+        await fetch(`${baseUrl}/instance/restart/${encodeURIComponent(instance)}`, {
+          method: 'POST',
           headers: { apikey: apiKey },
-          signal: AbortSignal.timeout(10000),
+          signal: AbortSignal.timeout(15000),
         }).catch(() => null);
 
-        await new Promise((r) => setTimeout(r, 1200));
+        await new Promise((r) => setTimeout(r, 2500));
 
         connectRes = await fetch(
           `${baseUrl}/instance/connect/${encodeURIComponent(instance)}?number=${encodeURIComponent(cleanNumber)}`,
           {
             headers: { apikey: apiKey },
-            signal: AbortSignal.timeout(25000),
+            signal: AbortSignal.timeout(60000),
           }
         );
         if (connectRes.ok) {
