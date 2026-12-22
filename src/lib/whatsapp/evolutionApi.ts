@@ -259,7 +259,12 @@ export async function getEvolutionInstanceStatus(phoneNumber?: string): Promise<
           }
         }
 
-        if (!pairingCode) {
+        // A 1ª chamada inicializa o socket Baileys (count: 1, pairingCode: null);
+        // uma 2ª chamada logo após devolve o código de 8 dígitos!
+        for (let attempt = 0; attempt < 2 && !pairingCode; attempt++) {
+          if (attempt > 0) {
+            await new Promise((r) => setTimeout(r, 1500));
+          }
           connectRes = await fetch(
             `${baseUrl}/instance/connect/${encodeURIComponent(instance)}?number=${encodeURIComponent(cleanNumber)}`,
             {
