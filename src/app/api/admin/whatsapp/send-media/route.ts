@@ -38,11 +38,13 @@ export async function POST(req: NextRequest) {
     let msgType: 'image' | 'document' | 'audio' = 'document';
     let displayText = '';
 
+    const targetJid = String((conversation.metadata as any)?.remoteJid || conversation.phone);
+
     if (mediatype === 'audio') {
       msgType = 'audio';
       displayText = '[Áudio enviado pelo atendente]';
       sendRes = await sendEvolutionAudioMessage({
-        to: conversation.phone,
+        to: targetJid,
         audio: cleanBase64,
       });
     } else {
@@ -53,7 +55,7 @@ export async function POST(req: NextRequest) {
         ? '[Imagem enviada]'
         : `[Documento: ${fileName || 'arquivo'}]`;
       sendRes = await sendEvolutionMediaMessage({
-        to: conversation.phone,
+        to: targetJid,
         mediatype: mediatype === 'image' ? 'image' : 'document',
         mimetype: mimetype || 'application/octet-stream',
         media: cleanBase64,

@@ -342,8 +342,8 @@ export async function sendEvolutionMediaMessage(params: {
   fileName?: string;
 }): Promise<{ success: boolean; waMessageId?: string; error?: string }> {
   const { baseUrl, apiKey, instance, isConfigured } = getEvolutionCredentials();
-  const cleanPhone = normalizeWhatsAppPhone(params.to);
-  if (!cleanPhone) return { success: false, error: 'Número inválido.' };
+  const target = params.to.includes('@') ? params.to.trim() : normalizeWhatsAppPhone(params.to);
+  if (!target) return { success: false, error: 'Número inválido.' };
   if (!isConfigured) return { success: false, error: 'Evolution API não configurada.' };
 
   try {
@@ -351,7 +351,7 @@ export async function sendEvolutionMediaMessage(params: {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: apiKey },
       body: JSON.stringify({
-        number: cleanPhone,
+        number: target,
         mediatype: params.mediatype,
         mimetype: params.mimetype,
         media: params.media,
@@ -375,8 +375,8 @@ export async function sendEvolutionAudioMessage(params: {
   audio: string; // URL pública ou base64 puro
 }): Promise<{ success: boolean; waMessageId?: string; error?: string }> {
   const { baseUrl, apiKey, instance, isConfigured } = getEvolutionCredentials();
-  const cleanPhone = normalizeWhatsAppPhone(params.to);
-  if (!cleanPhone) return { success: false, error: 'Número inválido.' };
+  const target = params.to.includes('@') ? params.to.trim() : normalizeWhatsAppPhone(params.to);
+  if (!target) return { success: false, error: 'Número inválido.' };
   if (!isConfigured) return { success: false, error: 'Evolution API não configurada.' };
 
   try {
@@ -386,7 +386,7 @@ export async function sendEvolutionAudioMessage(params: {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', apikey: apiKey },
         body: JSON.stringify({
-          number: cleanPhone,
+          number: target,
           audio: params.audio,
         }),
         signal: AbortSignal.timeout(25000),

@@ -28,7 +28,8 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanText = String(text).trim();
-    const sendRes = await sendWhatsAppMessageUnified(conversation.phone, cleanText);
+    const targetJid = String((conversation.metadata as any)?.remoteJid || conversation.phone);
+    const sendRes = await sendWhatsAppMessageUnified(targetJid, cleanText);
 
     const savedMsg = await WhatsAppMessage.create({
       conversationId: conversation._id,
