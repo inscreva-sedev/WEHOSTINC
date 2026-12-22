@@ -22,6 +22,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     provider: getActiveWhatsAppProvider(),
     instance: evoCreds.instance,
+    managerUrl: evoCreds.baseUrl ? `${evoCreds.baseUrl}/manager` : '',
     ...evoStatus,
   });
 }

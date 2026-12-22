@@ -17,6 +17,7 @@ import {
   Square,
   Download,
   Image as ImageIcon,
+  ExternalLink,
 } from 'lucide-react';
 
 interface ConversationItem {
@@ -87,6 +88,7 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
     profileName?: string;
     counts?: { contacts: number; chats: number; messages: number };
     instance?: string;
+    managerUrl?: string;
     error?: string;
   } | null>(null);
   const [loadingQr, setLoadingQr] = useState(false);
@@ -536,13 +538,26 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                   : 'Meta WhatsApp Cloud API conectada'
                 : 'Credenciais WhatsApp pendentes (.env)'}
             </p>
-            <p className="text-xs text-[#5c5e62] mt-0.5">
-              Webhook:{' '}
-              <code className="bg-[#f4f4f4] text-[#171a20] px-2 py-0.5 rounded text-[11px]">
-                {activeProvider === 'evolution'
-                  ? '/api/webhooks/whatsapp-evolution'
-                  : '/api/webhooks/whatsapp'}
-              </code>
+            <p className="text-xs text-[#5c5e62] mt-0.5 flex flex-wrap items-center gap-2">
+              <span>
+                Webhook:{' '}
+                <code className="bg-[#f4f4f4] text-[#171a20] px-2 py-0.5 rounded text-[11px]">
+                  {activeProvider === 'evolution'
+                    ? '/api/webhooks/whatsapp-evolution'
+                    : '/api/webhooks/whatsapp'}
+                </code>
+              </span>
+              {activeProvider === 'evolution' && evoStatus?.managerUrl && (
+                <a
+                  href={evoStatus.managerUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#3e6ae1] hover:text-[#3457b2] hover:underline"
+                >
+                  Abrir Evolution Manager
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
               {!isConfigured &&
                 ' — Configure EVOLUTION_API_URL + EVOLUTION_API_KEY ou WHATSAPP_ACCESS_TOKEN.'}
             </p>
@@ -948,15 +963,28 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                 Escaneie com o seu WhatsApp Business em Aparelhos Conectados. Se responder manualmente pelo telemóvel, o bot pausa automaticamente naquela conversa.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => loadEvolutionStatus()}
-              disabled={loadingQr}
-              className="px-4 py-2 rounded text-xs font-medium bg-[#f4f4f4] hover:bg-[#e9e9ea] text-[#171a20] flex items-center gap-1.5"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loadingQr ? 'animate-spin' : ''}`} />
-              Atualizar
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              {evoStatus?.managerUrl && (
+                <a
+                  href={evoStatus.managerUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-2 rounded text-xs font-medium bg-[#171a20] hover:bg-[#2a2e36] text-white flex items-center gap-1.5"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  Abrir Evolution
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={() => loadEvolutionStatus()}
+                disabled={loadingQr}
+                className="px-4 py-2 rounded text-xs font-medium bg-[#f4f4f4] hover:bg-[#e9e9ea] text-[#171a20] flex items-center gap-1.5"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingQr ? 'animate-spin' : ''}`} />
+                Atualizar
+              </button>
+            </div>
           </div>
 
           {!evoStatus?.configured ? (
