@@ -132,7 +132,7 @@ export async function downloadEvolutionMediaBase64(
   }
 }
 
-export async function getEvolutionInstanceStatus(): Promise<{
+export async function getEvolutionInstanceStatus(phoneNumber?: string): Promise<{
   configured: boolean;
   state: 'open' | 'connecting' | 'close' | 'unconfigured' | 'error';
   qrcode?: string;
@@ -163,9 +163,11 @@ export async function getEvolutionInstanceStatus(): Promise<{
         return { configured: true, state: 'open' };
       }
 
-      // Se não está conectado, tenta obter o QR Code
+      // Se não está conectado, tenta obter o QR Code (ou Código de Pareamento por número)
+      const cleanNumber = normalizeWhatsAppPhone(phoneNumber || '');
+      const connectQuery = cleanNumber ? `?number=${encodeURIComponent(cleanNumber)}` : '';
       const connectRes = await fetch(
-        `${baseUrl}/instance/connect/${encodeURIComponent(instance)}`,
+        `${baseUrl}/instance/connect/${encodeURIComponent(instance)}${connectQuery}`,
         {
           headers: { apikey: apiKey },
           signal: AbortSignal.timeout(25000),

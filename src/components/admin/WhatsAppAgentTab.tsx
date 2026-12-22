@@ -79,6 +79,7 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
     error?: string;
   } | null>(null);
   const [loadingQr, setLoadingQr] = useState(false);
+  const [pairingPhone, setPairingPhone] = useState('258848335618');
 
   // Inbox state
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
@@ -149,10 +150,11 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
     }
   };
 
-  const loadEvolutionStatus = async () => {
+  const loadEvolutionStatus = async (withNumber?: string) => {
     setLoadingQr(true);
     try {
-      const res = await fetch('/api/admin/whatsapp/evolution');
+      const qs = withNumber ? `?number=${encodeURIComponent(withNumber.replace(/\D/g, ''))}` : '';
+      const res = await fetch(`/api/admin/whatsapp/evolution${qs}`);
       const data = await res.json();
       if (res.ok) {
         setEvoStatus(data);
@@ -636,7 +638,7 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
             </div>
             <button
               type="button"
-              onClick={loadEvolutionStatus}
+              onClick={() => loadEvolutionStatus()}
               disabled={loadingQr}
               className="px-4 py-2 rounded text-xs font-medium bg-[#f4f4f4] hover:bg-[#e9e9ea] text-[#171a20] flex items-center gap-1.5"
             >
@@ -667,30 +669,68 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                 </p>
               </div>
             </div>
-          ) : evoStatus.qrcode ? (
-            <div className="flex flex-col items-center justify-center p-6 border border-[#e5e5e5] rounded-xl bg-[#fafafa] space-y-3">
-              <img
-                src={
-                  evoStatus.qrcode.startsWith('data:')
-                    ? evoStatus.qrcode
-                    : `data:image/png;base64,${evoStatus.qrcode}`
-                }
-                alt="QR Code WhatsApp"
-                className="w-60 h-60 rounded-lg border border-[#e5e5e5] bg-white p-2"
-              />
-              <p className="text-xs text-[#393c41] text-center">
-                Abra o <strong>WhatsApp Business</strong> no telemóvel → <strong>Aparelhos conectados</strong> → <strong>Conectar aparelho</strong> e aponte a câmara.
-              </p>
-              {evoStatus.pairingCode && (
-                <p className="text-xs font-mono bg-white px-3 py-1.5 rounded border border-[#e5e5e5]">
-                  Código de pareamento: <strong>{evoStatus.pairingCode}</strong>
-                </p>
-              )}
-            </div>
           ) : (
-            <div className="p-4 rounded-lg bg-[#f6f7f9] text-xs text-[#5c5e62]">
-              Estado atual: <strong>{evoStatus.state}</strong>
-              {evoStatus.error ? ` — ${evoStatus.error}` : ''}
+            <div className="space-y-4">
+              {evoStatus.qrcode && (
+                <div className="flex flex-col items-center justify-center p-6 border border-[#e2e3e3] rounded-md bg-[#fafafa] space-y-3">
+                  <img
+                    src={
+                      evoStatus.qrcode.startsWith('data:')
+                        ? evoStatus.qrcode
+                        : `data:image/png;base64,${evoStatus.qrcode}`
+                    }
+                    alt="QR Code WhatsApp"
+                    className="w-60 h-60 rounded border border-[#e2e3e3] bg-white p-2"
+                  />
+                  <p className="text-xs text-[#393c41] text-center">
+                    Abra o <strong>WhatsApp Business</strong> no telemóvel → <strong>Aparelhos conectados</strong> → <strong>Conectar aparelho</strong> e aponte a câmara.
+                  </p>
+                </div>
+              )}
+
+              {/* Conectar por Código de Número (sem precisar de câmara) */}
+              <div className="p-5 border border-[#e2e3e3] rounded-md bg-[#f4f4f4] space-y-3">
+                <div>
+                  <p className="text-sm font-medium text-[#171a20]">
+                    Ou conectar com número de telefone (sem QR Code)
+                  </p>
+                  <p className="text-xs text-[#5c5e62]">
+                    Ideal se estiver a usar o mesmo telemóvel: gera um código de 8 dígitos para digitar em Aparelhos conectados → Conectar com número de telefone.
+                  </p>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    value={pairingPhone}
+                    onChange={(e) => setPairingPhone(e.target.value)}
+                    placeholder="Ex: 258848335618"
+                    className="flex-1 px-3 py-2 text-sm bg-white border border-[#d0d1d2] rounded focus:outline-none focus:border-[#171a20]"
+                  />
+                  <button
+                    type="button"
+                    disabled={loadingQr || !pairingPhone.trim()}
+                    onClick={() => loadEvolutionStatus(pairingPhone)}
+                    className="px-4 py-2 bg-[#3e6ae1] text-white rounded text-xs font-medium hover:bg-[#3457b2] disabled:opacity-50"
+                  >
+                    {loadingQr ? 'A gerar código...' : 'Gerar Código'}
+                  </button>
+                </div>
+                {evoStatus.pairingCode && (
+                  <div className="p-3 bg-white border border-[#e2e3e3] rounded text-center">
+                    <span className="text-xs text-[#5c5e62] block">Código de pareamento:</span>
+                    <span className="text-xl font-mono font-semibold tracking-widest text-[#171a20]">
+                      {evoStatus.pairingCode}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {!evoStatus.qrcode && !evoStatus.pairingCode && (
+                <div className="p-4 rounded bg-[#f4f4f4] text-xs text-[#5c5e62]">
+                  Estado atual: <strong>{evoStatus.state}</strong>
+                  {evoStatus.error ? ` — ${evoStatus.error}` : ''}
+                </div>
+              )}
             </div>
           )}
         </div>

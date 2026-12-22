@@ -12,7 +12,10 @@ export async function GET(req: NextRequest) {
   const { error } = await requireAdmin(req);
   if (error) return error;
 
-  const evoStatus = await getEvolutionInstanceStatus();
+  const { searchParams } = new URL(req.url);
+  const phoneNumber = searchParams.get('number') || undefined;
+
+  const evoStatus = await getEvolutionInstanceStatus(phoneNumber);
   const evoCreds = getEvolutionCredentials();
 
   return NextResponse.json({
