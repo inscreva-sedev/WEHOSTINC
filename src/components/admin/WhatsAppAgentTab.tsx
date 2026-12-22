@@ -24,6 +24,8 @@ import {
   Check,
   CheckCheck,
   FileText,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 
 function getInitials(name: string, phone: string): string {
@@ -201,6 +203,7 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
   const [inboxSearch, setInboxSearch] = useState('');
   const [inboxFilter, setInboxFilter] = useState<'all' | 'bot' | 'human' | 'unread'>('all');
   const [deletingConv, setDeletingConv] = useState(false);
+  const [isMaximized, setIsMaximized] = useState(false);
   const chatBottomRef = useRef<HTMLDivElement | null>(null);
 
   // Simulator state
@@ -379,6 +382,20 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
   useEffect(() => {
     chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length, selectedId]);
+
+  useEffect(() => {
+    if (!isMaximized || subTab !== 'inbox') return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsMaximized(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isMaximized, subTab]);
 
   // Atualização em tempo real na Inbox (polling silencioso a cada 4s enquanto a aba estiver visível)
   useEffect(() => {
@@ -812,9 +829,19 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
 
       {/* SUB-ABA 1: INBOX DE CONVERSAS */}
       {subTab === 'inbox' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-0 bg-white rounded-md border border-[#d1d7db] overflow-hidden lg:h-[640px] min-h-[540px]">
+        <div
+          className={
+            isMaximized
+              ? 'fixed inset-0 z-[100] grid grid-cols-1 grid-rows-[auto_1fr] lg:grid-rows-1 lg:grid-cols-[380px_1fr] gap-0 bg-white w-screen h-[100dvh] overflow-hidden'
+              : 'grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-0 bg-white rounded-md border border-[#d1d7db] overflow-hidden lg:h-[640px] min-h-[540px]'
+          }
+        >
           {/* Lista de Conversas */}
-          <div className="border-r border-[#d1d7db] flex flex-col min-h-0 max-h-[420px] lg:max-h-none bg-white">
+          <div
+            className={`border-r border-[#d1d7db] flex flex-col min-h-0 bg-white ${
+              isMaximized ? 'max-h-[40vh] lg:max-h-none' : 'max-h-[420px] lg:max-h-none'
+            }`}
+          >
             <div className="px-3 py-2.5 border-b border-[#d1d7db] flex items-center justify-between bg-[#f0f2f5] shrink-0">
               <span className="text-[13px] font-semibold text-[#111b21]">
                 Conversas
@@ -837,6 +864,19 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                   title="Atualizar"
                 >
                   <RefreshCw className={`w-4 h-4 ${loadingInbox ? 'animate-spin' : ''}`} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsMaximized((prev) => !prev)}
+                  className="p-1.5 rounded-full hover:bg-[#dfe5e7] text-[#54656f]"
+                  title={isMaximized ? 'Minimizar (Esc)' : 'Maximizar tela cheia'}
+                  aria-label={isMaximized ? 'Minimizar tela cheia' : 'Maximizar tela cheia'}
+                >
+                  {isMaximized ? (
+                    <Minimize2 className="w-4 h-4" />
+                  ) : (
+                    <Maximize2 className="w-4 h-4" />
+                  )}
                 </button>
               </div>
             </div>
@@ -956,7 +996,11 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
           </div>
 
           {/* Janela de Chat (estilo WhatsApp Web) */}
-          <div className="lg:col-span-2 flex flex-col min-h-[480px] lg:min-h-0 bg-[#efeae2]">
+          <div
+            className={`flex flex-col flex-1 bg-[#efeae2] ${
+              isMaximized ? 'min-h-0' : 'min-h-[480px] lg:min-h-0'
+            }`}
+          >
             {!activeConv ? (
               <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-[#f0f2f5] border-b-[6px] border-[#25d366]">
                 <MessageCircle className="w-12 h-12 text-[#8696a0] mb-3" />
@@ -1010,6 +1054,19 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                         Ativar Bot IA
                       </button>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => setIsMaximized((prev) => !prev)}
+                      title={isMaximized ? 'Minimizar (Esc)' : 'Maximizar tela cheia'}
+                      aria-label={isMaximized ? 'Minimizar tela cheia' : 'Maximizar tela cheia'}
+                      className="p-2 rounded-full hover:bg-[#dfe5e7] text-[#54656f]"
+                    >
+                      {isMaximized ? (
+                        <Minimize2 className="w-4 h-4" />
+                      ) : (
+                        <Maximize2 className="w-4 h-4" />
+                      )}
+                    </button>
                     <button
                       type="button"
                       onClick={handleDeleteConversation}
