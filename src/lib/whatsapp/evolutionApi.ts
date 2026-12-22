@@ -168,42 +168,44 @@ export async function getEvolutionInstanceStatus(
         stateData?.instance?.state || stateData?.state || 'close'
       ).toLowerCase();
 
-      if (rawState === 'open') {
-        let connectedPhone = '';
-        let profileName = '';
-        let counts: { contacts: number; chats: number; messages: number } | undefined;
-        try {
-          const infoRes = await fetch(
-            `${baseUrl}/instance/fetchInstances?instanceName=${encodeURIComponent(instance)}`,
-            {
-              headers: { apikey: apiKey },
-              signal: AbortSignal.timeout(8000),
-            }
-          );
-          if (infoRes.ok) {
-            const infoData = await infoRes.json();
-            const list = Array.isArray(infoData) ? infoData : [infoData];
-            const found =
-              list.find((item: any) => (item?.name || item?.instance?.instanceName) === instance) ||
-              list[0];
-            const ownerJid = String(found?.ownerJid || found?.instance?.owner || '');
-            if (ownerJid) {
-              const digits = ownerJid.split('@')[0].split(':')[0].replace(/\D/g, '');
-              if (digits) connectedPhone = `+${digits}`;
-            }
-            profileName = String(found?.profileName || found?.instance?.profileName || '').trim();
-            if (found?._count) {
-              counts = {
-                contacts: Number(found._count.Contact || 0),
-                chats: Number(found._count.Chat || 0),
-                messages: Number(found._count.Message || 0),
-              };
-            }
+      // Busca sempre info da instância (número, perfil e contadores Contactos/Chats/Mensagens)
+      let connectedPhone = '';
+      let profileName = '';
+      let counts: { contacts: number; chats: number; messages: number } | undefined;
+      try {
+        const infoRes = await fetch(
+          `${baseUrl}/instance/fetchInstances?instanceName=${encodeURIComponent(instance)}`,
+          {
+            headers: { apikey: apiKey },
+            signal: AbortSignal.timeout(8000),
           }
-        } catch {
-          // ignore
+        );
+        if (infoRes.ok) {
+          const infoData = await infoRes.json();
+          const list = Array.isArray(infoData) ? infoData : [infoData];
+          const found =
+            list.find((item: any) => (item?.name || item?.instance?.instanceName) === instance) ||
+            list[0];
+          const ownerJid = String(found?.ownerJid || found?.instance?.owner || '');
+          if (ownerJid) {
+            const digits = ownerJid.split('@')[0].split(':')[0].replace(/\D/g, '');
+            if (digits) connectedPhone = `+${digits}`;
+          }
+          profileName = String(found?.profileName || found?.instance?.profileName || '').trim();
+          if (found?._count) {
+            counts = {
+              contacts: Number(found._count.Contact || 0),
+              chats: Number(found._count.Chat || 0),
+              messages: Number(found._count.Message || 0),
+            };
+          }
         }
-        return { configured: true, state: 'open', connectedPhone, profileName, counts };
+      } catch {
+        // ignore
+      }
+
+      if (rawState === 'open') {
+        return { configured: true, state: 'open', connectedPhone, profileName, counts, debugSteps };
       }
 
       // Checagem leve no carregamento do painel: evita iniciar sessão QR sem o admin pedir
@@ -211,6 +213,10 @@ export async function getEvolutionInstanceStatus(
         return {
           configured: true,
           state: rawState === 'connecting' ? 'connecting' : 'close',
+          connectedPhone,
+          profileName,
+          counts,
+          debugSteps,
         };
       }
 

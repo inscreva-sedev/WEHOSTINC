@@ -21,7 +21,34 @@ import {
   Search,
   Trash2,
   RotateCcw,
+  Check,
+  CheckCheck,
 } from 'lucide-react';
+
+function getInitials(name: string, phone: string): string {
+  const clean = (name || '').trim();
+  if (!clean || clean === 'Cliente WhatsApp' || /^\+?\d+$/.test(clean)) {
+    return phone ? phone.slice(-2) : 'WA';
+  }
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return clean.slice(0, 2).toUpperCase();
+}
+
+function formatWaTime(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const now = new Date();
+  const sameDay =
+    d.getDate() === now.getDate() &&
+    d.getMonth() === now.getMonth() &&
+    d.getFullYear() === now.getFullYear();
+  if (sameDay) {
+    return d.toLocaleTimeString('pt-MZ', { hour: '2-digit', minute: '2-digit' });
+  }
+  return d.toLocaleDateString('pt-MZ', { day: '2-digit', month: '2-digit' });
+}
 
 const QUICK_REPLIES: Array<{ label: string; text: string }> = [
   {
@@ -798,20 +825,20 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
               <div className="flex flex-wrap gap-1">
                 {(
                   [
-                    { id: 'all', label: 'Todas' },
+                    { id: 'all', label: 'Tudo' },
+                    { id: 'unread', label: 'Não lidas' },
                     { id: 'bot', label: 'Bot IA' },
                     { id: 'human', label: 'Humano' },
-                    { id: 'unread', label: 'Não lidas' },
                   ] as const
                 ).map((f) => (
                   <button
                     key={f.id}
                     type="button"
                     onClick={() => setInboxFilter(f.id)}
-                    className={`px-2 py-1 rounded text-[10px] font-medium transition-colors ${
+                    className={`px-3 py-1 rounded-full text-[11px] font-medium transition-colors ${
                       inboxFilter === f.id
-                        ? 'bg-[#171a20] text-white'
-                        : 'bg-[#f4f4f4] text-[#5c5e62] hover:bg-[#e9e9ea]'
+                        ? 'bg-[#d9fdd3] text-[#008069]'
+                        : 'bg-[#f0f2f5] text-[#54656f] hover:bg-[#e4e6e9]'
                     }`}
                   >
                     {f.label}
@@ -819,7 +846,7 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                 ))}
               </div>
             </div>
-            <div className="divide-y divide-[#f0f0f0] overflow-y-auto max-h-[500px]">
+            <div className="divide-y divide-[#f0f2f5] overflow-y-auto max-h-[520px] bg-white">
               {(() => {
                 const q = inboxSearch.trim().toLowerCase();
                 const filtered = conversations.filter((c) => {
@@ -835,7 +862,7 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                 });
                 if (filtered.length === 0) {
                   return (
-                    <div className="p-6 text-center text-xs text-[#5c5e62]">
+                    <div className="p-6 text-center text-xs text-[#667781]">
                       {conversations.length === 0
                         ? 'Nenhuma conversa recebida ainda. Use a aba "Testar Agente IA" para validar as respostas antes de ligar o número.'
                         : 'Nenhuma conversa corresponde ao filtro.'}
@@ -847,32 +874,51 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                     key={conv._id}
                     type="button"
                     onClick={() => loadConversationDetail(conv._id)}
-                    className={`w-full text-left p-3 hover:bg-[#f7f7f8] transition ${
-                      selectedId === conv._id ? 'bg-[#f0f4ff]' : ''
+                    className={`w-full text-left px-3 py-2.5 flex items-center gap-3 hover:bg-[#f5f6f6] transition ${
+                      selectedId === conv._id ? 'bg-[#f0f2f5]' : ''
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-[#171a20] truncate">
-                        {conv.contactName || `+${conv.phone}`}
-                      </span>
-                      <span
-                        className={`text-[10px] px-2 py-0.5 rounded font-medium ${
-                          conv.mode === 'bot'
-                            ? 'bg-[#f4f4f4] text-[#171a20]'
-                            : 'bg-[#3e6ae1]/10 text-[#3e6ae1]'
-                        }`}
-                      >
-                        {conv.mode === 'bot' ? 'Bot IA' : 'Humano'}
-                      </span>
+                    <div
+                      className={`w-11 h-11 rounded-full shrink-0 flex items-center justify-center text-xs font-semibold ${
+                        conv.mode === 'bot'
+                          ? 'bg-[#171a20] text-white'
+                          : 'bg-[#dfe5e7] text-[#54656f]'
+                      }`}
+                    >
+                      {getInitials(conv.contactName, conv.phone)}
                     </div>
-                    <p className="text-[11px] text-[#5c5e62] mt-0.5">+{conv.phone}</p>
-                    <div className="flex items-center justify-between gap-2 mt-1">
-                      <p className="text-xs text-[#393c41] truncate">{conv.lastMessageText}</p>
-                      {conv.unreadCount > 0 && (
-                        <span className="bg-[#3e6ae1] text-white text-[10px] font-semibold px-1.5 py-0.5 rounded-full">
-                          {conv.unreadCount}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[14px] font-medium text-[#111b21] truncate">
+                          {conv.contactName && conv.contactName !== 'Cliente WhatsApp'
+                            ? conv.contactName
+                            : `+${conv.phone}`}
                         </span>
-                      )}
+                        <span
+                          className={`text-[11px] shrink-0 ${
+                            conv.unreadCount > 0 ? 'text-[#1fa855] font-semibold' : 'text-[#667781]'
+                          }`}
+                        >
+                          {formatWaTime(conv.lastMessageAt)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 mt-0.5">
+                        <p className="text-[12px] text-[#667781] truncate">
+                          {conv.lastMessageText}
+                        </p>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {conv.mode === 'bot' && (
+                            <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#e7f8ef] text-[#008069] font-medium">
+                              IA
+                            </span>
+                          )}
+                          {conv.unreadCount > 0 && (
+                            <span className="bg-[#25d366] text-white text-[10px] font-semibold min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center">
+                              {conv.unreadCount}
+                            </span>
+                          )}
+                        </div>
+                      </div>
                     </div>
                   </button>
                 ));
@@ -880,43 +926,59 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
             </div>
           </div>
 
-          {/* Janela de Chat */}
-          <div className="lg:col-span-2 flex flex-col justify-between">
+          {/* Janela de Chat (estilo WhatsApp Web) */}
+          <div className="lg:col-span-2 flex flex-col justify-between bg-[#efeae2]">
             {!activeConv ? (
-              <div className="flex-1 flex items-center justify-center p-8 text-sm text-[#5c5e62]">
-                Selecione uma conversa à esquerda para visualizar o histórico e responder.
+              <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-[#f0f2f5] border-b-[6px] border-[#25d366]">
+                <MessageCircle className="w-12 h-12 text-[#8696a0] mb-3" />
+                <p className="text-base font-medium text-[#41525d]">WhatsApp WEHOSTHERE</p>
+                <p className="text-xs text-[#667781] mt-1 max-w-sm">
+                  Selecione uma conversa à esquerda para visualizar o histórico, assumir o atendimento ou devolver ao Agente de IA.
+                </p>
               </div>
             ) : (
               <>
-                <div className="p-3 border-b border-[#e5e5e5] flex flex-wrap items-center justify-between gap-2 bg-[#fafafa]">
-                  <div>
-                    <p className="text-sm font-semibold text-[#171a20]">
-                      {activeConv.contactName} (+{activeConv.phone})
-                    </p>
-                    {activeConv.handoffReason && (
-                      <p className="text-[11px] text-amber-700">
-                        Motivo handoff: {activeConv.handoffReason}
+                <div className="px-4 py-2.5 border-b border-[#d1d7db] flex flex-wrap items-center justify-between gap-2 bg-[#f0f2f5]">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className={`w-9 h-9 rounded-full shrink-0 flex items-center justify-center text-xs font-semibold ${
+                        activeConv.mode === 'bot'
+                          ? 'bg-[#171a20] text-white'
+                          : 'bg-[#dfe5e7] text-[#54656f]'
+                      }`}
+                    >
+                      {getInitials(activeConv.contactName, activeConv.phone)}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[#111b21] truncate">
+                        {activeConv.contactName && activeConv.contactName !== 'Cliente WhatsApp'
+                          ? activeConv.contactName
+                          : `+${activeConv.phone}`}
                       </p>
-                    )}
+                      <p className="text-[11px] text-[#667781] truncate">
+                        +{activeConv.phone}
+                        {activeConv.handoffReason ? ` · ${activeConv.handoffReason}` : ''}
+                      </p>
+                    </div>
                   </div>
                   <div className="flex items-center gap-2">
                     {activeConv.mode === 'bot' ? (
                       <button
                         type="button"
                         onClick={() => handleToggleMode('human')}
-                        className="px-3.5 py-1.5 rounded text-xs font-medium bg-[#f4f4f4] text-[#171a20] hover:bg-[#e9e9ea] flex items-center gap-1.5"
+                        className="px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-[#d1d7db] text-[#111b21] hover:bg-[#e9edef] flex items-center gap-1.5"
                       >
                         <UserCheck className="w-3.5 h-3.5" />
-                        Assumir Atendimento
+                        Assumir
                       </button>
                     ) : (
                       <button
                         type="button"
                         onClick={() => handleToggleMode('bot')}
-                        className="px-3.5 py-1.5 rounded text-xs font-medium bg-[#3e6ae1] text-white hover:bg-[#3457b2] flex items-center gap-1.5"
+                        className="px-3 py-1.5 rounded-full text-xs font-medium bg-[#008069] text-white hover:bg-[#017561] flex items-center gap-1.5"
                       >
                         <Bot className="w-3.5 h-3.5" />
-                        Devolver ao Bot IA
+                        Ativar Bot IA
                       </button>
                     )}
                     <button
@@ -924,14 +986,22 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                       onClick={handleDeleteConversation}
                       disabled={deletingConv}
                       title="Apagar conversa local"
-                      className="p-1.5 rounded bg-[#f4f4f4] hover:bg-red-50 text-[#5c5e62] hover:text-red-600 disabled:opacity-50"
+                      className="p-2 rounded-full hover:bg-[#dfe5e7] text-[#54656f] hover:text-red-600 disabled:opacity-50"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
 
-                <div className="flex-1 p-4 space-y-3 overflow-y-auto max-h-[380px] bg-[#f6f7f9]">
+                <div
+                  className="flex-1 px-4 sm:px-8 py-4 space-y-2 overflow-y-auto max-h-[400px]"
+                  style={{
+                    backgroundColor: '#efeae2',
+                    backgroundImage:
+                      'radial-gradient(rgba(11, 20, 26, 0.045) 1px, transparent 0)',
+                    backgroundSize: '20px 20px',
+                  }}
+                >
                   {messages.map((m) => (
                     <div
                       key={m._id}
@@ -940,26 +1010,22 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                       }`}
                     >
                       <div
-                        className={`max-w-[80%] rounded-xl px-3.5 py-2 text-xs whitespace-pre-wrap ${
+                        className={`max-w-[78%] rounded-lg px-3 py-2 text-[13px] leading-snug whitespace-pre-wrap shadow-sm ${
                           m.direction === 'outbound'
-                            ? m.senderType === 'bot'
-                              ? 'bg-[#171a20] text-white'
-                              : 'bg-[#3e6ae1] text-white'
-                            : 'bg-white border border-[#e5e5e5] text-[#171a20]'
+                            ? 'bg-[#d9fdd3] text-[#111b21] rounded-tr-none'
+                            : 'bg-white text-[#111b21] rounded-tl-none'
                         }`}
                       >
-                        <div className="text-[10px] opacity-70 mb-1">
-                          {m.senderType === 'bot'
-                            ? 'Agente IA'
-                            : m.senderType === 'human'
-                            ? 'Atendente'
-                            : 'Cliente'}
-                        </div>
+                        {m.direction === 'outbound' && (
+                          <div className="text-[10px] font-medium text-[#008069] mb-0.5">
+                            {m.senderType === 'bot' ? 'Agente IA' : 'Você'}
+                          </div>
+                        )}
                         {m.mediaUrl && m.messageType === 'image' && (
                           <img
                             src={m.mediaUrl}
                             alt="Mídia WhatsApp"
-                            className="max-w-full max-h-56 rounded mb-1.5 border border-black/10"
+                            className="max-w-full max-h-56 rounded mb-1.5"
                           />
                         )}
                         {m.mediaUrl && m.messageType === 'audio' && (
@@ -967,33 +1033,35 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                         )}
                         {renderWhatsAppFormattedText(m.text)}
                         {m.toolCalls && m.toolCalls.length > 0 && (
-                          <div className="mt-1.5 text-[10px] opacity-75">
-                            Ferramentas: {m.toolCalls.join(', ')}
+                          <div className="mt-1 text-[10px] text-[#54656f]">
+                            Tools: {m.toolCalls.join(', ')}
                           </div>
                         )}
-                        {m.direction === 'outbound' && (
-                          <div className="mt-1 flex items-center justify-end gap-2 text-[9px] opacity-75">
-                            <span>
-                              {m.status === 'read'
-                                ? 'Lida'
-                                : m.status === 'delivered'
-                                ? 'Entregue'
-                                : m.status === 'failed'
-                                ? `Falhou${m.errorMessage ? `: ${m.errorMessage}` : ''}`
-                                : 'Enviada'}
-                            </span>
-                            {m.status === 'failed' && m.messageType === 'text' && (
-                              <button
-                                type="button"
-                                onClick={() => handleResendMessage(m.text)}
-                                className="inline-flex items-center gap-0.5 underline font-semibold hover:opacity-100"
-                              >
-                                <RotateCcw className="w-2.5 h-2.5" />
-                                Reenviar
-                              </button>
-                            )}
-                          </div>
-                        )}
+                        <div className="mt-1 flex items-center justify-end gap-1.5 text-[10px] text-[#667781]">
+                          <span>{formatWaTime(m.createdAt)}</span>
+                          {m.direction === 'outbound' &&
+                            (m.status === 'read' ? (
+                              <CheckCheck className="w-3.5 h-3.5 text-[#53bdeb]" />
+                            ) : m.status === 'delivered' ? (
+                              <CheckCheck className="w-3.5 h-3.5 text-[#8696a0]" />
+                            ) : m.status === 'failed' ? (
+                              <span className="text-red-600 font-medium inline-flex items-center gap-1">
+                                Falhou
+                                {m.messageType === 'text' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleResendMessage(m.text)}
+                                    className="inline-flex items-center gap-0.5 underline font-semibold"
+                                  >
+                                    <RotateCcw className="w-2.5 h-2.5" />
+                                    Reenviar
+                                  </button>
+                                )}
+                              </span>
+                            ) : (
+                              <Check className="w-3.5 h-3.5 text-[#8696a0]" />
+                            ))}
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -1001,13 +1069,13 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                 </div>
 
                 {/* Respostas rápidas */}
-                <div className="px-3 pt-2 pb-1 border-t border-[#e5e5e5] bg-[#fafafa] flex flex-wrap gap-1.5">
+                <div className="px-3 pt-2 pb-1 bg-[#f0f2f5] border-t border-[#e2e6e9] flex flex-wrap gap-1.5">
                   {QUICK_REPLIES.map((qr) => (
                     <button
                       key={qr.label}
                       type="button"
                       onClick={() => setReplyText(qr.text)}
-                      className="px-2.5 py-1 rounded text-[11px] font-medium bg-white border border-[#e2e3e3] text-[#393c41] hover:border-[#171a20] hover:text-[#171a20] transition-colors"
+                      className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-white border border-[#d1d7db] text-[#3b4a54] hover:border-[#008069] hover:text-[#008069] transition-colors"
                     >
                       {qr.label}
                     </button>
@@ -1016,7 +1084,7 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
 
                 <form
                   onSubmit={handleSendManualReply}
-                  className="p-3 border-t border-[#e5e5e5] flex items-center gap-2 bg-white"
+                  className="px-3 py-2.5 flex items-center gap-2 bg-[#f0f2f5]"
                 >
                   <input
                     ref={fileInputRef}
@@ -1030,22 +1098,9 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                     onClick={() => fileInputRef.current?.click()}
                     disabled={sendingReply}
                     title="Enviar imagem ou PDF"
-                    className="p-2 rounded bg-[#f4f4f4] hover:bg-[#e9e9ea] text-[#171a20] disabled:opacity-50"
+                    className="p-2 rounded-full hover:bg-[#dfe5e7] text-[#54656f] disabled:opacity-50"
                   >
-                    <Paperclip className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleToggleAudioRecording}
-                    disabled={sendingReply}
-                    title={isRecording ? 'Parar e enviar áudio' : 'Gravar nota de voz'}
-                    className={`p-2 rounded transition-colors ${
-                      isRecording
-                        ? 'bg-red-600 text-white animate-pulse'
-                        : 'bg-[#f4f4f4] hover:bg-[#e9e9ea] text-[#171a20]'
-                    }`}
-                  >
-                    {isRecording ? <Square className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                    <Paperclip className="w-5 h-5" />
                   </button>
                   <input
                     type="text"
@@ -1054,18 +1109,34 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                     placeholder={
                       isRecording
                         ? 'A gravar áudio... clique no quadrado para enviar'
-                        : 'Escreva uma resposta manual (pausa o bot automaticamente)...'
+                        : 'Escrever mensagem...'
                     }
-                    className="flex-1 px-3 py-2 text-sm border border-[#d0d1d2] rounded focus:outline-none focus:border-[#171a20]"
+                    className="flex-1 px-4 py-2 text-sm bg-white border border-transparent rounded-full focus:outline-none focus:ring-1 focus:ring-[#008069]"
                   />
-                  <button
-                    type="submit"
-                    disabled={sendingReply || !replyText.trim()}
-                    className="px-4 py-2 bg-[#171a20] text-white rounded text-sm font-medium disabled:opacity-50 flex items-center gap-1.5"
-                  >
-                    <Send className="w-4 h-4" />
-                    Enviar
-                  </button>
+                  {replyText.trim() ? (
+                    <button
+                      type="submit"
+                      disabled={sendingReply}
+                      title="Enviar mensagem"
+                      className="p-2.5 bg-[#008069] text-white rounded-full hover:bg-[#017561] disabled:opacity-50"
+                    >
+                      <Send className="w-4 h-4" />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleToggleAudioRecording}
+                      disabled={sendingReply}
+                      title={isRecording ? 'Parar e enviar áudio' : 'Gravar nota de voz'}
+                      className={`p-2.5 rounded-full transition-colors ${
+                        isRecording
+                          ? 'bg-red-600 text-white animate-pulse'
+                          : 'bg-[#008069] text-white hover:bg-[#017561]'
+                      }`}
+                    >
+                      {isRecording ? <Square className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                    </button>
+                  )}
                 </form>
               </>
             )}
