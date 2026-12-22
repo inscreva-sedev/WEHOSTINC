@@ -52,6 +52,20 @@ interface WhatsAppAgentTabProps {
   onToast: (toast: { message: string; type: 'success' | 'error' }) => void;
 }
 
+function renderWhatsAppFormattedText(text: string) {
+  const parts = String(text || '').split(/(\*[^*\n]+\*)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+      return (
+        <strong key={i} className="font-semibold">
+          {part.slice(1, -1)}
+        </strong>
+      );
+    }
+    return <span key={i}>{part}</span>;
+  });
+}
+
 export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
   const [subTab, setSubTab] = useState<'inbox' | 'simulator' | 'config' | 'qrcode'>('inbox');
   const [isConfigured, setIsConfigured] = useState<boolean>(false);
@@ -288,42 +302,44 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Banner de Status da API Oficial */}
-      <div className="bg-white rounded-xl border border-[#e5e5e5] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div className="space-y-6 text-[#171a20]">
+      {/* Barra de Status & Navegação estilo Tesla */}
+      <div className="bg-white rounded-md border border-[#e2e3e3] p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="flex items-start gap-3">
           {isConfigured ? (
-            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+            <CheckCircle2 className="w-5 h-5 text-[#3e6ae1] shrink-0 mt-0.5" />
           ) : (
-            <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
+            <AlertTriangle className="w-5 h-5 text-[#5c5e62] shrink-0 mt-0.5" />
           )}
           <div>
-            <p className="text-sm font-semibold text-[#171a20]">
+            <p className="text-sm font-medium tracking-tight text-[#171a20]">
               {isConfigured
                 ? activeProvider === 'evolution'
-                  ? `WhatsApp conectado via QR Code (Evolution API${evoStatus?.state === 'open' ? ' — Online' : ''})`
+                  ? `WhatsApp via QR Code (Evolution API${evoStatus?.state === 'open' ? ' · Online' : ''})`
                   : 'Meta WhatsApp Cloud API conectada'
                 : 'Credenciais WhatsApp pendentes (.env)'}
             </p>
-            <p className="text-xs text-[#5c5e62]">
+            <p className="text-xs text-[#5c5e62] mt-0.5">
               Webhook:{' '}
-              <code className="bg-[#f4f4f4] px-1.5 py-0.5 rounded">
+              <code className="bg-[#f4f4f4] text-[#171a20] px-2 py-0.5 rounded text-[11px]">
                 {activeProvider === 'evolution'
                   ? '/api/webhooks/whatsapp-evolution'
                   : '/api/webhooks/whatsapp'}
               </code>
               {!isConfigured &&
-                ' — Configure EVOLUTION_API_URL + EVOLUTION_API_KEY (QR Code) ou WHATSAPP_ACCESS_TOKEN (Meta).'}
+                ' — Configure EVOLUTION_API_URL + EVOLUTION_API_KEY ou WHATSAPP_ACCESS_TOKEN.'}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setSubTab('inbox')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 ${
-              subTab === 'inbox' ? 'bg-[#171a20] text-white' : 'bg-[#f4f4f4] text-[#393c41]'
+            className={`px-4 py-2 rounded text-xs font-medium transition-colors flex items-center gap-1.5 ${
+              subTab === 'inbox'
+                ? 'bg-[#171a20] text-white'
+                : 'bg-[#f4f4f4] text-[#393c41] hover:bg-[#e9e9ea]'
             }`}
           >
             <MessageCircle className="w-3.5 h-3.5" />
@@ -332,8 +348,10 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
           <button
             type="button"
             onClick={() => setSubTab('simulator')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 ${
-              subTab === 'simulator' ? 'bg-[#3e6ae1] text-white' : 'bg-[#f4f4f4] text-[#393c41]'
+            className={`px-4 py-2 rounded text-xs font-medium transition-colors flex items-center gap-1.5 ${
+              subTab === 'simulator'
+                ? 'bg-[#3e6ae1] text-white'
+                : 'bg-[#f4f4f4] text-[#393c41] hover:bg-[#e9e9ea]'
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
@@ -345,8 +363,10 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
               setSubTab('qrcode');
               void loadEvolutionStatus();
             }}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 ${
-              subTab === 'qrcode' ? 'bg-emerald-600 text-white' : 'bg-[#f4f4f4] text-[#393c41]'
+            className={`px-4 py-2 rounded text-xs font-medium transition-colors flex items-center gap-1.5 ${
+              subTab === 'qrcode'
+                ? 'bg-[#171a20] text-white'
+                : 'bg-[#f4f4f4] text-[#393c41] hover:bg-[#e9e9ea]'
             }`}
           >
             <QrCode className="w-3.5 h-3.5" />
@@ -355,8 +375,10 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
           <button
             type="button"
             onClick={() => setSubTab('config')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 ${
-              subTab === 'config' ? 'bg-[#171a20] text-white' : 'bg-[#f4f4f4] text-[#393c41]'
+            className={`px-4 py-2 rounded text-xs font-medium transition-colors flex items-center gap-1.5 ${
+              subTab === 'config'
+                ? 'bg-[#171a20] text-white'
+                : 'bg-[#f4f4f4] text-[#393c41] hover:bg-[#e9e9ea]'
             }`}
           >
             <Settings className="w-3.5 h-3.5" />
@@ -367,7 +389,7 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
 
       {/* SUB-ABA 1: INBOX DE CONVERSAS */}
       {subTab === 'inbox' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 bg-white rounded-xl border border-[#e5e5e5] overflow-hidden min-h-[540px]">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-0 bg-white rounded-md border border-[#e2e3e3] overflow-hidden min-h-[540px]">
           {/* Lista de Conversas */}
           <div className="border-r border-[#e5e5e5] flex flex-col">
             <div className="p-3 border-b border-[#e5e5e5] flex items-center justify-between bg-[#fafafa]">
@@ -403,10 +425,10 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                         {conv.contactName || `+${conv.phone}`}
                       </span>
                       <span
-                        className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
+                        className={`text-[10px] px-2 py-0.5 rounded font-medium ${
                           conv.mode === 'bot'
-                            ? 'bg-blue-50 text-blue-700'
-                            : 'bg-amber-50 text-amber-700'
+                            ? 'bg-[#f4f4f4] text-[#171a20]'
+                            : 'bg-[#3e6ae1]/10 text-[#3e6ae1]'
                         }`}
                       >
                         {conv.mode === 'bot' ? 'Bot IA' : 'Humano'}
@@ -416,7 +438,7 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                     <div className="flex items-center justify-between gap-2 mt-1">
                       <p className="text-xs text-[#393c41] truncate">{conv.lastMessageText}</p>
                       {conv.unreadCount > 0 && (
-                        <span className="bg-emerald-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                        <span className="bg-[#3e6ae1] text-white text-[10px] font-semibold px-1.5 py-0.5 rounded-full">
                           {conv.unreadCount}
                         </span>
                       )}
@@ -451,7 +473,7 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                       <button
                         type="button"
                         onClick={() => handleToggleMode('human')}
-                        className="px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-100 text-amber-800 hover:bg-amber-200 flex items-center gap-1.5"
+                        className="px-3.5 py-1.5 rounded text-xs font-medium bg-[#f4f4f4] text-[#171a20] hover:bg-[#e9e9ea] flex items-center gap-1.5"
                       >
                         <UserCheck className="w-3.5 h-3.5" />
                         Assumir Atendimento
@@ -460,7 +482,7 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                       <button
                         type="button"
                         onClick={() => handleToggleMode('bot')}
-                        className="px-3 py-1.5 rounded-lg text-xs font-medium bg-blue-100 text-blue-800 hover:bg-blue-200 flex items-center gap-1.5"
+                        className="px-3.5 py-1.5 rounded text-xs font-medium bg-[#3e6ae1] text-white hover:bg-[#3457b2] flex items-center gap-1.5"
                       >
                         <Bot className="w-3.5 h-3.5" />
                         Devolver ao Bot IA
@@ -493,7 +515,7 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                             ? 'Atendente'
                             : 'Cliente'}
                         </div>
-                        {m.text}
+                        {renderWhatsAppFormattedText(m.text)}
                         {m.toolCalls && m.toolCalls.length > 0 && (
                           <div className="mt-1.5 text-[10px] opacity-75">
                             Ferramentas: {m.toolCalls.join(', ')}
@@ -532,7 +554,7 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
 
       {/* SUB-ABA 2: SIMULADOR DE TESTES IA */}
       {subTab === 'simulator' && (
-        <div className="bg-white rounded-xl border border-[#e5e5e5] p-5 space-y-4">
+        <div className="bg-white rounded-md border border-[#e2e3e3] p-6 space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-base font-semibold text-[#171a20]">
@@ -563,13 +585,13 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                   className={`flex ${item.role === 'user' ? 'justify-end' : 'justify-start'}`}
                 >
                   <div
-                    className={`max-w-[80%] rounded-xl px-3.5 py-2.5 text-xs whitespace-pre-wrap ${
+                    className={`max-w-[80%] rounded-md px-3.5 py-2.5 text-xs whitespace-pre-wrap ${
                       item.role === 'user'
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-white border border-[#e5e5e5] text-[#171a20]'
+                        ? 'bg-[#171a20] text-white'
+                        : 'bg-white border border-[#e2e3e3] text-[#171a20]'
                     }`}
                   >
-                    {item.text}
+                    {renderWhatsAppFormattedText(item.text)}
                     {item.meta && (
                       <div className="mt-1.5 pt-1 border-t border-[#eeeeee] text-[10px] text-[#5c5e62]">
                         {item.meta}
@@ -602,13 +624,13 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
 
       {/* SUB-ABA 4: CONEXÃO QR CODE (EVOLUTION API) */}
       {subTab === 'qrcode' && (
-        <div className="bg-white rounded-xl border border-[#e5e5e5] p-6 space-y-4">
+        <div className="bg-white rounded-md border border-[#e2e3e3] p-6 space-y-5">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-base font-semibold text-[#171a20]">
-                Conexão via QR Code (WhatsApp Business no Telemóvel + Bot)
+              <h3 className="text-base font-medium tracking-tight text-[#171a20]">
+                Conexão via QR Code (WhatsApp Business + Bot)
               </h3>
-              <p className="text-xs text-[#5c5e62]">
+              <p className="text-xs text-[#5c5e62] mt-0.5">
                 Escaneie com o seu WhatsApp Business em Aparelhos Conectados. Se responder manualmente pelo telemóvel, o bot pausa automaticamente naquela conversa.
               </p>
             </div>
@@ -616,7 +638,7 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
               type="button"
               onClick={loadEvolutionStatus}
               disabled={loadingQr}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium bg-[#f4f4f4] hover:bg-[#e9e9e9] text-[#171a20] flex items-center gap-1.5"
+              className="px-4 py-2 rounded text-xs font-medium bg-[#f4f4f4] hover:bg-[#e9e9ea] text-[#171a20] flex items-center gap-1.5"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loadingQr ? 'animate-spin' : ''}`} />
               Atualizar
@@ -624,8 +646,8 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
           </div>
 
           {!evoStatus?.configured ? (
-            <div className="p-4 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1.5">
-              <p className="font-semibold">Evolution API ainda não configurada no servidor.</p>
+            <div className="p-4 rounded bg-[#f4f4f4] border border-[#e2e3e3] text-xs text-[#393c41] space-y-1.5">
+              <p className="font-semibold text-[#171a20]">Evolution API ainda não configurada no servidor.</p>
               <p>
                 Adicione <code>WHATSAPP_PROVIDER=&quot;evolution&quot;</code>,{' '}
                 <code>EVOLUTION_API_URL</code>, <code>EVOLUTION_API_KEY</code> e{' '}
@@ -634,13 +656,13 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
               </p>
             </div>
           ) : evoStatus.state === 'open' ? (
-            <div className="p-5 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center gap-3">
-              <CheckCircle2 className="w-6 h-6 text-emerald-600 shrink-0" />
+            <div className="p-5 rounded bg-[#f4f4f4] border border-[#e2e3e3] flex items-center gap-3">
+              <CheckCircle2 className="w-6 h-6 text-[#3e6ae1] shrink-0" />
               <div>
-                <p className="text-sm font-semibold text-emerald-900">
-                  WhatsApp conectado na instância &quot;{evoStatus.instance}&quot;!
+                <p className="text-sm font-medium text-[#171a20]">
+                  WhatsApp conectado na instância &quot;{evoStatus.instance}&quot;
                 </p>
-                <p className="text-xs text-emerald-700">
+                <p className="text-xs text-[#5c5e62]">
                   O seu telemóvel continua funcionando normalmente (Status, chamadas e chats) junto com o Agente de IA.
                 </p>
               </div>

@@ -661,7 +661,7 @@ export default function AdminCommunicationPage() {
               onClick={() => setActiveTab('whatsapp')}
               className={`flex items-center gap-2 px-4 py-2 font-medium text-xs sm:text-sm rounded-md transition-all cursor-pointer shrink-0 ${
                 activeTab === 'whatsapp'
-                  ? 'bg-emerald-600 text-white'
+                  ? 'bg-[#171a20] text-white'
                   : 'text-[#393c41] hover:bg-[#f4f4f4]'
               }`}
             >
