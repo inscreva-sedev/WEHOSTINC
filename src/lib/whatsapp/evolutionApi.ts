@@ -413,13 +413,14 @@ export async function sendEvolutionStatusMessage(params: {
   if (!isConfigured) return { success: false, error: 'Evolution API não configurada.' };
 
   try {
-    // Evolution API v2 exige statusJidList não-vazio mesmo com allContacts: true
+    // Evolution API v2 exige statusJidList não-vazio; enviar só @s.whatsapp.net (máx 20) evita timeout de criptografia
     let statusJidList: string[] = [];
     try {
-      const chats = await fetchEvolutionChats(100);
+      const chats = await fetchEvolutionChats(30);
       statusJidList = chats
         .map((c: any) => String(c?.remoteJid || c?.id || ''))
-        .filter((jid) => jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'));
+        .filter((jid) => jid.endsWith('@s.whatsapp.net'))
+        .slice(0, 20);
     } catch {
       // ignore
     }
@@ -436,7 +437,7 @@ export async function sendEvolutionStatusMessage(params: {
         allContacts: true,
         ...(statusJidList.length > 0 ? { statusJidList } : {}),
       }),
-      signal: AbortSignal.timeout(30000),
+      signal: AbortSignal.timeout(60000),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
