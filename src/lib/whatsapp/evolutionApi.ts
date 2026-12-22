@@ -166,20 +166,46 @@ export async function getEvolutionInstanceStatus(phoneNumber?: string): Promise<
       // Se não está conectado, tenta obter o QR Code (ou Código de Pareamento por número)
       const cleanNumber = normalizeWhatsAppPhone(phoneNumber || '');
       const connectQuery = cleanNumber ? `?number=${encodeURIComponent(cleanNumber)}` : '';
-      const connectRes = await fetch(
+      let connectRes = await fetch(
         `${baseUrl}/instance/connect/${encodeURIComponent(instance)}${connectQuery}`,
         {
           headers: { apikey: apiKey },
           signal: AbortSignal.timeout(25000),
         }
       );
+
+      let connectData = connectRes.ok ? await connectRes.json().catch(() => ({})) : {};
+      let pairingCode = connectData?.pairingCode || connectData?.qrcode?.pairingCode;
+
+      // Em Evolution API v2, se já houver sessão QR em cache, reiniciar a instância força a geração do pairingCode
+      if (cleanNumber && !pairingCode) {
+        await fetch(`${baseUrl}/instance/restart/${encodeURIComponent(instance)}`, {
+          method: 'POST',
+          headers: { apikey: apiKey },
+          signal: AbortSignal.timeout(10000),
+        }).catch(() => null);
+
+        await new Promise((r) => setTimeout(r, 1200));
+
+        connectRes = await fetch(
+          `${baseUrl}/instance/connect/${encodeURIComponent(instance)}?number=${encodeURIComponent(cleanNumber)}`,
+          {
+            headers: { apikey: apiKey },
+            signal: AbortSignal.timeout(25000),
+          }
+        );
+        if (connectRes.ok) {
+          connectData = await connectRes.json().catch(() => ({}));
+          pairingCode = connectData?.pairingCode || connectData?.qrcode?.pairingCode;
+        }
+      }
+
       if (connectRes.ok) {
-        const connectData = await connectRes.json();
         return {
           configured: true,
           state: rawState === 'connecting' ? 'connecting' : 'close',
           qrcode: connectData?.base64 || connectData?.qrcode?.base64,
-          pairingCode: connectData?.pairingCode,
+          pairingCode,
         };
       }
 
@@ -201,4 +227,156 @@ export async function getEvolutionInstanceStatus(phoneNumber?: string): Promise<
 
 export function isAnyWhatsAppProviderConfigured(): boolean {
   return getEvolutionCredentials().isConfigured || getWhatsAppCredentials().isConfigured;
+}
+
+
+export async function sendEvolutionMediaMessage(params: {
+  to: string;
+  mediatype: 'image' | 'document' | 'video';
+  mimetype: string;
+  media: string; // URL pública ou base64 puro
+  caption?: string;
+  fileName?: string;
+}): Promise<{ success: boolean; waMessageId?: string; error?: string }> {
+  const { baseUrl, apiKey, instance, isConfigured } = getEvolutionCredentials();
+  const cleanPhone = normalizeWhatsAppPhone(params.to);
+  if (!cleanPhone) return { success: false, error: 'Número inválido.' };
+  if (!isConfigured) return { success: false, error: 'Evolution API não configurada.' };
+
+  try {
+    const res = await fetch(`${baseUrl}/message/sendMedia/${encodeURIComponent(instance)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: apiKey },
+      body: JSON.stringify({
+        number: cleanPhone,
+        mediatype: params.mediatype,
+        mimetype: params.mimetype,
+        media: params.media,
+        caption: params.caption || '',
+        fileName: params.fileName || 'arquivo',
+      }),
+      signal: AbortSignal.timeout(25000),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { success: false, error: data?.message || data?.error || `HTTP ${res.status}` };
+    }
+    return { success: true, waMessageId: data?.key?.id || data?.message?.key?.id };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Erro ao enviar mídia.' };
+  }
+}
+
+export async function sendEvolutionAudioMessage(params: {
+  to: string;
+  audio: string; // URL pública ou base64 puro
+}): Promise<{ success: boolean; waMessageId?: string; error?: string }> {
+  const { baseUrl, apiKey, instance, isConfigured } = getEvolutionCredentials();
+  const cleanPhone = normalizeWhatsAppPhone(params.to);
+  if (!cleanPhone) return { success: false, error: 'Número inválido.' };
+  if (!isConfigured) return { success: false, error: 'Evolution API não configurada.' };
+
+  try {
+    const res = await fetch(
+      `${baseUrl}/message/sendWhatsAppAudio/${encodeURIComponent(instance)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: apiKey },
+        body: JSON.stringify({
+          number: cleanPhone,
+          audio: params.audio,
+        }),
+        signal: AbortSignal.timeout(25000),
+      }
+    );
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { success: false, error: data?.message || data?.error || `HTTP ${res.status}` };
+    }
+    return { success: true, waMessageId: data?.key?.id || data?.message?.key?.id };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Erro ao enviar áudio.' };
+  }
+}
+
+export async function sendEvolutionStatusMessage(params: {
+  type: 'text' | 'image' | 'video';
+  content: string; // texto ou URL/base64
+  caption?: string;
+  backgroundColor?: string;
+  font?: number;
+}): Promise<{ success: boolean; error?: string }> {
+  const { baseUrl, apiKey, instance, isConfigured } = getEvolutionCredentials();
+  if (!isConfigured) return { success: false, error: 'Evolution API não configurada.' };
+
+  try {
+    const res = await fetch(`${baseUrl}/message/sendStatus/${encodeURIComponent(instance)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: apiKey },
+      body: JSON.stringify({
+        type: params.type,
+        content: params.content,
+        caption: params.caption || '',
+        backgroundColor: params.backgroundColor || '#171a20',
+        font: params.font ?? 1,
+        allContacts: true,
+      }),
+      signal: AbortSignal.timeout(25000),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { success: false, error: data?.message || data?.error || `HTTP ${res.status}` };
+    }
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Erro ao publicar Status.' };
+  }
+}
+
+export async function fetchEvolutionChats(limit = 25): Promise<any[]> {
+  const { baseUrl, apiKey, instance, isConfigured } = getEvolutionCredentials();
+  if (!isConfigured) return [];
+
+  try {
+    const res = await fetch(`${baseUrl}/chat/findChats/${encodeURIComponent(instance)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: apiKey },
+      body: JSON.stringify({}),
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : Array.isArray(data?.chats) ? data.chats : [];
+    return list
+      .filter((c: any) => {
+        const jid = String(c?.remoteJid || c?.id || '');
+        return jid && !jid.endsWith('@g.us') && jid !== 'status@broadcast';
+      })
+      .slice(0, limit);
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchEvolutionChatMessages(remoteJid: string, limit = 20): Promise<any[]> {
+  const { baseUrl, apiKey, instance, isConfigured } = getEvolutionCredentials();
+  if (!isConfigured || !remoteJid) return [];
+
+  try {
+    const res = await fetch(`${baseUrl}/chat/findMessages/${encodeURIComponent(instance)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: apiKey },
+      body: JSON.stringify({
+        where: { key: { remoteJid } },
+        limit,
+      }),
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    const records = data?.messages?.records || data?.records || (Array.isArray(data) ? data : []);
+    return Array.isArray(records) ? records : [];
+  } catch {
+    return [];
+  }
 }

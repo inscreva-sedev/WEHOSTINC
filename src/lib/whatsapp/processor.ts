@@ -332,6 +332,9 @@ export async function handleEvolutionWebhookPayload(payload: any): Promise<void>
   const msgObj = data.message || {};
   let messageType: 'text' | 'audio' | 'image' | 'document' = 'text';
   let text = '';
+  let mediaUrl = '';
+  let mediaMimeType = '';
+  let fileName = '';
 
   if (msgObj.conversation) {
     text = String(msgObj.conversation).trim();
@@ -340,19 +343,27 @@ export async function handleEvolutionWebhookPayload(payload: any): Promise<void>
   } else if (msgObj.imageMessage) {
     messageType = 'image';
     text = msgObj.imageMessage.caption
-      ? `[Imagem]: ${msgObj.imageMessage.caption}`
-      : '[Imagem enviada pelo cliente]';
+      ? String(msgObj.imageMessage.caption).trim()
+      : '[Imagem enviada]';
+    const media = await downloadEvolutionMediaBase64(data);
+    if (media && media.buffer.length <= 2 * 1024 * 1024) {
+      mediaMimeType = media.mimeType || 'image/jpeg';
+      mediaUrl = `data:${mediaMimeType};base64,${media.buffer.toString('base64')}`;
+    }
   } else if (msgObj.documentMessage) {
     messageType = 'document';
-    text = msgObj.documentMessage.fileName
-      ? `[Documento enviado: ${msgObj.documentMessage.fileName}]`
-      : '[Documento enviado pelo cliente]';
+    fileName = String(msgObj.documentMessage.fileName || 'documento');
+    text = `[Documento: ${fileName}]`;
   } else if (msgObj.audioMessage) {
     messageType = 'audio';
     text = '[Áudio recebido]';
-    if (!fromMe) {
-      const media = await downloadEvolutionMediaBase64(data);
-      if (media) {
+    const media = await downloadEvolutionMediaBase64(data);
+    if (media) {
+      if (media.buffer.length <= 2 * 1024 * 1024) {
+        mediaMimeType = media.mimeType || 'audio/ogg';
+        mediaUrl = `data:${mediaMimeType};base64,${media.buffer.toString('base64')}`;
+      }
+      if (!fromMe) {
         const transcript = await transcribeWhatsAppAudio(media.buffer, media.mimeType);
         if (transcript) {
           text = `[Áudio transcrito]: ${transcript}`;
@@ -396,6 +407,9 @@ export async function handleEvolutionWebhookPayload(payload: any): Promise<void>
       senderType: 'human',
       messageType,
       text,
+      mediaUrl: mediaUrl || undefined,
+      mediaMimeType: mediaMimeType || undefined,
+      fileName: fileName || undefined,
       status: 'sent',
     });
     return;
@@ -444,6 +458,9 @@ export async function handleEvolutionWebhookPayload(payload: any): Promise<void>
     senderType: 'customer',
     messageType,
     text,
+    mediaUrl: mediaUrl || undefined,
+    mediaMimeType: mediaMimeType || undefined,
+    fileName: fileName || undefined,
     status: 'received',
   });
 

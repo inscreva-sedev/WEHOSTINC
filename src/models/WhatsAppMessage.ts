@@ -9,6 +9,9 @@ export interface IWhatsAppMessage extends Document {
   messageType: 'text' | 'audio' | 'image' | 'document' | 'interactive' | 'template';
   text: string;
   mediaId?: string;
+  mediaUrl?: string;
+  mediaMimeType?: string;
+  fileName?: string;
   status: 'received' | 'sent' | 'delivered' | 'read' | 'failed';
   errorMessage?: string;
   toolCalls?: string[];
@@ -38,6 +41,9 @@ const WhatsAppMessageSchema = new Schema<IWhatsAppMessage>(
     },
     text: { type: String, default: '' },
     mediaId: { type: String },
+    mediaUrl: { type: String },
+    mediaMimeType: { type: String },
+    fileName: { type: String },
     status: {
       type: String,
       enum: ['received', 'sent', 'delivered', 'read', 'failed'],

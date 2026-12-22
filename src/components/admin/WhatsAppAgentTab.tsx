@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Bot,
   CheckCircle2,
@@ -12,6 +12,11 @@ import {
   UserCheck,
   AlertTriangle,
   QrCode,
+  Paperclip,
+  Mic,
+  Square,
+  Download,
+  Image as ImageIcon,
 } from 'lucide-react';
 
 interface ConversationItem {
@@ -32,6 +37,9 @@ interface MessageItem {
   senderType: 'customer' | 'bot' | 'human' | 'system';
   messageType: string;
   text: string;
+  mediaUrl?: string;
+  mediaMimeType?: string;
+  fileName?: string;
   status: string;
   toolCalls?: string[];
   errorMessage?: string;
@@ -67,7 +75,7 @@ function renderWhatsAppFormattedText(text: string) {
 }
 
 export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
-  const [subTab, setSubTab] = useState<'inbox' | 'simulator' | 'config' | 'qrcode'>('inbox');
+  const [subTab, setSubTab] = useState<'inbox' | 'simulator' | 'config' | 'qrcode' | 'status'>('inbox');
   const [isConfigured, setIsConfigured] = useState<boolean>(false);
   const [activeProvider, setActiveProvider] = useState<'evolution' | 'meta'>('meta');
   const [evoStatus, setEvoStatus] = useState<{
@@ -80,6 +88,21 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
   } | null>(null);
   const [loadingQr, setLoadingQr] = useState(false);
   const [pairingPhone, setPairingPhone] = useState('258848335618');
+  const [syncingChats, setSyncingChats] = useState(false);
+
+  // Media & Audio recording state
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const [isRecording, setIsRecording] = useState(false);
+
+  // WhatsApp Status (Feed) publisher state
+  const [statusType, setStatusType] = useState<'text' | 'image'>('text');
+  const [statusText, setStatusText] = useState('');
+  const [statusBgColor, setStatusBgColor] = useState('#171a20');
+  const [statusImageBase64, setStatusImageBase64] = useState('');
+  const [statusCaption, setStatusCaption] = useState('');
+  const [publishingStatus, setPublishingStatus] = useState(false);
 
   // Inbox state
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
@@ -230,6 +253,148 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
     }
   };
 
+  const handleSyncChats = async () => {
+    setSyncingChats(true);
+    try {
+      const res = await fetch('/api/admin/whatsapp/sync', { method: 'POST' });
+      const data = await res.json();
+      if (res.ok) {
+        onToast({
+          message: `Sincronizado: ${data.importedChats || 0} conversas e ${data.importedMessages || 0} mensagens!`,
+          type: 'success',
+        });
+        await loadConversations();
+      } else {
+        onToast({ message: data.error || 'Erro ao sincronizar.', type: 'error' });
+      }
+    } catch {
+      onToast({ message: 'Erro de rede ao sincronizar.', type: 'error' });
+    } finally {
+      setSyncingChats(false);
+    }
+  };
+
+  const sendMediaToActiveConv = async (payload: {
+    mediatype: 'image' | 'document' | 'audio';
+    mimetype: string;
+    base64Data: string;
+    caption?: string;
+    fileName?: string;
+  }) => {
+    if (!activeConv) return;
+    setSendingReply(true);
+    try {
+      const res = await fetch('/api/admin/whatsapp/send-media', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ conversationId: activeConv._id, ...payload }),
+      });
+      const data = await res.json();
+      if (data.message) setMessages((prev) => [...prev, data.message]);
+      if (data.conversation) setActiveConv(data.conversation);
+      if (res.ok) {
+        onToast({ message: 'Mídia enviada no WhatsApp!', type: 'success' });
+      } else {
+        onToast({ message: data.error || 'Falha ao enviar mídia.', type: 'error' });
+      }
+    } catch {
+      onToast({ message: 'Erro de rede ao enviar mídia.', type: 'error' });
+    } finally {
+      setSendingReply(false);
+    }
+  };
+
+  const handleFileAttach = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !activeConv) return;
+    if (file.size > 5 * 1024 * 1024) {
+      onToast({ message: 'Arquivo muito grande (máx. 5MB).', type: 'error' });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      const isImage = file.type.startsWith('image/');
+      void sendMediaToActiveConv({
+        mediatype: isImage ? 'image' : 'document',
+        mimetype: file.type || 'application/octet-stream',
+        base64Data: result,
+        caption: replyText.trim() || undefined,
+        fileName: file.name,
+      });
+      setReplyText('');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleToggleAudioRecording = async () => {
+    if (!activeConv) return;
+    if (isRecording) {
+      mediaRecorderRef.current?.stop();
+      setIsRecording(false);
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      audioChunksRef.current = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) audioChunksRef.current.push(ev.data);
+      };
+      recorder.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        const reader = new FileReader();
+        reader.onload = () => {
+          void sendMediaToActiveConv({
+            mediatype: 'audio',
+            mimetype: blob.type || 'audio/webm',
+            base64Data: String(reader.result || ''),
+          });
+        };
+        reader.readAsDataURL(blob);
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setIsRecording(true);
+    } catch {
+      onToast({ message: 'Permita o acesso ao microfone para gravar áudio.', type: 'error' });
+    }
+  };
+
+  const handlePublishStatus = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const content = statusType === 'text' ? statusText.trim() : statusImageBase64;
+    if (!content) return;
+    setPublishingStatus(true);
+    try {
+      const res = await fetch('/api/admin/whatsapp/status-post', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: statusType,
+          content,
+          caption: statusCaption,
+          backgroundColor: statusBgColor,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        onToast({ message: 'Status publicado no WhatsApp!', type: 'success' });
+        setStatusText('');
+        setStatusImageBase64('');
+        setStatusCaption('');
+      } else {
+        onToast({ message: data.error || 'Erro ao publicar Status.', type: 'error' });
+      }
+    } catch {
+      onToast({ message: 'Erro de rede ao publicar Status.', type: 'error' });
+    } finally {
+      setPublishingStatus(false);
+    }
+  };
+
   const handleSimulateSend = async (e: React.FormEvent) => {
     e.preventDefault();
     const text = simInput.trim();
@@ -376,6 +541,18 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
           </button>
           <button
             type="button"
+            onClick={() => setSubTab('status')}
+            className={`px-4 py-2 rounded text-xs font-medium transition-colors flex items-center gap-1.5 ${
+              subTab === 'status'
+                ? 'bg-[#171a20] text-white'
+                : 'bg-[#f4f4f4] text-[#393c41] hover:bg-[#e9e9ea]'
+            }`}
+          >
+            <ImageIcon className="w-3.5 h-3.5" />
+            Status / Feed
+          </button>
+          <button
+            type="button"
             onClick={() => setSubTab('config')}
             className={`px-4 py-2 rounded text-xs font-medium transition-colors flex items-center gap-1.5 ${
               subTab === 'config'
@@ -396,16 +573,28 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
           <div className="border-r border-[#e5e5e5] flex flex-col">
             <div className="p-3 border-b border-[#e5e5e5] flex items-center justify-between bg-[#fafafa]">
               <span className="text-xs font-semibold uppercase tracking-wide text-[#5c5e62]">
-                Atendimentos WhatsApp
+                Atendimentos
               </span>
-              <button
-                type="button"
-                onClick={loadConversations}
-                className="p-1.5 rounded hover:bg-[#eaeaea] text-[#393c41]"
-                title="Atualizar"
-              >
-                <RefreshCw className={`w-4 h-4 ${loadingInbox ? 'animate-spin' : ''}`} />
-              </button>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={handleSyncChats}
+                  disabled={syncingChats}
+                  className="px-2 py-1 rounded hover:bg-[#eaeaea] text-[#393c41] text-[11px] font-medium flex items-center gap-1"
+                  title="Importar conversas recentes do WhatsApp"
+                >
+                  <Download className={`w-3.5 h-3.5 ${syncingChats ? 'animate-pulse' : ''}`} />
+                  {syncingChats ? 'Sync...' : 'Sincronizar'}
+                </button>
+                <button
+                  type="button"
+                  onClick={loadConversations}
+                  className="p-1.5 rounded hover:bg-[#eaeaea] text-[#393c41]"
+                  title="Atualizar"
+                >
+                  <RefreshCw className={`w-4 h-4 ${loadingInbox ? 'animate-spin' : ''}`} />
+                </button>
+              </div>
             </div>
             <div className="divide-y divide-[#f0f0f0] overflow-y-auto max-h-[500px]">
               {conversations.length === 0 ? (
@@ -517,6 +706,16 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                             ? 'Atendente'
                             : 'Cliente'}
                         </div>
+                        {m.mediaUrl && m.messageType === 'image' && (
+                          <img
+                            src={m.mediaUrl}
+                            alt="Mídia WhatsApp"
+                            className="max-w-full max-h-56 rounded mb-1.5 border border-black/10"
+                          />
+                        )}
+                        {m.mediaUrl && m.messageType === 'audio' && (
+                          <audio controls src={m.mediaUrl} className="w-56 h-8 mb-1.5" />
+                        )}
                         {renderWhatsAppFormattedText(m.text)}
                         {m.toolCalls && m.toolCalls.length > 0 && (
                           <div className="mt-1.5 text-[10px] opacity-75">
@@ -530,19 +729,52 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
 
                 <form
                   onSubmit={handleSendManualReply}
-                  className="p-3 border-t border-[#e5e5e5] flex gap-2 bg-white"
+                  className="p-3 border-t border-[#e5e5e5] flex items-center gap-2 bg-white"
                 >
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*,application/pdf,.doc,.docx"
+                    onChange={handleFileAttach}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={sendingReply}
+                    title="Enviar imagem ou PDF"
+                    className="p-2 rounded bg-[#f4f4f4] hover:bg-[#e9e9ea] text-[#171a20] disabled:opacity-50"
+                  >
+                    <Paperclip className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleToggleAudioRecording}
+                    disabled={sendingReply}
+                    title={isRecording ? 'Parar e enviar áudio' : 'Gravar nota de voz'}
+                    className={`p-2 rounded transition-colors ${
+                      isRecording
+                        ? 'bg-red-600 text-white animate-pulse'
+                        : 'bg-[#f4f4f4] hover:bg-[#e9e9ea] text-[#171a20]'
+                    }`}
+                  >
+                    {isRecording ? <Square className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                  </button>
                   <input
                     type="text"
                     value={replyText}
                     onChange={(e) => setReplyText(e.target.value)}
-                    placeholder="Escreva uma resposta manual (pausa o bot automaticamente)..."
-                    className="flex-1 px-3 py-2 text-sm border border-[#d0d1d2] rounded-lg focus:outline-none focus:border-[#171a20]"
+                    placeholder={
+                      isRecording
+                        ? 'A gravar áudio... clique no quadrado para enviar'
+                        : 'Escreva uma resposta manual (pausa o bot automaticamente)...'
+                    }
+                    className="flex-1 px-3 py-2 text-sm border border-[#d0d1d2] rounded focus:outline-none focus:border-[#171a20]"
                   />
                   <button
                     type="submit"
                     disabled={sendingReply || !replyText.trim()}
-                    className="px-4 py-2 bg-[#171a20] text-white rounded-lg text-sm font-medium disabled:opacity-50 flex items-center gap-1.5"
+                    className="px-4 py-2 bg-[#171a20] text-white rounded text-sm font-medium disabled:opacity-50 flex items-center gap-1.5"
                   >
                     <Send className="w-4 h-4" />
                     Enviar
@@ -734,6 +966,107 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
             </div>
           )}
         </div>
+      )}
+
+      {/* SUB-ABA 5: PUBLICAR STATUS / FEED */}
+      {subTab === 'status' && (
+        <form
+          onSubmit={handlePublishStatus}
+          className="bg-white rounded-md border border-[#e2e3e3] p-6 space-y-5"
+        >
+          <div>
+            <h3 className="text-base font-medium tracking-tight text-[#171a20]">
+              Publicar Status (Feed) no WhatsApp
+            </h3>
+            <p className="text-xs text-[#5c5e62] mt-0.5">
+              Publique atualizações de texto ou imagem diretamente nos seus Status do WhatsApp a partir do painel web.
+            </p>
+          </div>
+
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setStatusType('text')}
+              className={`px-4 py-2 rounded text-xs font-medium ${
+                statusType === 'text' ? 'bg-[#171a20] text-white' : 'bg-[#f4f4f4] text-[#393c41]'
+              }`}
+            >
+              Status de Texto
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusType('image')}
+              className={`px-4 py-2 rounded text-xs font-medium ${
+                statusType === 'image' ? 'bg-[#171a20] text-white' : 'bg-[#f4f4f4] text-[#393c41]'
+              }`}
+            >
+              Status com Imagem
+            </button>
+          </div>
+
+          {statusType === 'text' ? (
+            <div className="space-y-3">
+              <textarea
+                rows={4}
+                value={statusText}
+                onChange={(e) => setStatusText(e.target.value)}
+                placeholder="Escreva o texto do seu Status..."
+                className="w-full px-3 py-2 text-sm border border-[#d0d1d2] rounded focus:outline-none focus:border-[#171a20]"
+              />
+              <div className="flex items-center gap-3">
+                <label className="text-xs text-[#5c5e62]">Cor de fundo:</label>
+                <input
+                  type="color"
+                  value={statusBgColor}
+                  onChange={(e) => setStatusBgColor(e.target.value)}
+                  className="w-8 h-8 rounded border border-[#d0d1d2] cursor-pointer"
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  const reader = new FileReader();
+                  reader.onload = () => setStatusImageBase64(String(reader.result || ''));
+                  reader.readAsDataURL(f);
+                }}
+                className="text-xs"
+              />
+              {statusImageBase64 && (
+                <img
+                  src={statusImageBase64}
+                  alt="Prévia Status"
+                  className="max-h-48 rounded border border-[#e2e3e3]"
+                />
+              )}
+              <input
+                type="text"
+                value={statusCaption}
+                onChange={(e) => setStatusCaption(e.target.value)}
+                placeholder="Legenda opcional..."
+                className="w-full px-3 py-2 text-sm border border-[#d0d1d2] rounded focus:outline-none focus:border-[#171a20]"
+              />
+            </div>
+          )}
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={
+                publishingStatus ||
+                (statusType === 'text' ? !statusText.trim() : !statusImageBase64)
+              }
+              className="px-5 py-2.5 bg-[#3e6ae1] text-white rounded text-sm font-medium hover:bg-[#3457b2] disabled:opacity-50"
+            >
+              {publishingStatus ? 'A publicar...' : 'Publicar Status'}
+            </button>
+          </div>
+        </form>
       )}
 
       {/* SUB-ABA 3: CONFIGURAÇÃO E FAQ */}
