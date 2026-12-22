@@ -128,8 +128,8 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
   const [keywordsInput, setKeywordsInput] = useState('');
   const [savingConfig, setSavingConfig] = useState(false);
 
-  const loadConversations = async () => {
-    setLoadingInbox(true);
+  const loadConversations = async (silent = false) => {
+    if (!silent) setLoadingInbox(true);
     try {
       const res = await fetch('/api/admin/whatsapp/conversations');
       const data = await res.json();
@@ -139,14 +139,16 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
         if (data.provider) setActiveProvider(data.provider);
       }
     } catch {
-      onToast({ message: 'Erro ao carregar conversas WhatsApp.', type: 'error' });
+      if (!silent) {
+        onToast({ message: 'Erro ao carregar conversas WhatsApp.', type: 'error' });
+      }
     } finally {
-      setLoadingInbox(false);
+      if (!silent) setLoadingInbox(false);
     }
   };
 
-  const loadConversationDetail = async (id: string) => {
-    setSelectedId(id);
+  const loadConversationDetail = async (id: string, silent = false) => {
+    if (!silent) setSelectedId(id);
     try {
       const res = await fetch(`/api/admin/whatsapp/conversations?conversationId=${encodeURIComponent(id)}`);
       const data = await res.json();
@@ -158,7 +160,9 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
         );
       }
     } catch {
-      onToast({ message: 'Erro ao abrir conversa.', type: 'error' });
+      if (!silent) {
+        onToast({ message: 'Erro ao abrir conversa.', type: 'error' });
+      }
     }
   };
 
@@ -223,6 +227,19 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
     void loadConfig();
     void loadEvolutionStatus();
   }, []);
+
+  // Atualização em tempo real na Inbox (polling silencioso a cada 4s enquanto a aba estiver visível)
+  useEffect(() => {
+    if (subTab !== 'inbox') return;
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      void loadConversations(true);
+      if (selectedId) {
+        void loadConversationDetail(selectedId, true);
+      }
+    }, 4000);
+    return () => clearInterval(interval);
+  }, [subTab, selectedId]);
 
   const handleToggleMode = async (mode: 'bot' | 'human') => {
     if (!activeConv) return;
@@ -620,7 +637,7 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                 </button>
                 <button
                   type="button"
-                  onClick={loadConversations}
+                  onClick={() => loadConversations()}
                   className="p-1.5 rounded hover:bg-[#eaeaea] text-[#393c41]"
                   title="Atualizar"
                 >
