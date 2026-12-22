@@ -362,6 +362,17 @@ export async function sendEvolutionStatusMessage(params: {
   if (!isConfigured) return { success: false, error: 'Evolution API não configurada.' };
 
   try {
+    // Evolution API v2 exige statusJidList não-vazio mesmo com allContacts: true
+    let statusJidList: string[] = [];
+    try {
+      const chats = await fetchEvolutionChats(100);
+      statusJidList = chats
+        .map((c: any) => String(c?.remoteJid || c?.id || ''))
+        .filter((jid) => jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'));
+    } catch {
+      // ignore
+    }
+
     const res = await fetch(`${baseUrl}/message/sendStatus/${encodeURIComponent(instance)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: apiKey },
@@ -372,12 +383,18 @@ export async function sendEvolutionStatusMessage(params: {
         backgroundColor: params.backgroundColor || '#171a20',
         font: params.font ?? 1,
         allContacts: true,
+        ...(statusJidList.length > 0 ? { statusJidList } : {}),
       }),
-      signal: AbortSignal.timeout(25000),
+      signal: AbortSignal.timeout(30000),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      return { success: false, error: data?.message || data?.error || `HTTP ${res.status}` };
+      const msg =
+        (Array.isArray(data?.response?.message) ? data.response.message.join(', ') : null) ||
+        data?.message ||
+        data?.error ||
+        `HTTP ${res.status}`;
+      return { success: false, error: String(msg) };
     }
     return { success: true };
   } catch (err: any) {
