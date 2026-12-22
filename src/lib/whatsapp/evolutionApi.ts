@@ -149,7 +149,7 @@ export async function getEvolutionInstanceStatus(): Promise<{
       `${baseUrl}/instance/connectionState/${encodeURIComponent(instance)}`,
       {
         headers: { apikey: apiKey },
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.timeout(25000),
       }
     );
 
@@ -168,7 +168,7 @@ export async function getEvolutionInstanceStatus(): Promise<{
         `${baseUrl}/instance/connect/${encodeURIComponent(instance)}`,
         {
           headers: { apikey: apiKey },
-          signal: AbortSignal.timeout(12000),
+          signal: AbortSignal.timeout(25000),
         }
       );
       if (connectRes.ok) {
