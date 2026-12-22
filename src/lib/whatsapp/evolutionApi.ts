@@ -139,6 +139,7 @@ export async function getEvolutionInstanceStatus(phoneNumber?: string): Promise<
   pairingCode?: string;
   connectedPhone?: string;
   profileName?: string;
+  counts?: { contacts: number; chats: number; messages: number };
   error?: string;
 }> {
   const { baseUrl, apiKey, instance, isConfigured } = getEvolutionCredentials();
@@ -164,6 +165,7 @@ export async function getEvolutionInstanceStatus(phoneNumber?: string): Promise<
       if (rawState === 'open') {
         let connectedPhone = '';
         let profileName = '';
+        let counts: { contacts: number; chats: number; messages: number } | undefined;
         try {
           const infoRes = await fetch(
             `${baseUrl}/instance/fetchInstances?instanceName=${encodeURIComponent(instance)}`,
@@ -184,11 +186,18 @@ export async function getEvolutionInstanceStatus(phoneNumber?: string): Promise<
               if (digits) connectedPhone = `+${digits}`;
             }
             profileName = String(found?.profileName || found?.instance?.profileName || '').trim();
+            if (found?._count) {
+              counts = {
+                contacts: Number(found._count.Contact || 0),
+                chats: Number(found._count.Chat || 0),
+                messages: Number(found._count.Message || 0),
+              };
+            }
           }
         } catch {
           // ignore
         }
-        return { configured: true, state: 'open', connectedPhone, profileName };
+        return { configured: true, state: 'open', connectedPhone, profileName, counts };
       }
 
       // Se não está conectado, tenta obter o QR Code (ou Código de Pareamento por número)

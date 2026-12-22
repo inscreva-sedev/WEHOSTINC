@@ -85,6 +85,7 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
     pairingCode?: string;
     connectedPhone?: string;
     profileName?: string;
+    counts?: { contacts: number; chats: number; messages: number };
     instance?: string;
     error?: string;
   } | null>(null);
@@ -614,6 +615,36 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
           </button>
         </div>
       </div>
+
+      {/* Cards de Resumo (Contactos / Chats / Mensagens) estilo Tesla */}
+      {evoStatus?.counts && (
+        <div className="grid grid-cols-3 gap-4">
+          <div className="bg-white rounded-md border border-[#e2e3e3] p-4">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-[#5c5e62]">
+              Contactos
+            </span>
+            <p className="text-2xl font-semibold text-[#171a20] mt-1">
+              {evoStatus.counts.contacts.toLocaleString('pt-MZ')}
+            </p>
+          </div>
+          <div className="bg-white rounded-md border border-[#e2e3e3] p-4">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-[#5c5e62]">
+              Chats
+            </span>
+            <p className="text-2xl font-semibold text-[#171a20] mt-1">
+              {evoStatus.counts.chats.toLocaleString('pt-MZ')}
+            </p>
+          </div>
+          <div className="bg-white rounded-md border border-[#e2e3e3] p-4">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-[#5c5e62]">
+              Mensagens
+            </span>
+            <p className="text-2xl font-semibold text-[#171a20] mt-1">
+              {evoStatus.counts.messages.toLocaleString('pt-MZ')}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* SUB-ABA 1: INBOX DE CONVERSAS */}
       {subTab === 'inbox' && (
