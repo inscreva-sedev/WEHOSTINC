@@ -36,9 +36,9 @@ export async function sendEvolutionTextMessage(
   body: string
 ): Promise<{ success: boolean; waMessageId?: string; error?: string }> {
   const { baseUrl, apiKey, instance, isConfigured } = getEvolutionCredentials();
-  const cleanPhone = normalizeWhatsAppPhone(to);
+  const target = to.includes('@') ? to.trim() : normalizeWhatsAppPhone(to);
 
-  if (!cleanPhone) {
+  if (!target) {
     return { success: false, error: 'Número de telefone inválido.' };
   }
   if (!isConfigured) {
@@ -61,7 +61,7 @@ export async function sendEvolutionTextMessage(
         apikey: apiKey,
       },
       body: JSON.stringify({
-        number: cleanPhone,
+        number: target,
         text: trimmedBody,
         delay: 800,
       }),

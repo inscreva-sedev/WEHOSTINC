@@ -112,7 +112,8 @@ async function processBotResponseForPhone(phone: string) {
       config,
     });
 
-    const sendRes = await sendWhatsAppMessageUnified(phone, agentResult.replyText);
+    const targetJid = String((conversation.metadata as any)?.remoteJid || phone);
+    const sendRes = await sendWhatsAppMessageUnified(targetJid, agentResult.replyText);
 
     await WhatsAppMessage.create({
       conversationId: conversation._id,
@@ -309,9 +310,17 @@ export async function handleEvolutionWebhookPayload(payload: any): Promise<void>
   const data = payload?.data;
   if (!data?.key) return;
 
-  const remoteJid = String(data.key.remoteJid || '');
-  // Ignora grupos (@g.us) e Status/Stories (status@broadcast)
-  if (!remoteJid || remoteJid.endsWith('@g.us') || remoteJid === 'status@broadcast') {
+  const rawJid = String(data.key.remoteJid || '');
+  const altJid = String(data.key.remoteJidAlt || '');
+  const remoteJid =
+    rawJid.endsWith('@lid') && altJid.endsWith('@s.whatsapp.net') ? altJid : rawJid;
+  // Ignora grupos (@g.us), newsletters e Status/Stories (status@broadcast)
+  if (
+    !remoteJid ||
+    remoteJid.endsWith('@g.us') ||
+    remoteJid.endsWith('@newsletter') ||
+    remoteJid === 'status@broadcast'
+  ) {
     return;
   }
 
@@ -438,6 +447,7 @@ export async function handleEvolutionWebhookPayload(payload: any): Promise<void>
         lastMessageAt: now,
         lastInboundAt: now,
         status: 'open',
+        'metadata.remoteJid': remoteJid,
         ...(contactName ? { contactName } : {}),
         ...(matchedUserId ? { userId: matchedUserId } : {}),
       },
