@@ -182,6 +182,13 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
       if (res.ok) {
         setEvoStatus(data);
         if (data.provider) setActiveProvider(data.provider);
+        if (withNumber && data.state !== 'open' && !data.pairingCode) {
+          onToast({
+            message:
+              'A Evolution API não devolveu o código de 8 dígitos. Tente clicar novamente ou use o QR Code acima.',
+            type: 'error',
+          });
+        }
       }
     } catch {
       onToast({ message: 'Erro ao consultar status do QR Code.', type: 'error' });

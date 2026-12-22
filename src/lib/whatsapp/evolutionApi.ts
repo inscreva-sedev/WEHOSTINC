@@ -177,10 +177,11 @@ export async function getEvolutionInstanceStatus(phoneNumber?: string): Promise<
       let connectData = connectRes.ok ? await connectRes.json().catch(() => ({})) : {};
       let pairingCode = connectData?.pairingCode || connectData?.qrcode?.pairingCode;
 
-      // Em Evolution API v2, se já houver sessão QR em cache, reiniciar a instância força a geração do pairingCode
+      // Em Evolution API v2, se a instância já estiver em modo 'connecting' (QR Code),
+      // o Baileys só gera o pairingCode após fazer logout da sessão pendente e reconectar com ?number=
       if (cleanNumber && !pairingCode) {
-        await fetch(`${baseUrl}/instance/restart/${encodeURIComponent(instance)}`, {
-          method: 'POST',
+        await fetch(`${baseUrl}/instance/logout/${encodeURIComponent(instance)}`, {
+          method: 'DELETE',
           headers: { apikey: apiKey },
           signal: AbortSignal.timeout(10000),
         }).catch(() => null);
