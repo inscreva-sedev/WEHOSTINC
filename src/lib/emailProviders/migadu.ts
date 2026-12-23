@@ -35,8 +35,8 @@ export class MigaduEmailProvider extends EmailProvider {
 
   constructor(config: MigaduConfig) {
     super(config);
-    this.baseUrl = config.apiUrl || 'https://api.migadu.com/v1';
-    this.authHeader = this.createAuthHeader(config.username, config.apiKey);
+    this.baseUrl = (config.apiUrl || 'https://api.migadu.com/v1').trim().replace(/\/+$/, '');
+    this.authHeader = this.createAuthHeader((config.username || '').trim(), (config.apiKey || '').trim());
   }
 
   getProviderType(): string {
@@ -105,7 +105,23 @@ export class MigaduEmailProvider extends EmailProvider {
       if (response.status === 503 || response.status >= 500) {
         const rawBody = await response.text().catch(() => '');
         console.error('[Migadu API Request] Provider unavailable (5xx). Status:', response.status, 'Body:', rawBody);
-        throw new ProviderUnavailableError();
+        let parsedMsg = '';
+        try {
+          const parsed = JSON.parse(rawBody);
+          parsedMsg =
+            (typeof parsed === 'string' ? parsed : '') ||
+            parsed.error ||
+            parsed.message ||
+            parsed.description ||
+            (Array.isArray(parsed.errors) ? parsed.errors.join(', ') : '');
+        } catch {
+          parsedMsg = rawBody.trim().slice(0, 200);
+        }
+        throw new ProviderUnavailableError(
+          `Migadu API HTTP ${response.status}${parsedMsg ? `: ${parsedMsg}` : ''}`,
+          response.status,
+          { rawBody: rawBody.slice(0, 1000), upstreamStatus: response.status, url }
+        );
       }
 
       if (!response.ok) {
@@ -135,15 +151,42 @@ export class MigaduEmailProvider extends EmailProvider {
         );
       }
 
-      const data = await response.json();
+      const rawText = await response.text().catch(() => '');
+      if (!rawText.trim()) {
+        console.log('[Migadu API Request] Success with empty body, status:', response.status);
+        return {} as T;
+      }
+      let data: any;
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        console.error('[Migadu API Request] Invalid JSON in success response. Status:', response.status, 'Body:', rawText.slice(0, 500));
+        throw new EmailProviderError(
+          `Resposta inválida da API da Migadu (HTTP ${response.status})`,
+          'API_PARSE_ERROR',
+          502,
+          { rawBody: rawText.slice(0, 1000), upstreamStatus: response.status, url }
+        );
+      }
       console.log('[Migadu API Request] Success, data type:', typeof data);
       return data;
-    } catch (error) {
+    } catch (error: any) {
       console.error('[Migadu API Request] Fetch error:', error);
       if (error instanceof EmailProviderError) {
         throw error;
       }
-      throw new ProviderUnavailableError();
+      const causeMsg = error?.cause?.message || error?.cause?.code || '';
+      const errMsg = error instanceof Error ? error.message : String(error);
+      throw new ProviderUnavailableError(
+        `Falha de conexão com a API da Migadu: ${errMsg}${causeMsg ? ` (${causeMsg})` : ''}`,
+        503,
+        {
+          networkError: errMsg,
+          cause: causeMsg || undefined,
+          code: error?.code || error?.cause?.code,
+          url
+        }
+      );
     }
   }
 
@@ -662,9 +705,9 @@ export function createMigaduProvider(): MigaduEmailProvider {
   
   const config: MigaduConfig = {
     provider: 'migadu',
-    apiUrl: process.env.MIGADU_API_URL || 'https://api.migadu.com/v1',
-    username: process.env.MIGADU_USERNAME || '',
-    apiKey: process.env.MIGADU_API_KEY || '',
+    apiUrl: (process.env.MIGADU_API_URL || 'https://api.migadu.com/v1').trim().replace(/\/+$/, ''),
+    username: (process.env.MIGADU_USERNAME || '').trim(),
+    apiKey: (process.env.MIGADU_API_KEY || '').trim(),
     imapHost: process.env.MIGADU_IMAP_HOST || 'imap.migadu.com',
     imapPort: parseInt(process.env.MIGADU_IMAP_PORT || '993'),
     smtpHost: process.env.MIGADU_SMTP_HOST || 'smtp.migadu.com',

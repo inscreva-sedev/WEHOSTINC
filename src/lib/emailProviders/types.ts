@@ -197,7 +197,7 @@ export class RateLimitError extends EmailProviderError {
 }
 
 export class ProviderUnavailableError extends EmailProviderError {
-  constructor() {
-    super('Email provider temporarily unavailable', 'PROVIDER_UNAVAILABLE', 503);
+  constructor(message?: string, statusCode: number = 503, details?: any) {
+    super(message || 'Email provider temporarily unavailable', 'PROVIDER_UNAVAILABLE', statusCode, details);
   }
 }

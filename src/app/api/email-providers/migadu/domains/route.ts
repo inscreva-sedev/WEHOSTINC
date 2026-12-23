@@ -305,10 +305,15 @@ export async function POST(request: NextRequest) {
           errorType = 'RATE_LIMIT_ERROR';
           isNormalError = false;
           userMessage = 'Limite de requisições excedido na Migadu. Tente novamente em instantes.';
-        } else if (statusCode === 503 || statusCode >= 500 || migaduErr.code === 'PROVIDER_UNAVAILABLE') {
-          errorType = 'PROVIDER_UNAVAILABLE';
+        } else if (statusCode === 503 || statusCode >= 500 || migaduErr.code === 'PROVIDER_UNAVAILABLE' || migaduErr.code === 'API_PARSE_ERROR') {
+          errorType = migaduErr.code === 'API_PARSE_ERROR' ? 'API_PARSE_ERROR' : 'PROVIDER_UNAVAILABLE';
           isNormalError = false;
-          userMessage = 'Serviço da Migadu temporariamente indisponível. Tente novamente mais tarde.';
+          const hasUsefulDetail = rawMessage && rawMessage !== 'Email provider temporarily unavailable';
+          userMessage = migaduErr.code === 'API_PARSE_ERROR'
+            ? `Resposta inválida da API da Migadu: ${rawMessage}`
+            : hasUsefulDetail
+              ? `Serviço da Migadu indisponível: ${rawMessage}`
+              : 'Serviço da Migadu temporariamente indisponível. Tente novamente mais tarde.';
         }
 
         const diagnostic = {

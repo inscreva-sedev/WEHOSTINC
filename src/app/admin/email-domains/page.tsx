@@ -234,6 +234,7 @@ export default function EmailDomainsPage() {
             errorType: data.errorType,
             message: data.error,
             details: data.details,
+            diagnostic: data.diagnostic,
             httpStatus: response.status
           });
         }
