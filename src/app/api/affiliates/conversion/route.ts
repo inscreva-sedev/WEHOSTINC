@@ -145,13 +145,8 @@ export async function POST(request: NextRequest) {
       isConsistent: true,
     });
 
-    await Affiliate.findByIdAndUpdate(affiliate._id, {
-      $inc: {
-        totalEarnings: commissionAmount,
-        availableBalance: commissionAmount,
-        totalConversions: 1,
-      },
-    });
+    const { recalculateAffiliateTotals } = await import('@/lib/affiliateCommissions');
+    await recalculateAffiliateTotals(affiliate.userId);
 
     // Registar evento de compra concluída na jornada do utilizador (anonimizado)
     try {

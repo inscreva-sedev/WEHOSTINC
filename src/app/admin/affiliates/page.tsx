@@ -229,6 +229,35 @@ export default function AdminAffiliatesPage() {
   });
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsSavedMsg, setSettingsSavedMsg] = useState('');
+  const [reconcilingCommissions, setReconcilingCommissions] = useState(false);
+
+  const handleReconcileCommissions = async () => {
+    setReconcilingCommissions(true);
+    try {
+      const res = await fetch('/api/admin/affiliates/reconcile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sendNotifications: false }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        alert(data.error || 'Erro ao reconciliar comissões.');
+        return;
+      }
+      alert(
+        `Reconciliação concluída!\n\n` +
+        `• Pedidos analisados: ${data.scannedOrders}\n` +
+        `• Novas comissões creditadas: ${data.createdCount}\n` +
+        `• Já existentes: ${data.duplicateCount}\n` +
+        `• Afiliados recalculados: ${data.recalculatedAffiliates}`
+      );
+      fetchData();
+    } catch {
+      alert('Erro ao ligar ao servidor durante a reconciliação.');
+    } finally {
+      setReconcilingCommissions(false);
+    }
+  };
 
   useEffect(() => {
     fetch('/api/admin/affiliates/settings')
@@ -928,6 +957,16 @@ export default function AdminAffiliatesPage() {
                 <option value="pending">Pendentes</option>
                 <option value="suspended">Suspensos</option>
               </select>
+              <button
+                type="button"
+                onClick={handleReconcileCommissions}
+                disabled={reconcilingCommissions}
+                className="inline-flex items-center space-x-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold text-sm shadow-sm transition-all cursor-pointer disabled:opacity-50"
+                title="Detetar pedidos pagos de clientes indicados sem comissão e recalcular saldos"
+              >
+                <RefreshCw className={`w-4 h-4 ${reconcilingCommissions ? 'animate-spin' : ''}`} />
+                <span>{reconcilingCommissions ? 'A reconciliar...' : 'Reconciliar Comissões'}</span>
+              </button>
               <button
                 type="button"
                 onClick={() => {

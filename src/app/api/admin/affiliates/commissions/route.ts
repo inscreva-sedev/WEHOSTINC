@@ -78,25 +78,22 @@ export async function PATCH(request: NextRequest) {
 
     await commission.save();
 
-    // Update affiliate balance if approved
-    if (status === 'approved') {
-      const Affiliate = (await import('@/lib/models/Affiliate')).default;
-      await Affiliate.findByIdAndUpdate(
-        commission.affiliateId,
-        {
-          $inc: { 
-            availableBalance: commission.commissionAmount,
-            totalEarnings: commission.commissionAmount,
-            totalConversions: 1
-          }
-        }
-      );
+    // Recalcular totais do afiliado com base nas comissões reais (sem duplicar nem usar _id errado)
+    const { recalculateAffiliateTotals } = await import('@/lib/affiliateCommissions');
+    const updatedTotals = await recalculateAffiliateTotals(commission.affiliateId);
 
-      // Send email notification to affiliate about approved commission
-      const affiliate = await Affiliate.findById(commission.affiliateId);
-      const affiliateUser = await User.findOne({ id: commission.affiliateId });
-      
+    // Notificar afiliado quando a comissão é aprovada pela primeira vez
+    if (status === 'approved') {
+      const affiliate = await Affiliate.findOne({ userId: commission.affiliateId }).lean();
+      const affiliateUser = await User.findOne({
+        $or: [
+          { id: commission.affiliateId },
+          ...(commission.affiliateId.includes('@') ? [{ email: commission.affiliateId.toLowerCase() }] : []),
+        ],
+      }).lean();
+
       if (affiliate && affiliateUser) {
+        const balanceToReport = updatedTotals?.availableBalance ?? affiliate.availableBalance ?? 0;
         await dispatchMessage({
           recipientEmail: affiliateUser.email,
           recipientName: affiliateUser.name,
@@ -104,7 +101,7 @@ export async function PATCH(request: NextRequest) {
           variables: {
             nome_afiliado: affiliateUser.name,
             valor_comissao: commission.commissionAmount.toFixed(2),
-            saldo_disponivel: affiliate.availableBalance.toFixed(2),
+            saldo_disponivel: Number(balanceToReport).toFixed(2),
             numero_pedido: commission.orderId,
             data_aprovacao: new Date().toLocaleDateString('pt-MZ'),
           },
@@ -114,7 +111,7 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({ success: true, commission });
+    return NextResponse.json({ success: true, commission, affiliateTotals: updatedTotals });
 
   } catch (error) {
     console.error('Erro ao atualizar comissão:', error);

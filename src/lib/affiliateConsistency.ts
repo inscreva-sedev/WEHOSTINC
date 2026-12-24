@@ -43,19 +43,18 @@ export async function validateAffiliateConsistency(affiliateId: string): Promise
     // Buscar todos os cliques do afiliado
     const clicks = await AffiliateClick.find({ affiliateId });
 
-    // 1. Validar saldo disponível vs comissões aprovadas
+    // 1. Validar saldo disponível vs comissões atualmente aprovadas (não pagas)
+    const validCommissions = commissions.filter(c => c.status !== 'rejected');
     const approvedCommissions = commissions.filter(c => c.status === 'approved');
-    const approvedAmount = approvedCommissions.reduce((sum, c) => sum + c.commissionAmount, 0);
-    const paidCommissions = commissions.filter(c => c.status === 'paid');
-    const paidAmount = paidCommissions.reduce((sum, c) => sum + c.commissionAmount, 0);
-    
-    const expectedAvailableBalance = approvedAmount - paidAmount;
+    const expectedAvailableBalance = Math.round(
+      approvedCommissions.reduce((sum, c) => sum + c.commissionAmount, 0) * 100
+    ) / 100;
     
     if (Math.abs(affiliate.availableBalance - expectedAvailableBalance) > 0.01) {
       issues.push({
         type: 'balance_mismatch',
         severity: 'critical',
-        description: 'Saldo disponível não corresponde à soma de comissões aprovadas menos pagas',
+        description: 'Saldo disponível não corresponde à soma de comissões aprovadas',
         expected: expectedAvailableBalance,
         actual: affiliate.availableBalance
       });
@@ -67,8 +66,10 @@ export async function validateAffiliateConsistency(affiliateId: string): Promise
       corrected = true;
     }
 
-    // 2. Validar total de ganhos vs soma de todas as comissões
-    const totalCommissionsAmount = commissions.reduce((sum, c) => sum + c.commissionAmount, 0);
+    // 2. Validar total de ganhos vs soma das comissões válidas (pending + approved + paid)
+    const totalCommissionsAmount = Math.round(
+      validCommissions.reduce((sum, c) => sum + c.commissionAmount, 0) * 100
+    ) / 100;
     
     if (Math.abs(affiliate.totalEarnings - totalCommissionsAmount) > 0.01) {
       issues.push({
@@ -105,9 +106,8 @@ export async function validateAffiliateConsistency(affiliateId: string): Promise
       corrected = true;
     }
 
-    // 4. Validar contagem de conversões
-    const convertedClicks = clicks.filter(c => c.convertedToSale);
-    const actualConversionCount = convertedClicks.length;
+    // 4. Validar contagem de conversões (baseada nas comissões válidas não rejeitadas)
+    const actualConversionCount = validCommissions.length;
     
     if (affiliate.totalConversions !== actualConversionCount) {
       issues.push({
@@ -147,9 +147,10 @@ export async function validateAffiliateConsistency(affiliateId: string): Promise
     }
 
     // 6. Validar comissões órfãs (sem afiliado correspondente)
-    const orphanCommissions = commissions.filter(c => {
-      return !Affiliate.findOne({ userId: c.affiliateId });
-    });
+    const allAffiliateIds = new Set(
+      (await Affiliate.find({}).select('userId').lean()).map((a: any) => String(a.userId))
+    );
+    const orphanCommissions = commissions.filter(c => !allAffiliateIds.has(String(c.affiliateId)));
 
     if (orphanCommissions.length > 0) {
       issues.push({
@@ -242,8 +243,10 @@ export async function validateCommissionConsistency(commissionId: string): Promi
       issues.push('Afiliado correspondente não encontrado');
     }
 
-    // Validar cálculo da comissão
-    const expectedCommission = commission.orderAmount * 0.30; // 30%
+    // Validar cálculo da comissão (suporta legado 0.30 e percentual 30)
+    const rawRate = Number(commission.commissionRate || 30);
+    const rateFraction = rawRate <= 1 ? rawRate : rawRate / 100;
+    const expectedCommission = Math.round(commission.orderAmount * rateFraction * 100) / 100;
     if (Math.abs(commission.commissionAmount - expectedCommission) > 0.01) {
       issues.push(`Valor da comissão incorreto. Esperado: ${expectedCommission}, Atual: ${commission.commissionAmount}`);
     }

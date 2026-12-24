@@ -69,6 +69,15 @@ export async function POST(request: NextRequest) {
             { new: true }
           );
 
+          if (updatedOrder) {
+            try {
+              const { creditAffiliateCommissionForOrder } = await import('@/lib/affiliateCommissions');
+              await creditAffiliateCommissionForOrder(updatedOrder);
+            } catch (affErr) {
+              console.warn('[Stripe Webhook] Falha não impeditiva ao processar comissão de afiliado:', affErr);
+            }
+          }
+
           if (
             updatedOrder?.metadata?.type === 'store_order' &&
             !updatedOrder.metadata.stockDeducted &&

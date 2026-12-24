@@ -47,6 +47,13 @@ export async function POST(req: Request) {
 
           await OrderModel.findOneAndUpdate({ id: order.id }, { status: 'completed' });
 
+          try {
+            const { creditAffiliateCommissionForOrder } = await import('@/lib/affiliateCommissions');
+            await creditAffiliateCommissionForOrder(order);
+          } catch (affErr) {
+            console.warn(`[PAYMENT RECONCILIATION] Falha não impeditiva ao processar comissão de afiliado (${order.id}):`, affErr);
+          }
+
           if ((order as any).clientEmail) {
             await sendReconciliationNotification(
               (order as any).clientEmail,

@@ -78,6 +78,12 @@ export async function GET(req: Request) {
                 }
               );
               order.status = 'completed';
+              try {
+                const { creditAffiliateCommissionForOrder } = await import('@/lib/affiliateCommissions');
+                await creditAffiliateCommissionForOrder(order);
+              } catch (affErr) {
+                console.warn('[PAYMENT STATUS] Falha não impeditiva ao processar comissão de afiliado:', affErr);
+              }
             } else {
               return NextResponse.json({
                 orderId: orderId || reference || effectiveKivoraId,

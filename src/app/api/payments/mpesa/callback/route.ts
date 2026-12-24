@@ -91,6 +91,14 @@ export async function POST(req: Request) {
     }
 
     if (isSuccess) {
+      // 🤝 Creditar comissão de afiliado (se o cliente foi indicado)
+      try {
+        const { creditAffiliateCommissionForOrder } = await import('@/lib/affiliateCommissions');
+        await creditAffiliateCommissionForOrder(existingOrder);
+      } catch (affErr) {
+        console.warn('[M-Pesa Callback] Falha não impeditiva ao processar comissão de afiliado:', affErr);
+      }
+
       // 🟢 CASO DE SUCESSO: Notificar Administrador
       await addAdminNotification({
         title: `💳 Pagamento M-Pesa Confirmado`,

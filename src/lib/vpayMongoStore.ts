@@ -161,6 +161,14 @@ export async function triggerVpayOrderFulfillment(
     console.warn('[VPAY FULFILLMENT] Erro ao atualizar fatura:', invErr);
   }
 
+  // 1.5. Creditar comissão de afiliado (idempotente)
+  try {
+    const { creditAffiliateCommissionForOrder } = await import('@/lib/affiliateCommissions');
+    await creditAffiliateCommissionForOrder(order);
+  } catch (affErr) {
+    console.warn('[VPAY FULFILLMENT] Falha não impeditiva ao creditar comissão de afiliado:', affErr);
+  }
+
   // 2. Incrementar uso de cupom se aplicável
   if (order.metadata?.couponId) {
     try {

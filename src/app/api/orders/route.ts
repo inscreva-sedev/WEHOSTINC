@@ -23,81 +23,16 @@ async function tryMongo() {
   }
 }
 
-// Process affiliate commission when order is approved
+// Process affiliate commission when order is approved (uses centralized helper + User.referredBy fallback)
 async function processAffiliateCommission(orderData: any, affiliateCode: string | undefined) {
   try {
-    if (!affiliateCode) return;
-
-    // Find affiliate by code
-    const affiliate = await Affiliate.findOne({ affiliateCode });
-    if (!affiliate || affiliate.status !== 'active') return;
-
-    // Check if commission already exists for this order
-    const existingCommission = await Commission.findOne({ orderId: orderData.id });
-    if (existingCommission) return;
-
-    // Calculate commission (30%)
-    const orderAmount = orderData.valorPorFaturar || orderData.amount || 0;
-    const commissionRate = 0.30; // 30%
-    const commissionAmount = orderAmount * commissionRate;
-
-    // Create commission
-    const commission = await Commission.create({
-      affiliateId: affiliate.userId,
-      userId: affiliate.userId,
-      orderId: orderData.id,
-      orderAmount,
-      commissionRate,
-      commissionAmount,
-      status: 'pending',
-      statusHistory: [{
-        status: 'pending',
-        changedAt: new Date().toISOString(),
-        note: 'Comissão criada automaticamente'
-      }],
-      referredCustomerEmail: orderData.clientEmail || orderData.userEmail || '',
-      referredCustomerName: orderData.clientName || orderData.userName || '',
-      createdAt: new Date().toISOString(),
-    });
-
-    // Send email notification to affiliate about new commission
-    const AffiliateUser = (await import('@/lib/models/User')).default;
-    const affiliateUser = await AffiliateUser.findOne({ id: affiliate.userId });
-    
-    if (affiliateUser) {
-      const { dispatchMessage } = await import('@/lib/notifications');
-      await dispatchMessage({
-        recipientEmail: affiliateUser.email,
-        recipientName: affiliateUser.name,
-        templateId: 'affiliate-commission-earned',
-        variables: {
-          nome_afiliado: affiliateUser.name,
-          valor_comissao: commissionAmount.toFixed(2),
-          valor_pedido: orderAmount.toFixed(2),
-          taxa_comissao: (commissionRate * 100).toFixed(0),
-          numero_pedido: orderData.id,
-          nome_cliente: orderData.clientName || orderData.userName || orderData.clientEmail || orderData.userEmail || 'Cliente',
-          data: new Date().toLocaleDateString('pt-MZ'),
-        },
-        isAutomatic: true,
-        eventType: 'affiliate_commission_earned'
-      });
+    const { creditAffiliateCommissionForOrder } = await import('@/lib/affiliateCommissions');
+    const result = await creditAffiliateCommissionForOrder(orderData, affiliateCode);
+    if (result.created) {
+      console.log(
+        `Comissão de afiliado criada: ${result.commissionAmount} MZN (${result.commissionRate}%) para afiliado ${result.affiliateCode}`
+      );
     }
-
-    // Update affiliate click to mark as converted
-    await AffiliateClick.updateMany(
-      {
-        affiliateCode,
-        convertedToSale: false,
-      },
-      {
-        convertedToSale: true,
-        conversionOrderId: orderData.id,
-        conversionDate: new Date().toISOString(),
-      }
-    );
-
-    console.log(`Comissão de afiliado criada: ${commissionAmount} MZN para afiliado ${affiliate.affiliateCode}`);
   } catch (error) {
     console.error('Erro ao processar comissão de afiliado:', error);
   }
