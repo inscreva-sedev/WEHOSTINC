@@ -12,6 +12,7 @@ import {
 import DashboardNav from '@/components/DashboardNav';
 import DashboardSidebar from '@/components/DashboardSidebar';
 import PageLoader from '@/components/PageLoader';
+import TicketDetailView from '@/components/TicketDetailView';
 import { auth, User } from '@/lib/auth';
 import { dataManager, SupportTicket, TicketMessage, TicketAttachment } from '@/lib/data';
 import { apiEndpoint } from '@/lib/siteConfig';
@@ -727,181 +728,24 @@ export default function ClientTicketsPage() {
         </div>
       )}
 
-      {/* Modal / Thread de Conversa do Ticket */}
+      {/* Visualização Detalhada do Ticket (estilo moderno) */}
       {selectedTicket && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-3xl w-full flex flex-col max-h-[90vh] shadow-2xl animate-in zoom-in-95 duration-200">
-            {/* Header da Conversa */}
-            <div className="p-6 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gray-50/50 rounded-t-3xl">
-              <div>
-                <div className="flex flex-wrap items-center gap-2 mb-1">
-                  <span className="text-xs font-mono font-bold text-gray-500">{selectedTicket.id}</span>
-                  {getStatusBadge(selectedTicket.status)}
-                  {getPriorityBadge(selectedTicket.priority)}
-                  <span className="text-xs font-medium px-2 py-0.5 rounded bg-gray-200 text-gray-700">
-                    {getCategoryLabel(selectedTicket.category)}
-                  </span>
-                </div>
-                <h2 className="text-xl font-black text-gray-900">{selectedTicket.subject}</h2>
-              </div>
-
-              <div className="flex items-center space-x-2">
-                {selectedTicket.status !== 'closed' && (
-                  <button
-                    type="button"
-                    onClick={() => handleCloseTicket(selectedTicket.id)}
-                    className="px-3 py-1.5 text-xs font-bold text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-100 transition"
-                  >
-                    Fechar Ticket
-                  </button>
-                )}
-                <button
-                  onClick={() => setSelectedTicket(null)}
-                  className="p-1.5 rounded-xl text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition"
-                >
-                  <X className="w-6 h-6" />
-                </button>
-              </div>
-            </div>
-
-            {/* Corpo das Mensagens */}
-            <div className="p-6 overflow-y-auto flex-1 space-y-4 bg-gray-50/30">
-              {selectedTicket.messages.map((msg) => {
-                const isClient = msg.sender === 'client';
-                return (
-                  <div
-                    key={msg.id}
-                    className={`flex flex-col ${isClient ? 'items-end' : 'items-start'}`}
-                  >
-                    <div className="flex items-center space-x-2 mb-1">
-                      <span className="text-xs font-bold text-gray-700">
-                        {isClient ? 'Você (' + msg.senderName + ')' : (
-                          <span className="flex items-center space-x-1 text-primary-700 font-bold">
-                            <ShieldCheck className="w-3.5 h-3.5 text-primary-600" />
-                            <span>{msg.senderName}</span>
-                          </span>
-                        )}
-                      </span>
-                      <span className="text-[10px] text-gray-400">
-                        {new Date(msg.timestamp).toLocaleDateString('pt-PT')} às {new Date(msg.timestamp).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}
-                      </span>
-                    </div>
-
-                    <div
-                      className={`max-w-xl p-4 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap ${
-                        isClient
-                          ? 'bg-primary-600 text-white rounded-br-none shadow-sm'
-                          : 'bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-900 dark:text-slate-100 rounded-bl-none shadow-sm'
-                      }`}
-                    >
-                      {msg.message || (msg as any).content || (!msg.attachments?.length ? <span className="italic opacity-60">(Mensagem sem conteúdo textual)</span> : null)}
-
-                      {msg.attachments && msg.attachments.length > 0 && (
-                        <div className="mt-3 space-y-2 border-t border-gray-100/30 pt-2">
-                          {msg.attachments.map((att, idx) => (
-                            <div key={idx} className="flex items-center space-x-2">
-                              {att.type === 'image' ? (
-                                <div className="group relative rounded-xl overflow-hidden border border-gray-200 bg-black/5 mt-1">
-                                  <img src={att.url} alt={att.name} className="max-h-48 max-w-full rounded-xl object-cover" />
-                                  <a
-                                    href={att.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="absolute bottom-2 right-2 bg-black/70 hover:bg-black text-white p-1.5 rounded-lg text-xs font-bold flex items-center space-x-1 backdrop-blur-sm transition"
-                                  >
-                                    <ExternalLink className="w-3.5 h-3.5" />
-                                    <span>Ver Imagem</span>
-                                  </a>
-                                </div>
-                              ) : (
-                                <a
-                                  href={att.url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  download={att.name}
-                                  className={`inline-flex items-center space-x-2.5 p-3 rounded-xl border text-xs font-bold transition ${
-                                    isClient
-                                      ? 'bg-white/10 hover:bg-white/20 text-white border-white/20'
-                                      : 'bg-gray-50 hover:bg-gray-100 text-gray-800 border-gray-200'
-                                  }`}
-                                >
-                                  <FileText className="w-4 h-4 text-red-500 flex-shrink-0" />
-                                  <span className="truncate max-w-[200px]">{att.name}</span>
-                                  <Download className="w-3.5 h-3.5 opacity-70" />
-                                </a>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Formulário de Resposta */}
-            <div className="p-4 sm:p-6 border-t border-gray-200 bg-white rounded-b-3xl">
-              {selectedTicket.status === 'closed' ? (
-                <div className="p-3 bg-gray-100 text-gray-600 text-xs font-semibold rounded-xl text-center">
-                  Este ticket foi marcado como **Fechado**. Para abrir um novo pedido, crie um novo ticket de suporte.
-                </div>
-              ) : (
-                <form onSubmit={handleSendReply} className="flex flex-col gap-3">
-                  {replyAttachments.length > 0 && (
-                    <div className="flex flex-wrap gap-2">
-                      {replyAttachments.map((att, idx) => (
-                        <div key={idx} className="flex items-center space-x-1.5 bg-primary-50 text-primary-900 border border-primary-200 px-3 py-1.5 rounded-xl text-xs font-semibold">
-                          {att.type === 'image' ? <ImageIcon className="w-3.5 h-3.5 text-primary-600" /> : <FileText className="w-3.5 h-3.5 text-red-500" />}
-                          <span className="truncate max-w-[150px]">{att.name}</span>
-                          <button
-                            type="button"
-                            onClick={() => setReplyAttachments(prev => prev.filter((_, i) => i !== idx))}
-                            className="p-0.5 text-gray-400 hover:text-red-600"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="flex gap-3">
-                    <textarea
-                      rows={2}
-                      placeholder="Escreva a sua resposta para a equipa de suporte..."
-                      value={replyMessage}
-                      onChange={(e) => setReplyMessage(e.target.value)}
-                      className="flex-1 px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 text-gray-900"
-                    ></textarea>
-
-                    <div className="flex flex-col gap-2 justify-end">
-                      <label className="p-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl transition cursor-pointer flex items-center justify-center border border-gray-200" title="Anexar Imagem ou PDF">
-                        {uploading ? <Loader2 className="w-4 h-4 animate-spin text-primary-600" /> : <Paperclip className="w-4 h-4" />}
-                        <input
-                          type="file"
-                          accept="image/*,application/pdf"
-                          className="hidden"
-                          onChange={(e) => handleFileUpload(e, true)}
-                          disabled={uploading}
-                        />
-                      </label>
-
-                      <button
-                        type="submit"
-                        disabled={replying || (!replyMessage.trim() && replyAttachments.length === 0)}
-                        className="px-5 py-3 bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-xl transition flex items-center space-x-2 self-end disabled:opacity-50"
-                      >
-                        <Send className="w-4 h-4" />
-                        <span className="hidden sm:inline">Enviar</span>
-                      </button>
-                    </div>
-                  </div>
-                </form>
-              )}
-            </div>
-          </div>
-        </div>
+        <TicketDetailView
+          ticket={selectedTicket}
+          mode="client"
+          onClose={() => setSelectedTicket(null)}
+          onSendReply={handleSendReply}
+          replyMessage={replyMessage}
+          onReplyMessageChange={setReplyMessage}
+          replyAttachments={replyAttachments}
+          onRemoveAttachment={(idx) => setReplyAttachments(prev => prev.filter((_, i) => i !== idx))}
+          onFileUpload={(e) => handleFileUpload(e, true)}
+          uploading={uploading}
+          replying={replying}
+          onUpdateStatus={(status) => {
+            if (status === 'closed') handleCloseTicket(selectedTicket.id);
+          }}
+        />
       )}
     </div>
   );

@@ -25,6 +25,7 @@ export default function DashboardSidebar({ currentPath }: DashboardSidebarProps)
   const { data: session, status: sessionStatus } = useSession();
   const [user, setUser] = useState<User | null>(null);
   const [dueTickerStep, setDueTickerStep] = useState(0);
+  const [answeredTicketsCount, setAnsweredTicketsCount] = useState(0);
 
   useEffect(() => {
     if (sessionStatus === 'loading') return;
@@ -81,6 +82,24 @@ export default function DashboardSidebar({ currentPath }: DashboardSidebarProps)
     };
 
     syncTruth();
+
+    const syncAnsweredTickets = async () => {
+      try {
+        const res = await fetch(apiEndpoint('/api/tickets'), { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        const list = Array.isArray(data?.tickets) ? data.tickets : [];
+        if (active) {
+          setAnsweredTicketsCount(list.filter((tk: any) => tk?.status === 'answered').length);
+        }
+      } catch {
+        // Silencioso para não afetar a navegação
+      }
+    };
+
+    syncAnsweredTickets();
+    const ticketsInterval = setInterval(syncAnsweredTickets, 30000);
+
     const handleStorageUpdate = () => {
       const updated = auth.getCurrentUser();
       if (updated) setUser((prev) => ({ ...(prev || {}), ...updated }));
@@ -89,6 +108,7 @@ export default function DashboardSidebar({ currentPath }: DashboardSidebarProps)
     window.addEventListener('wehost_auth_change', handleStorageUpdate);
     return () => {
       active = false;
+      clearInterval(ticketsInterval);
       window.removeEventListener('storage', handleStorageUpdate);
       window.removeEventListener('wehost_auth_change', handleStorageUpdate);
     };
@@ -390,6 +410,14 @@ export default function DashboardSidebar({ currentPath }: DashboardSidebarProps)
               {isAi && (
                 <span className="text-[9px] font-black tracking-wider uppercase px-1.5 py-0.5 rounded-full bg-blue-600 text-white shadow-2xs">
                   NOVO
+                </span>
+              )}
+              {item.href === '/dashboard/tickets' && answeredTicketsCount > 0 && (
+                <span
+                  className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-[10px] font-black rounded-full bg-emerald-500 text-white shadow-2xs animate-pulse shrink-0"
+                  title={`${answeredTicketsCount} ticket${answeredTicketsCount > 1 ? 's' : ''} respondido${answeredTicketsCount > 1 ? 's' : ''} pelo suporte`}
+                >
+                  {answeredTicketsCount}
                 </span>
               )}
             </Link>

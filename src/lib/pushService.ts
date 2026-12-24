@@ -88,17 +88,29 @@ export async function sendPushToAdmins(payload: PushNotificationPayload) {
 }
 
 /**
- * Envia notificação push para um utilizador específico pelo seu userId ou email
+ * Envia notificação push para um utilizador específico pelo seu userId e/ou email
+ * (aceita um identificador único ou uma lista, evitando envios duplicados).
  */
-export async function sendPushToUser(userIdentifier: string, payload: PushNotificationPayload) {
+export async function sendPushToUser(userIdentifier: string | string[], payload: PushNotificationPayload) {
   try {
     await connectDB();
 
+    const identifiers = (Array.isArray(userIdentifier) ? userIdentifier : [userIdentifier])
+      .map((v) => String(v || '').trim())
+      .filter(Boolean);
+
+    if (identifiers.length === 0) {
+      return { success: true, sentCount: 0 };
+    }
+
+    const orFilters: Record<string, string>[] = [];
+    for (const id of identifiers) {
+      orFilters.push({ userId: id });
+      orFilters.push({ userEmail: id.toLowerCase() });
+    }
+
     const subscriptions = await PushSubscriptionModel.find({
-      $or: [
-        { userId: userIdentifier },
-        { userEmail: userIdentifier.toLowerCase().trim() }
-      ]
+      $or: orFilters
     }).lean();
 
     if (!subscriptions || subscriptions.length === 0) {

@@ -1,10 +1,9 @@
 import { NextResponse } from 'next/server';
-import webpush from 'web-push';
 import { connectDB } from '@/lib/mongodb';
 import TicketModel from '@/lib/models/Ticket';
 import UserModel from '@/lib/models/User';
-import PushSubscriptionModel from '@/lib/models/PushSubscription';
 import { addAdminNotification, dispatchMessage } from '@/lib/notifications';
+import { sendPushToUser } from '@/lib/pushService';
 import { isAdminRole, requireAuth } from '@/lib/serverAuth';
 
 const TICKET_STATUS_LABELS: Record<string, string> = {
@@ -39,34 +38,20 @@ function normalizeTicket(raw: any) {
 }
 
 async function sendClientTicketPush(ticket: any, replyText: string) {
-  const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-  const privateKey = process.env.VAPID_PRIVATE_KEY;
-  if (!publicKey || !privateKey) return;
-
   try {
-    webpush.setVapidDetails('mailto:info@wehosthere.com', publicKey, privateKey);
-    const orFilters: any[] = [];
-    if (ticket.userEmail) orFilters.push({ userEmail: String(ticket.userEmail).toLowerCase().trim() });
-    if (ticket.userId) orFilters.push({ userId: String(ticket.userId) });
-    if (orFilters.length === 0) return;
-
-    const subs = await PushSubscriptionModel.find({ $or: orFilters }).lean();
-    if (!subs || subs.length === 0) return;
+    const identifiers = [ticket.userEmail, ticket.userId]
+      .map((v) => String(v || '').trim())
+      .filter(Boolean);
+    if (identifiers.length === 0) return;
 
     const preview = replyText ? replyText.slice(0, 120) : 'Nova resposta disponível no seu ticket.';
-    const payload = JSON.stringify({
+    await sendPushToUser(identifiers, {
       title: `💬 Resposta no Ticket #${ticket.id}`,
       message: `${ticket.subject}: ${preview}`,
-      type: 'support_ticket_reply',
       url: '/dashboard/tickets',
-      data: { ticketId: ticket.id, url: '/dashboard/tickets' },
+      tag: `ticket-reply-${ticket.id}`,
+      data: { ticketId: ticket.id, url: '/dashboard/tickets', type: 'support_ticket_reply' },
     });
-
-    await Promise.allSettled(
-      subs.map((sub: any) =>
-        webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload)
-      )
-    );
   } catch (err) {
     console.warn('[Tickets Push] Aviso ao enviar push ao cliente:', err);
   }
