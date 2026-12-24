@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { auth } from '@/lib/auth';
 import { uploadFileWithFallback } from '@/lib/clientUpload';
+import Toast from '@/components/Toast';
 import { 
   Users, DollarSign, TrendingUp, Plus, Edit, Trash2, 
   CheckCircle2, XCircle, Clock, Filter, RefreshCw,
@@ -230,6 +231,42 @@ export default function AdminAffiliatesPage() {
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsSavedMsg, setSettingsSavedMsg] = useState('');
   const [reconcilingCommissions, setReconcilingCommissions] = useState(false);
+  const [reconcileResult, setReconcileResult] = useState<{
+    scannedOrders: number;
+    createdCount: number;
+    duplicateCount: number;
+    skippedCount?: number;
+    recalculatedAffiliates: number;
+    createdCommissions?: Array<{
+      orderId: string;
+      affiliateCode?: string;
+      commissionAmount?: number;
+      customerEmail?: string;
+    }>;
+  } | null>(null);
+  const [toast, setToast] = useState<{
+    id: string;
+    type: 'success' | 'error' | 'info' | 'warning';
+    title?: string;
+    message: string;
+  } | null>(null);
+
+  const showToast = (
+    type: 'success' | 'error' | 'info' | 'warning',
+    title: string,
+    message: string
+  ) => {
+    setToast({ id: `${Date.now()}`, type, title, message });
+  };
+
+  useEffect(() => {
+    if (!reconcileResult) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setReconcileResult(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [reconcileResult]);
 
   const handleReconcileCommissions = async () => {
     setReconcilingCommissions(true);
@@ -241,19 +278,20 @@ export default function AdminAffiliatesPage() {
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        alert(data.error || 'Erro ao reconciliar comissões.');
+        showToast('error', 'Erro na reconciliação', data.error || 'Erro ao reconciliar comissões.');
         return;
       }
-      alert(
-        `Reconciliação concluída!\n\n` +
-        `• Pedidos analisados: ${data.scannedOrders}\n` +
-        `• Novas comissões creditadas: ${data.createdCount}\n` +
-        `• Já existentes: ${data.duplicateCount}\n` +
-        `• Afiliados recalculados: ${data.recalculatedAffiliates}`
-      );
+      setReconcileResult({
+        scannedOrders: Number(data.scannedOrders ?? 0),
+        createdCount: Number(data.createdCount ?? 0),
+        duplicateCount: Number(data.duplicateCount ?? 0),
+        skippedCount: Number(data.skippedCount ?? 0),
+        recalculatedAffiliates: Number(data.recalculatedAffiliates ?? 0),
+        createdCommissions: Array.isArray(data.createdCommissions) ? data.createdCommissions : [],
+      });
       fetchData();
     } catch {
-      alert('Erro ao ligar ao servidor durante a reconciliação.');
+      showToast('error', 'Falha de ligação', 'Erro ao ligar ao servidor durante a reconciliação.');
     } finally {
       setReconcilingCommissions(false);
     }
@@ -2158,6 +2196,149 @@ export default function AdminAffiliatesPage() {
             )}
           </div>
         </div>
+      )}
+
+      {/* Modal de Resultado da Reconciliação */}
+      {reconcileResult && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="reconcile-result-title"
+          onClick={() => setReconcileResult(null)}
+        >
+          <div
+            className="bg-white rounded-3xl shadow-2xl border border-gray-100 max-w-md w-full p-6 relative overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setReconcileResult(null)}
+              aria-label="Fechar modal"
+              className="absolute top-4 right-4 p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-full transition cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <div className="flex items-start space-x-4 mb-5 pr-8">
+              <div className="p-3 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200 shrink-0">
+                <CheckCircle2 className="h-6 w-6" />
+              </div>
+              <div>
+                <h3
+                  id="reconcile-result-title"
+                  className="text-lg font-bold text-gray-900 leading-snug"
+                >
+                  Reconciliação concluída!
+                </h3>
+                <p className="text-sm text-gray-600 mt-1 leading-relaxed">
+                  Os pedidos pagos e os saldos dos afiliados foram sincronizados com sucesso.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 mb-5">
+              <div className="rounded-2xl bg-slate-50 border border-slate-100 p-3.5">
+                <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                  Pedidos analisados
+                </p>
+                <p className="text-2xl font-bold text-slate-900 mt-1">
+                  {reconcileResult.scannedOrders}
+                </p>
+              </div>
+              <div
+                className={`rounded-2xl border p-3.5 ${
+                  reconcileResult.createdCount > 0
+                    ? 'bg-emerald-50 border-emerald-200'
+                    : 'bg-slate-50 border-slate-100'
+                }`}
+              >
+                <p
+                  className={`text-[11px] font-medium uppercase tracking-wide ${
+                    reconcileResult.createdCount > 0 ? 'text-emerald-700' : 'text-slate-500'
+                  }`}
+                >
+                  Novas comissões
+                </p>
+                <p
+                  className={`text-2xl font-bold mt-1 ${
+                    reconcileResult.createdCount > 0 ? 'text-emerald-700' : 'text-slate-900'
+                  }`}
+                >
+                  {reconcileResult.createdCount}
+                </p>
+              </div>
+              <div className="rounded-2xl bg-slate-50 border border-slate-100 p-3.5">
+                <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                  Já existentes
+                </p>
+                <p className="text-2xl font-bold text-slate-900 mt-1">
+                  {reconcileResult.duplicateCount}
+                </p>
+              </div>
+              <div className="rounded-2xl bg-indigo-50/70 border border-indigo-100 p-3.5">
+                <p className="text-[11px] font-medium uppercase tracking-wide text-indigo-700">
+                  Afiliados recalculados
+                </p>
+                <p className="text-2xl font-bold text-indigo-700 mt-1">
+                  {reconcileResult.recalculatedAffiliates}
+                </p>
+              </div>
+            </div>
+
+            {reconcileResult.createdCommissions && reconcileResult.createdCommissions.length > 0 && (
+              <div className="mb-5">
+                <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">
+                  Comissões creditadas nesta execução
+                </p>
+                <div className="max-h-36 overflow-y-auto rounded-2xl border border-gray-100 divide-y divide-gray-100 bg-gray-50/60">
+                  {reconcileResult.createdCommissions.map((item, idx) => (
+                    <div
+                      key={`${item.orderId}-${idx}`}
+                      className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-semibold text-gray-900 truncate">
+                          Pedido #{item.orderId}
+                        </p>
+                        <p className="text-gray-500 truncate">
+                          {item.affiliateCode || '—'}
+                          {item.customerEmail ? ` • ${item.customerEmail}` : ''}
+                        </p>
+                      </div>
+                      {typeof item.commissionAmount === 'number' && (
+                        <span className="font-bold text-emerald-700 whitespace-nowrap">
+                          +{item.commissionAmount.toFixed(2)} MT
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end pt-4 border-t border-gray-100">
+              <button
+                type="button"
+                onClick={() => setReconcileResult(null)}
+                className="w-full sm:w-auto px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm rounded-xl transition cursor-pointer shadow-sm"
+              >
+                Fechar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {toast && (
+        <Toast
+          key={toast.id}
+          type={toast.type}
+          title={toast.title}
+          message={toast.message}
+          onClose={() => setToast(null)}
+          position="bottom-right"
+        />
       )}
       </div>
     </div>
