@@ -1064,7 +1064,7 @@ export async function POST(req: Request) {
 
         // Notificar admin do novo registo
         if (action === 'register') {
-          addAdminNotification({
+          await addAdminNotification({
             title: `👤 Novo Utilizador Registado`,
             message: `${userData.name || userData.email} criou uma nova conta na plataforma.`,
             type: 'user_signup',
@@ -1123,7 +1123,7 @@ export async function POST(req: Request) {
             const { checkAndNotifyMarketingLeadSignup } = await import('@/lib/marketingReplyDetector');
             const leadMatch = await checkAndNotifyMarketingLeadSignup(cleanEmail, userData.name);
             if (leadMatch.matched) {
-              addAdminNotification({
+              await addAdminNotification({
                 title: `Conversão B2B: ${leadMatch.companyName}`,
                 message: `${userData.name || cleanEmail} (${cleanEmail}) da Prospeção B2B acabou de criar conta na plataforma!`,
                 type: 'user_signup',
@@ -1278,7 +1278,7 @@ export async function POST(req: Request) {
     else FALLBACK_USERS.push(userData);
 
     if (isNewFallback && action === 'register') {
-      addAdminNotification({
+      await addAdminNotification({
         title: `👤 Novo Utilizador Registado`,
         message: `${userData.name || userData.email} criou uma nova conta na plataforma.`,
         type: 'user_signup',

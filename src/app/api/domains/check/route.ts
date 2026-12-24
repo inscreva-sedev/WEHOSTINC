@@ -131,10 +131,10 @@ async function fireNotificationsAsync(
   try {
       // Notificação interna no painel admin
       try {
-        addAdminNotification({
+        await addAdminNotification({
           title: `🔍 Pesquisa: ${fullDomain} [${isAvailable ? 'Disponível' : 'Ocupado'}]`,
           message: `${userEmail ? `Utilizador (${userEmail})` : `Visitante anónimo (IP: ${ip})`} pesquisou pelo domínio "${fullDomain}".`,
-          type: 'system',
+          type: 'domain_search',
           link: '/admin/domain-search-logs',
           userEmail: userEmail || undefined,
           metadata: { domain: fullDomain, isAvailable, ip, searchCount }

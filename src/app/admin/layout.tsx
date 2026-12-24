@@ -3,6 +3,7 @@
 import React from 'react';
 import { useAdminGuard } from '@/hooks/useAdminGuard';
 import PageLoader from '@/components/PageLoader';
+import { AdminNotificationsProvider } from '@/context/AdminNotificationsContext';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { authorized, loading } = useAdminGuard();
@@ -11,5 +12,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     return <PageLoader message="A validar permissões de administrador..." />;
   }
 
-  return <>{children}</>;
+  return (
+    <AdminNotificationsProvider>
+      {children}
+    </AdminNotificationsProvider>
+  );
 }

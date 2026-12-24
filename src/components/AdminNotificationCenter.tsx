@@ -4,15 +4,10 @@ import { useState, useEffect, useRef } from 'react';
 import { 
   Bell, Check, CheckCheck, Trash2, ExternalLink, UserPlus, ShoppingBag, 
   CreditCard, AlertCircle, MessageSquare, ShieldAlert, X, Filter,
-  Wrench
+  Wrench, Globe, ShoppingCart, Handshake
 } from 'lucide-react';
-import { 
-  AdminNotification, 
-  getAdminNotifications, 
-  markAdminNotificationRead, 
-  markAllAdminNotificationsRead, 
-  clearAdminNotifications 
-} from '@/lib/notifications';
+import { AdminNotification } from '@/lib/notifications';
+import { useAdminNotifications } from '@/context/AdminNotificationsContext';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
 
 interface AdminNotificationCenterProps {
@@ -21,7 +16,13 @@ interface AdminNotificationCenterProps {
 
 export default function AdminNotificationCenter({ onNavigate }: AdminNotificationCenterProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [notifications, setNotifications] = useState<AdminNotification[]>([]);
+  const {
+    notifications,
+    unreadCount,
+    markRead,
+    markAllRead,
+    clearAll,
+  } = useAdminNotifications();
   const [filter, setFilter] = useState<'all' | 'unread'>('unread');
   const [maintenanceActive, setMaintenanceActive] = useState(false);
   const [updatingMaintenance, setUpdatingMaintenance] = useState(false);
@@ -29,11 +30,6 @@ export default function AdminNotificationCenter({ onNavigate }: AdminNotificatio
   const [pushStatusMsg, setPushStatusMsg] = useState<string | null>(null);
   const { permission, subscription, requestPermission } = usePushNotifications();
   const drawerRef = useRef<HTMLDivElement>(null);
-
-  const fetchNotifs = async () => {
-    const data = await getAdminNotifications();
-    setNotifications(data);
-  };
 
   const fetchMaintenanceStatus = async () => {
     try {
@@ -65,50 +61,11 @@ export default function AdminNotificationCenter({ onNavigate }: AdminNotificatio
   };
 
   useEffect(() => {
-    fetchNotifs();
     fetchMaintenanceStatus();
-
-    // Conectar ao SSE para atualizações real-time
-    let eventSource: EventSource | null = null;
-    
-    try {
-      eventSource = new EventSource('/api/admin/notifications/stream');
-      
-      eventSource.onmessage = (event) => {
-        try {
-          const data = JSON.parse(event.data);
-          
-          if (data.type === 'notifications') {
-            setNotifications(data.data);
-          }
-        } catch (e) {
-          console.error('Erro ao processar mensagem SSE:', e);
-        }
-      };
-      
-      eventSource.onerror = (error) => {
-        console.error('Erro na conexão SSE:', error);
-        // Fallback para polling se SSE falhar
-        eventSource?.close();
-        const interval = setInterval(() => {
-          fetchNotifs();
-          fetchMaintenanceStatus();
-        }, 10000);
-        return () => clearInterval(interval);
-      };
-    } catch (e) {
-      console.error('Erro ao conectar SSE, usando polling:', e);
-      // Fallback para polling
-      const interval = setInterval(() => {
-        fetchNotifs();
-        fetchMaintenanceStatus();
-      }, 10000);
-      return () => clearInterval(interval);
-    }
-
-    return () => {
-      eventSource?.close();
-    };
+    const interval = setInterval(() => {
+      fetchMaintenanceStatus();
+    }, 30000);
+    return () => clearInterval(interval);
   }, []);
 
   // Fechar ao clicar fora
@@ -124,22 +81,17 @@ export default function AdminNotificationCenter({ onNavigate }: AdminNotificatio
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isOpen]);
 
-  const unreadCount = notifications.filter(n => !n.read).length;
-
   const handleMarkRead = async (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    await markAdminNotificationRead(id);
-    await fetchNotifs();
+    await markRead(id);
   };
 
   const handleMarkAllRead = async () => {
-    await markAllAdminNotificationsRead();
-    await fetchNotifs();
+    await markAllRead();
   };
 
   const handleClearAll = async () => {
-    await clearAdminNotifications();
-    await fetchNotifs();
+    await clearAll();
   };
 
   const handleEnablePush = async () => {
@@ -172,8 +124,7 @@ export default function AdminNotificationCenter({ onNavigate }: AdminNotificatio
   };
 
   const handleItemClick = async (n: AdminNotification) => {
-    await markAdminNotificationRead(n.id);
-    await fetchNotifs();
+    await markRead(n.id);
     setIsOpen(false);
     if (n.link && onNavigate) {
       onNavigate(n.link);
@@ -201,6 +152,15 @@ export default function AdminNotificationCenter({ onNavigate }: AdminNotificatio
         return <CreditCard className="w-4 h-4 text-amber-400" />;
       case 'support_ticket':
         return <MessageSquare className="w-4 h-4 text-purple-400" />;
+      case 'domain_search':
+        return <Globe className="w-4 h-4 text-cyan-400" />;
+      case 'cart_added':
+      case 'cart_abandoned':
+        return <ShoppingCart className="w-4 h-4 text-amber-400" />;
+      case 'affiliate_new':
+      case 'affiliate_commission':
+      case 'affiliate_payout':
+        return <Handshake className="w-4 h-4 text-teal-400" />;
       default:
         return <ShieldAlert className="w-4 h-4 text-indigo-400" />;
     }

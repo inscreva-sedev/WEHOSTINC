@@ -92,7 +92,7 @@ export async function POST(req: Request) {
 
     if (isSuccess) {
       // 🟢 CASO DE SUCESSO: Notificar Administrador
-      addAdminNotification({
+      await addAdminNotification({
         title: `💳 Pagamento M-Pesa Confirmado`,
         message: `Pagamento de ${Number(amount).toLocaleString('pt-MZ')} MT recebido via M-Pesa (${msisdn}). TxID: ${transactionId}. Ref: ${thirdPartyRef}.`,
         type: 'payment_success',
@@ -100,6 +100,18 @@ export async function POST(req: Request) {
         userName: userName,
         link: '/admin?tab=orders'
       });
+
+      try {
+        const { sendPushToAdmins } = await import('@/lib/pushService');
+        await sendPushToAdmins({
+          title: `💳 Pagamento Confirmado: ${Number(amount).toLocaleString('pt-MZ')} MT`,
+          message: `${userName} pagou via M-Pesa (${msisdn}). Ref: ${thirdPartyRef}.`,
+          url: '/admin?tab=orders',
+          tag: `mpesa-success-${thirdPartyRef}`
+        });
+      } catch (pushErr) {
+        console.warn('[M-Pesa Callback] Falha não impeditiva ao enviar push:', pushErr);
+      }
 
       // ✉️ Enviar recibo ao cliente por e-mail
       if (userEmail) {
@@ -220,7 +232,7 @@ export async function POST(req: Request) {
       }
     } else {
       // 🔴 CASO DE ERRO / FALHA: Notificar Administrador
-      addAdminNotification({
+      await addAdminNotification({
         title: `⚠️ Pagamento M-Pesa Falhado`,
         message: `Falha no pagamento via M-Pesa de ${msisdn}. Código: ${transactionStatus}. TxID: ${transactionId}. Ref: ${thirdPartyRef}.`,
         type: 'payment_failed',
@@ -228,6 +240,18 @@ export async function POST(req: Request) {
         userName: userName,
         link: '/admin?tab=orders'
       });
+
+      try {
+        const { sendPushToAdmins } = await import('@/lib/pushService');
+        await sendPushToAdmins({
+          title: `⚠️ Falha M-Pesa: ${userName}`,
+          message: `Pagamento de ${Number(amount).toLocaleString('pt-MZ')} MT falhou (${transactionStatus}). Ref: ${thirdPartyRef}.`,
+          url: '/admin?tab=orders',
+          tag: `mpesa-fail-${thirdPartyRef}`
+        });
+      } catch (pushErr) {
+        console.warn('[M-Pesa Callback] Falha não impeditiva ao enviar push (erro):', pushErr);
+      }
 
       // ✉️ Notificar o cliente sobre a falha no pagamento
       if (userEmail) {

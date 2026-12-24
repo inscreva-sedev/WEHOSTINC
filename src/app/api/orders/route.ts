@@ -380,7 +380,7 @@ export async function POST(req: Request) {
 
       if (useMongo) {
         if (orderDoc) {
-          addAdminNotification({
+          await addAdminNotification({
             title: `📋 Pedido #${orderId} → ${statusLabel}`,
             message: `Estado do pedido de ${orderDoc.clientName || orderDoc.clientEmail || 'cliente'} atualizado para "${statusLabel}".`,
             type: notifType as any,
@@ -414,7 +414,7 @@ export async function POST(req: Request) {
                   orderId,
                 });
                 if (saleMatch.matched) {
-                  addAdminNotification({
+                  await addAdminNotification({
                     title: `Venda B2B Fechada: ${saleMatch.companyName}`,
                     message: `${saleMatch.companyName} (${orderDoc.clientEmail}) comprou ${orderDoc.serviceName || 'serviço'}!`,
                     type: 'order_approved',
@@ -649,7 +649,7 @@ export async function POST(req: Request) {
         const statusSummary = isAlreadyPaid ? 'PAGO' : (orderData.status || 'Pendente');
 
         // Notificar admin de novo pedido
-        addAdminNotification({
+        await addAdminNotification({
           title: `📦 Novo Pedido: #${orderData.id} (${paymentMethodLabel})`,
           message: `${orderData.clientName || orderData.userEmail || 'Cliente'} · ${orderData.serviceName || 'serviço'} · ${orderAmountVal.toLocaleString('pt-MZ')} MT via ${paymentMethodLabel} (${statusSummary}).`,
           type: 'order_new',

@@ -17,6 +17,9 @@ export interface AdminNotification {
     | 'payment_failed'
     | 'payment_pending'
     | 'support_ticket'
+    | 'domain_search'
+    | 'cart_added'
+    | 'cart_abandoned'
     | 'system'
     | 'blog_post'
     | 'affiliate_new'
@@ -1013,15 +1016,16 @@ export async function addAdminNotification(
 }
 
 export async function markAdminNotificationRead(id: string): Promise<void> {
-  try {
-    const AdminNotification = (await import('@/lib/models/AdminNotification')).default;
-    await AdminNotification.findByIdAndUpdate(id, { read: true });
-  } catch (error) {
-    console.error('[Notifications] Erro ao marcar notificação como lida no MongoDB:', error);
-  }
-
-  // Atualizar localStorage
   if (typeof window !== 'undefined') {
+    try {
+      await fetch('/api/admin/notifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'mark_read', id })
+      });
+    } catch (error) {
+      console.error('[Notifications] Erro ao marcar notificação como lida via API:', error);
+    }
     try {
       const stored = localStorage.getItem(NOTIFICATIONS_STORAGE_KEY);
       if (stored) {
@@ -1032,19 +1036,28 @@ export async function markAdminNotificationRead(id: string): Promise<void> {
         localStorage.setItem(NOTIFICATIONS_STORAGE_KEY, JSON.stringify(updated));
       }
     } catch { /* ignore */ }
+    return;
+  }
+
+  try {
+    const AdminNotification = (await import('@/lib/models/AdminNotification')).default;
+    await AdminNotification.findByIdAndUpdate(id, { read: true });
+  } catch (error) {
+    console.error('[Notifications] Erro ao marcar notificação como lida no MongoDB:', error);
   }
 }
 
 export async function markAllAdminNotificationsRead(): Promise<void> {
-  try {
-    const AdminNotification = (await import('@/lib/models/AdminNotification')).default;
-    await AdminNotification.updateMany({}, { read: true });
-  } catch (error) {
-    console.error('[Notifications] Erro ao marcar todas notificações como lidas no MongoDB:', error);
-  }
-
-  // Atualizar localStorage
   if (typeof window !== 'undefined') {
+    try {
+      await fetch('/api/admin/notifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'mark_all_read' })
+      });
+    } catch (error) {
+      console.error('[Notifications] Erro ao marcar todas notificações como lidas via API:', error);
+    }
     try {
       const stored = localStorage.getItem(NOTIFICATIONS_STORAGE_KEY);
       if (stored) {
@@ -1053,20 +1066,37 @@ export async function markAllAdminNotificationsRead(): Promise<void> {
         localStorage.setItem(NOTIFICATIONS_STORAGE_KEY, JSON.stringify(updated));
       }
     } catch { /* ignore */ }
+    return;
+  }
+
+  try {
+    const AdminNotification = (await import('@/lib/models/AdminNotification')).default;
+    await AdminNotification.updateMany({}, { read: true });
+  } catch (error) {
+    console.error('[Notifications] Erro ao marcar todas notificações como lidas no MongoDB:', error);
   }
 }
 
 export async function clearAdminNotifications(): Promise<void> {
+  if (typeof window !== 'undefined') {
+    try {
+      await fetch('/api/admin/notifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'clear' })
+      });
+    } catch (error) {
+      console.error('[Notifications] Erro ao limpar notificações via API:', error);
+    }
+    localStorage.setItem(NOTIFICATIONS_STORAGE_KEY, JSON.stringify([]));
+    return;
+  }
+
   try {
     const AdminNotification = (await import('@/lib/models/AdminNotification')).default;
     await AdminNotification.deleteMany({});
   } catch (error) {
     console.error('[Notifications] Erro ao limpar notificações no MongoDB:', error);
-  }
-
-  // Limpar localStorage
-  if (typeof window !== 'undefined') {
-    localStorage.setItem(NOTIFICATIONS_STORAGE_KEY, JSON.stringify([]));
   }
 }
 

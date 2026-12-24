@@ -163,6 +163,17 @@ export async function POST(req: Request) {
           userName: updatedTicket.userName,
           link: '/admin?tab=tickets',
         });
+        try {
+          const { sendPushToAdmins } = await import('@/lib/pushService');
+          await sendPushToAdmins({
+            title: `💬 Resposta no Ticket #${updatedTicket.id}`,
+            message: `${updatedTicket.userName || updatedTicket.userEmail || 'Cliente'}: ${normalizedMessage.message.slice(0, 120) || 'Anexo enviado'}`,
+            url: '/admin?tab=tickets',
+            tag: `ticket-reply-${updatedTicket.id}`
+          });
+        } catch (pushErr) {
+          console.warn('[Tickets API] Falha não impeditiva ao enviar push (resposta):', pushErr);
+        }
       } else {
         // Garantir envio para o e-mail de cadastro do cliente na tabela User (e do ticket caso diferente)
         const targetEmails = new Set<string>();
@@ -264,6 +275,18 @@ export async function POST(req: Request) {
         userName: newTicket.userName,
         link: '/admin?tab=tickets'
       });
+
+      try {
+        const { sendPushToAdmins } = await import('@/lib/pushService');
+        await sendPushToAdmins({
+          title: `🎫 Novo Ticket #${newTicket.id}`,
+          message: `${newTicket.userName || newTicket.userEmail || 'Cliente'}: "${newTicket.subject}"`,
+          url: '/admin?tab=tickets',
+          tag: `ticket-new-${newTicket.id}`
+        });
+      } catch (pushErr) {
+        console.warn('[Tickets API] Falha não impeditiva ao enviar push (novo ticket):', pushErr);
+      }
 
       // Confirmar ao cliente que o ticket foi recebido
       if (newTicket.userEmail) {

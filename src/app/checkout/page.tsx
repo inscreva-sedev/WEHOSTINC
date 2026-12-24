@@ -464,6 +464,24 @@ function CheckoutContent() {
         productName: serviceName,
         metadata: { productId: selectedPlan.id, value: grandTotal, currency: 'MZN', durationMonths },
       });
+
+      // Notificar painel admin uma única vez por item nesta sessão (evita spam em refresh)
+      if (typeof window !== 'undefined') {
+        const cartNotifKey = `wh_cart_notif_${selectedPlan.id}_${domainParam || 'no_domain'}_${durationMonths}`;
+        if (!sessionStorage.getItem(cartNotifKey)) {
+          sessionStorage.setItem(cartNotifKey, '1');
+          fetch(apiEndpoint('/api/notifications/cart-event'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              productId: selectedPlan.id,
+              productName: serviceName,
+              domain: domainParam || undefined,
+              value: grandTotal,
+            }),
+          }).catch(() => {});
+        }
+      }
     }
   }, [domainParam, grandTotal, isAffiliateVerification, isCoursePayment, selectedPlan?.id, siteTypeName, durationMonths]);
 
@@ -521,6 +539,24 @@ function CheckoutContent() {
         productName: serviceName,
         metadata: { productId: selectedPlan.id, value: grandTotal, currency: 'MZN', durationMonths },
       });
+
+      // Notificar painel admin uma única vez por item nesta sessão (evita spam em refresh)
+      if (typeof window !== 'undefined') {
+        const cartNotifKey = `wh_cart_notif_${selectedPlan.id}_${domainParam || 'no_domain'}_${durationMonths}`;
+        if (!sessionStorage.getItem(cartNotifKey)) {
+          sessionStorage.setItem(cartNotifKey, '1');
+          fetch(apiEndpoint('/api/notifications/cart-event'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              productId: selectedPlan.id,
+              productName: serviceName,
+              domain: domainParam || undefined,
+              value: grandTotal,
+            }),
+          }).catch(() => {});
+        }
+      }
     }
   }, [domainParam, grandTotal, isAffiliateVerification, isCoursePayment, selectedPlan?.id, siteTypeName]);
 

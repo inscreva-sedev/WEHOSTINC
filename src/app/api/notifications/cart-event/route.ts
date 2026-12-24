@@ -1,0 +1,61 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { connectDB } from '@/lib/mongodb';
+import { addAdminNotification } from '@/lib/notifications';
+import { getSessionUser } from '@/lib/serverAuth';
+import { getClientIp, getRateLimitIdentifier, rateLimit } from '@/lib/rateLimiter';
+
+export async function POST(req: NextRequest) {
+  try {
+    const ip = getClientIp(req);
+    const rl = rateLimit(getRateLimitIdentifier(ip, 'cart_event'), 15, 60000);
+    if (!rl.success) {
+      return NextResponse.json({ success: false, error: 'Too many requests' }, { status: 429 });
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const rawProductName = String(body.productName || '').trim().slice(0, 140);
+    const rawDomain = body.domain ? String(body.domain).trim().toLowerCase().slice(0, 120) : undefined;
+    const rawProductId = body.productId ? String(body.productId).trim().slice(0, 64) : undefined;
+    const numericValue = Number(body.value);
+    const value = Number.isFinite(numericValue) && numericValue >= 0 ? Math.min(numericValue, 10000000) : undefined;
+
+    if (!rawProductName && !rawDomain) {
+      return NextResponse.json({ success: false, error: 'productName or domain required' }, { status: 400 });
+    }
+
+    const sessionUser = await getSessionUser(req).catch(() => null);
+    const userEmail = sessionUser?.email || undefined;
+    const userName = sessionUser?.name || undefined;
+
+    const itemLabel = rawProductName || `Domínio ${rawDomain}`;
+    const valueText = value && value > 0 ? ` (${value.toLocaleString('pt-MZ')} MT)` : '';
+    const whoText = userName
+      ? `${userName}${userEmail ? ` (${userEmail})` : ''}`
+      : userEmail
+        ? `Utilizador (${userEmail})`
+        : `Visitante (${ip})`;
+
+    await connectDB();
+
+    await addAdminNotification({
+      title: `🛒 Adicionado ao carrinho: ${itemLabel}`,
+      message: `${whoText} adicionou "${itemLabel}" ao carrinho${valueText}.`,
+      type: 'cart_added',
+      userEmail,
+      userName,
+      link: rawDomain ? '/admin/domain-search-logs?filter=checkout' : '/admin?tab=orders',
+      metadata: {
+        productId: rawProductId,
+        productName: itemLabel,
+        domain: rawDomain,
+        value,
+        ip,
+      },
+    });
+
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    console.warn('[Cart Event API] Erro não impeditivo:', err);
+    return NextResponse.json({ success: false }, { status: 500 });
+  }
+}

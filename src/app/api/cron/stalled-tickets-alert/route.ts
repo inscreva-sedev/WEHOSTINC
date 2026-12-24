@@ -50,7 +50,7 @@ export async function GET(req: Request) {
     const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || 'info@wehosthere.com';
 
     // Notificação no painel
-    addAdminNotification({
+    await addAdminNotification({
       title: `🎫 ${stalledTickets.length} Ticket(s) sem resposta há +24h`,
       message: `Há ${stalledTickets.length} ticket(s) de suporte abertos sem resposta há mais de 24 horas. Acção necessária.`,
       type: 'support_ticket',

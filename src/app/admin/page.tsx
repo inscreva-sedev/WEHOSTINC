@@ -258,6 +258,57 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(true);
   const [isSyncingData, setIsSyncingData] = useState(true);
 
+  const handleAdminNavigate = useCallback((url: string) => {
+    const tabMap: Record<string, string> = {
+      orders: 'sec-pedidos',
+      pedidos: 'sec-pedidos',
+      tickets: 'sec-tickets',
+      suporte: 'sec-tickets',
+      users: 'sec-usuarios',
+      usuarios: 'sec-usuarios',
+      domains: 'sec-dominios',
+      dominios: 'sec-dominios',
+      emails: 'sec-emails-aprovacao',
+    };
+
+    try {
+      const parsed = new URL(url, window.location.origin);
+      if (parsed.pathname === '/admin') {
+        const tab = parsed.searchParams.get('tab');
+        const targetId = tab ? tabMap[tab.toLowerCase()] : undefined;
+        if (targetId) {
+          const el = document.getElementById(targetId);
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            return;
+          }
+        }
+        if (parsed.hash) {
+          const el = document.getElementById(parsed.hash.replace(/^#/, ''));
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            return;
+          }
+        }
+      }
+    } catch {
+      // Ignora URL malformado e usa router.push
+    }
+
+    router.push(url);
+  }, [router]);
+
+  useEffect(() => {
+    if (loading || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get('tab');
+    if (!tab) return;
+    const timer = setTimeout(() => {
+      handleAdminNavigate(`/admin?tab=${encodeURIComponent(tab)}`);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [loading, handleAdminNavigate]);
+
   // Current admin user and permissions
   const [adminUser, setAdminUser] = useState<User | null>(null);
   const [perms, setPerms] = useState(auth.getAdminPermissions(null));
@@ -1941,7 +1992,7 @@ return (
             </button>
 
             <div className="shrink-0">
-              <AdminNotificationCenter onNavigate={(url) => router.push(url)} />
+              <AdminNotificationCenter onNavigate={handleAdminNavigate} />
             </div>
 
             <button
@@ -1979,8 +2030,11 @@ return (
 
         {/* Conteúdo Principal do Painel */}
         <div className="flex-1 min-w-0">
-          {/* Banner de Incentivo Push para Admin (Ativação e Teste no Telemóvel) */}
-          <AdminPushBanner />
+          {/* Banner de Alertas ao Vivo & Push para Admin */}
+          <AdminPushBanner
+            openTicketsCount={tickets.filter(t => t.status === 'open' || t.status === 'in_progress').length}
+            onNavigate={handleAdminNavigate}
+          />
 
           {/* ───── ANALYTICS - Quem está Online & Visitantes ───── */}
           <div id="sec-online-analytics" className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 mb-6 sm:mb-8 scroll-mt-28">
