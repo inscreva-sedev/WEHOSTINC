@@ -169,6 +169,10 @@ function buildMigaduFallbackRecords(zoneDomain: string): RecordPayload[] {
     { type: 'CNAME', name: 'key1._domainkey', content: `key1.${zoneDomain}._domainkey.migadu.com`, ttl: 3600 },
     { type: 'CNAME', name: 'key2._domainkey', content: `key2.${zoneDomain}._domainkey.migadu.com`, ttl: 3600 },
     { type: 'CNAME', name: 'key3._domainkey', content: `key3.${zoneDomain}._domainkey.migadu.com`, ttl: 3600 },
+    { type: 'SRV', name: '_autodiscover._tcp', content: '0 1 443 autodiscover.migadu.com', ttl: 3600 },
+    { type: 'SRV', name: '_imaps._tcp', content: '0 1 993 imap.migadu.com', ttl: 3600 },
+    { type: 'SRV', name: '_submissions._tcp', content: '0 1 465 smtp.migadu.com', ttl: 3600 },
+    { type: 'CNAME', name: 'autoconfig', content: 'autoconfig.migadu.com', ttl: 3600 },
   ];
 }
 
