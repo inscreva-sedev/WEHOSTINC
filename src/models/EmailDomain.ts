@@ -19,6 +19,8 @@ const EmailDomainSchema = new Schema<EmailDomainDocument>({
   canSend: { type: Boolean, default: false },
   canReceive: { type: Boolean, default: false },
   activatedAt: { type: Date },
+  brandLogoUrl: { type: String, trim: true, default: '' },
+  brandName: { type: String, trim: true, default: '' },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now },
   dnsRecords: [{

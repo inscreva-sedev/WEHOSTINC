@@ -1048,6 +1048,8 @@ function WebmailContent() {
   const [speechSpeed, setSpeechSpeed] = useState<1 | 1.25 | 1.5>(1);
   const speechUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const [userAvatarUrl, setUserAvatarUrl] = useState<string>('');
+  const [domainBrandLogo, setDomainBrandLogo] = useState<{ logoUrl: string; brandName: string } | null>(null);
+  const [brandLogoError, setBrandLogoError] = useState<boolean>(false);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && selectedAccountEmail) {
@@ -1055,6 +1057,29 @@ function WebmailContent() {
         const savedAv = localStorage.getItem(`wehosthere_avatar_${selectedAccountEmail.trim().toLowerCase()}`) || '';
         setUserAvatarUrl(savedAv);
       } catch {}
+
+      // Carregar logotipo de branding do domínio (apenas se configurado no EmailDomain ou avatar do titular)
+      const emailDomain = selectedAccountEmail.includes('@')
+        ? selectedAccountEmail.split('@')[1].trim().toLowerCase()
+        : '';
+      if (emailDomain && emailDomain !== 'wehosthere.com') {
+        setBrandLogoError(false);
+        fetch(`/api/webmail/branding?domain=${encodeURIComponent(emailDomain)}`)
+          .then((res) => res.json())
+          .then((data) => {
+            if (data?.success && data.logoUrl) {
+              setDomainBrandLogo({
+                logoUrl: String(data.logoUrl),
+                brandName: String(data.brandName || emailDomain),
+              });
+            } else {
+              setDomainBrandLogo(null);
+            }
+          })
+          .catch(() => setDomainBrandLogo(null));
+      } else {
+        setDomainBrandLogo(null);
+      }
 
       // Obter contagem de contas externas conectadas ao titular
       fetch(`/api/webmail/external-accounts?ownerEmail=${encodeURIComponent(selectedAccountEmail)}`)
@@ -4367,6 +4392,19 @@ function WebmailContent() {
           </Link>
           <div className="flex items-center space-x-2 shrink-0">
             <BrandLogo showIcon={false} />
+            {domainBrandLogo?.logoUrl && !brandLogoError && (
+              <>
+                <span className="h-5 w-px bg-neutral-200 shrink-0" aria-hidden="true" />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={domainBrandLogo.logoUrl}
+                  alt={domainBrandLogo.brandName}
+                  title={domainBrandLogo.brandName}
+                  onError={() => setBrandLogoError(true)}
+                  className="h-6 sm:h-7 w-auto max-w-[110px] object-contain rounded-sm shrink-0"
+                />
+              </>
+            )}
             <span className="hidden sm:inline-block text-neutral-900 font-bold text-xs tracking-wider bg-neutral-100 px-2.5 py-0.5 rounded-full border border-neutral-200">inLook</span>
           </div>
         </div>

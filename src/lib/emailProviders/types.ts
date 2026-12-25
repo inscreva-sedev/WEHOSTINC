@@ -31,6 +31,8 @@ export interface EmailDomain {
   canSend: boolean;
   canReceive: boolean;
   activatedAt?: Date;
+  brandLogoUrl?: string;
+  brandName?: string;
   createdAt: Date;
   updatedAt: Date;
   dnsRecords?: DNSRecord[];
