@@ -82,9 +82,6 @@ export async function GET(request: NextRequest) {
         const storageUsed = (e as any).storageUsed || 0;
         const storedOwner = String(e.userEmail || '').toLowerCase().trim();
         if (owner && (!isValidOwnerEmail(storedOwner) || storedOwner === 'admin@wehosthere.com')) {
-          if (owner !== storedOwner) {
-            EmailAccountModel.updateOne({ _id: e._id }, { $set: { userEmail: owner } }).catch(() => {});
-          }
           return { ...e, userEmail: owner, storageUsed };
         }
         return { ...e, storageUsed };

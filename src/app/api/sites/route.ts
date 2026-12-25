@@ -46,11 +46,13 @@ export async function GET(req: NextRequest) {
         if (d) siteMap.set(d, s);
       });
 
-      // Synchronize assigned EmailDomains into sites
+      const isValidDomain = (d: string) => /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/i.test(d);
+
+      // Synchronize assigned EmailDomains into sites (only valid domains with explicit real owners)
       if (Array.isArray(emailDomains)) {
         for (const ed of emailDomains) {
           const d = (ed.domainName || '').toLowerCase().trim();
-          if (!d) continue;
+          if (!d || !isValidDomain(d)) continue;
           const rawOwner = ed.customerId ? String(ed.customerId).toLowerCase().trim() : '';
           const owner = rawOwner && rawOwner.includes('@') && rawOwner !== 'system' && rawOwner !== 'cliente' ? rawOwner : undefined;
 
@@ -78,29 +80,9 @@ export async function GET(req: NextRequest) {
         }
       }
 
-      // Synchronize domains from EmailAccountModel if not yet present
-      if (Array.isArray(emailAccounts)) {
-        for (const acc of emailAccounts) {
-          if (!acc.email || !acc.email.includes('@') || !acc.userEmail) continue;
-          const d = acc.email.split('@')[1].toLowerCase().trim();
-          const owner = String(acc.userEmail).toLowerCase().trim();
-          if (!owner || !owner.includes('@') || owner === 'cliente' || owner === 'system') continue;
-          if (d && !siteMap.has(d)) {
-            const newSiteDoc = {
-              id: `site_acc_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-              name: d,
-              domain: d,
-              status: acc.status === 'active' ? 'active' : 'pending',
-              userEmail: owner,
-              storage: 10,
-              bandwidth: 100,
-              createdAt: new Date().toISOString()
-            };
-            siteMap.set(d, newSiteDoc);
-            SiteModel.create(newSiteDoc).catch(() => {});
-          }
-        }
-      }
+      // NOTA: NÃO auto-criar documentos em SiteModel a partir de EmailAccountModel,
+      // pois contas com userEmail errado/desatualizado poluíam a coleção sites com domínios falsos.
+      void emailAccounts;
 
       let allMergedSites = Array.from(siteMap.values());
       if (filterUserEmail) {

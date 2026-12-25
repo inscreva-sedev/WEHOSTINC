@@ -12,22 +12,24 @@ export async function GET(
   { params }: { params: { domain: string } }
 ) {
   try {
-    const domainName = params.domain;
+    const domainName = (params.domain || '').trim().toLowerCase();
+    const isValidDomain = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/i.test(domainName);
+    if (!isValidDomain) {
+      return NextResponse.json({ error: 'Domínio inválido' }, { status: 400 });
+    }
     const access = await canAccessDomain(request, domainName);
     if (!access) {
       return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
     }
     await connectDB();
 
-    let domain = await EmailDomain.findOne({ domainName: new RegExp(`^${domainName}$`, 'i') });
+    const domain = await EmailDomain.findOne({ domainName: new RegExp(`^${domainName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') });
     if (!domain) {
-      domain = await EmailDomain.create({
-        domainName,
-        customerId: 'system',
-        status: 'active',
-        provider: 'migadu',
-        canSend: true,
-        canReceive: true
+      return NextResponse.json({
+        success: true,
+        mailboxes: [],
+        providerError: false,
+        warning: null
       });
     }
 
@@ -135,56 +137,14 @@ export async function GET(
     }
 
     // Query all mailboxes for this domain from DB
-    let dbMailboxes = await EmailMailbox.find({
+    const dbMailboxes = await EmailMailbox.find({
       $or: [
         { domainId: domain._id.toString() },
-        { email: { $regex: `@${domainName}$`, $options: 'i' } }
+        { email: { $regex: `@${domainName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } }
       ]
     }).lean();
 
-    // Se nenhuma caixa existir no banco e a API estiver inacessível, auto-inicializar a caixa principal (admin/postmaster)
-    if (dbMailboxes.length === 0) {
-      try {
-        const defaultLocal = 'admin';
-        const defaultEmail = `${defaultLocal}@${domainName.toLowerCase()}`;
-        const autoMb = await EmailMailbox.findOneAndUpdate(
-          { email: defaultEmail },
-          {
-            domainId: domain._id.toString(),
-            customerId: domainOwner,
-            localPart: defaultLocal,
-            email: defaultEmail,
-            name: 'Postmaster',
-            status: 'active',
-            provider: 'migadu',
-            maySend: true,
-            mayReceive: true,
-            mayAccessImap: true,
-            updatedAt: new Date()
-          },
-          { upsert: true, new: true }
-        ).lean();
-
-        await EmailAccountModel.findOneAndUpdate(
-          { email: defaultEmail },
-          {
-            id: `email_${defaultLocal}_${domainName.replace(/[^a-zA-Z0-9]/g, '_')}`,
-            email: defaultEmail,
-            domain: domainName,
-            status: 'active',
-            userEmail: domainOwner,
-            createdAt: new Date().toISOString()
-          },
-          { upsert: true, new: true }
-        );
-
-        if (autoMb) {
-          dbMailboxes = [autoMb];
-        }
-      } catch (seedErr) {
-        console.warn('[Migadu Mailboxes GET] Erro ao auto-inicializar caixa admin:', seedErr);
-      }
-    }
+    // NOTA: NÃO auto-criar caixas fictícias admin@dominio durante GET quando não existem no provedor/BD.
 
     const allMailboxes = dbMailboxes.map((m: any) => ({
       id: m._id?.toString() || m.id,
