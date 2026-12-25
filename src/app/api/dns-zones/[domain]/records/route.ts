@@ -68,7 +68,9 @@ export async function POST(req: NextRequest, { params }: { params: { domain: str
       updatedAt: now,
     });
 
-    const sync = await syncDnsZone(domain);
+    const { searchParams } = new URL(req.url);
+    const skipSync = searchParams.get('skipSync') === '1' || body.skipSync === true;
+    const sync = skipSync ? { synced: false, skipped: true } : await syncDnsZone(domain);
 
     return NextResponse.json({
       success: true,

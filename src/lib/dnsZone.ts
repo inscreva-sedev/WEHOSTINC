@@ -101,11 +101,36 @@ export function validateDnsRecord(
     }
     case 'CAA': {
       const parts = content.split(/\s+/);
-      if (parts.length < 3 || !/^(issue|issuewild|iodef)$/i.test(parts[0])) {
-        return { ok: false, error: 'CAA requer formato "issue|issuewild|iodef flag tag value".' };
+      if (parts.length < 3) {
+        return { ok: false, error: 'CAA requer formato "flag tag value" (ex: 0 issue "letsencrypt.org").' };
       }
-      if (!/^(0|128)$/.test(parts[1])) return { ok: false, error: 'Flag CAA inválida (0 ou 128).' };
-      content = `${parts[0].toLowerCase()} ${parts[1]} ${parts.slice(2).join(' ')}`;
+
+      let flag: string;
+      let tag: string;
+      let rawValue: string;
+
+      if (/^(0|128)$/.test(parts[0]) && /^(issue|issuewild|iodef)$/i.test(parts[1])) {
+        // Formato padrão RFC 8659 / deSEC: 0 issue "letsencrypt.org"
+        flag = parts[0];
+        tag = parts[1].toLowerCase();
+        rawValue = parts.slice(2).join(' ').trim();
+      } else if (/^(issue|issuewild|iodef)$/i.test(parts[0]) && /^(0|128)$/.test(parts[1])) {
+        // Compatibilidade com formato antigo invertido: issue 0 "letsencrypt.org"
+        tag = parts[0].toLowerCase();
+        flag = parts[1];
+        rawValue = parts.slice(2).join(' ').trim();
+      } else {
+        return { ok: false, error: 'CAA requer formato "flag tag value" (ex: 0 issue "letsencrypt.org").' };
+      }
+
+      if (!rawValue) {
+        return { ok: false, error: 'Valor CAA é obrigatório (ex: "letsencrypt.org").' };
+      }
+      const value = rawValue.startsWith('"') && rawValue.endsWith('"')
+        ? rawValue
+        : `"${rawValue.replace(/^"+|"+$/g, '').replace(/"/g, '\\"')}"`;
+
+      content = `${flag} ${tag} ${value}`;
       break;
     }
   }

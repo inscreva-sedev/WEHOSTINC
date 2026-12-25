@@ -14,8 +14,8 @@ function buildDeterministicSuggestedRecords(health: DomainHealthDashboardResult)
     suggestions.push({
       host: '@',
       type: 'TXT',
-      value: 'v=spf1 include:_spf.wehosthere.com ~all',
-      purpose: 'Exemplo de SPF para autorizar servidores WeHostHere (ajuste conforme o seu provedor de e-mail antes de publicar).',
+      value: 'v=spf1 include:spf.migadu.com ~all',
+      purpose: 'SPF padrão para e-mail corporativo WeHostHere (Migadu). Ajuste o include caso utilize outro provedor de e-mail.',
     });
   }
 
@@ -32,7 +32,7 @@ function buildDeterministicSuggestedRecords(health: DomainHealthDashboardResult)
     host: '@',
     type: 'CAA',
     value: '0 issue "letsencrypt.org"',
-    purpose: 'Restringe quais Autoridades Certificadoras podem emitir certificados SSL para o domínio.',
+    purpose: 'Opcional (se ainda não tiver CAA): restringe quais Autoridades Certificadoras podem emitir certificados SSL para o domínio.',
   });
 
   return suggestions;

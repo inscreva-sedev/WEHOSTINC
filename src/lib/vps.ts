@@ -105,6 +105,11 @@ export async function provisionWebsiteOnVPS(req: ProvisionRequest): Promise<VPSR
     }
   }
 
+  const nsList = (process.env.DNS_NAMESERVERS || 'ns1.desec.io,ns2.desec.org')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
+
   // 1.3 Modo Simulado (Mock) de Desenvolvimento Seguro
   console.log(`[VPS AUTOMATION - MOCK] Site ${req.domain} provisionado para ${req.clientEmail} no plano ${req.planId}`);
   return {
@@ -115,7 +120,7 @@ export async function provisionWebsiteOnVPS(req: ProvisionRequest): Promise<VPSR
       domain: req.domain,
       status: 'active',
       ip: '185.200.142.10',
-      nameservers: ['ns1.wehosthere.com', 'ns2.wehosthere.com']
+      nameservers: nsList.length >= 2 ? nsList : ['ns1.desec.io', 'ns2.desec.org']
     }
   };
 }

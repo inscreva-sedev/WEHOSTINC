@@ -79,6 +79,23 @@ export class PowerDnsProvider implements DnsProvider {
         if (c.startsWith('"') && c.endsWith('"')) return c;
         return `"${c.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
       }
+      case 'CAA': {
+        const parts = r.content.trim().split(/\s+/);
+        if (parts.length >= 3) {
+          let flag = parts[0];
+          let tag = parts[1];
+          if (/^(issue|issuewild|iodef)$/i.test(parts[0]) && /^(0|128)$/.test(parts[1])) {
+            tag = parts[0];
+            flag = parts[1];
+          }
+          const rawVal = parts.slice(2).join(' ').trim();
+          const val = rawVal.startsWith('"') && rawVal.endsWith('"')
+            ? rawVal
+            : `"${rawVal.replace(/^"+|"+$/g, '').replace(/"/g, '\\"')}"`;
+          return `${flag} ${tag.toLowerCase()} ${val}`;
+        }
+        return r.content;
+      }
       default:
         return r.content;
     }

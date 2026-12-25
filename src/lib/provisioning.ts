@@ -20,12 +20,17 @@ export function generateHostingCredentials(orderId: string, clientEmail: string)
     password += chars.charAt(Math.floor(Math.random() * chars.length));
   }
 
+  const nsList = (process.env.DNS_NAMESERVERS || 'ns1.desec.io,ns2.desec.org')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
+
   return {
     username,
     password,
     cpanelUrl: 'https://wehosthere.com/dashboard/sites',
     webmailUrl: 'https://wehosthere.com/webmail',
-    nameserver1: 'ns1.wehosthere.com',
-    nameserver2: 'ns2.wehosthere.com'
+    nameserver1: nsList[0] || 'ns1.desec.io',
+    nameserver2: nsList[1] || 'ns2.desec.org'
   };
 }
