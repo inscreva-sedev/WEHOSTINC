@@ -48,7 +48,7 @@ const nextConfig = {
         // Portfólio (mantém seeds e painel admin instantâneos sem cold start)
         // e Domain Tools (RDAP/WHOIS porta 43/DNS/HTTP/SSL), para correrem diretamente na Vercel
         // sempre sincronizadas com o deploy do frontend e sem hibernação/restrição de rede do Render.
-        source: '/api/:path((?!webmail/send/?$|webmail/external-accounts/?$|ai/email-assistant/?$|portfolio/?$|loja(?:/.*)?$|affiliates(?:/.*)?$|agent(?:/.*)?$|mcp/?$|geo/?$|tools(?:/.*)?$|admin/tools/?$|admin/affiliates(?:/.*)?$|admin/meetings(?:/.*)?$|admin/users(?:/.*)?$|admin/marketing(?:/.*)?$|marketing(?:/.*)?$|cron/domain-monitors/?$|cron/meeting-reminders/?$|cron/marketing-replies/?$).*)',
+        source: '/api/:path((?!webmail/send/?$|webmail/external-accounts/?$|webmail/branding/?$|ai/email-assistant/?$|portfolio/?$|loja(?:/.*)?$|affiliates(?:/.*)?$|agent(?:/.*)?$|mcp/?$|geo/?$|tools(?:/.*)?$|admin/tools/?$|admin/affiliates(?:/.*)?$|admin/meetings(?:/.*)?$|admin/users(?:/.*)?$|admin/marketing(?:/.*)?$|marketing(?:/.*)?$|cron/domain-monitors/?$|cron/meeting-reminders/?$|cron/marketing-replies/?$).*)',
         destination: `${backendUrl}/api/:path`,
       },
     ] : [];
