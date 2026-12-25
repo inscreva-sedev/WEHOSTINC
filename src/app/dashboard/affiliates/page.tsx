@@ -3008,7 +3008,7 @@ export default function AffiliatesPage() {
                 </li>
                 <li className="flex items-center space-x-2">
                   <Phone className="h-4 w-4" />
-                  <span>+258 84 833 5618</span>
+                  <span>+258 84 787 7405</span>
                 </li>
                 <li className="flex items-center space-x-2">
                   <MapPin className="h-4 w-4" />

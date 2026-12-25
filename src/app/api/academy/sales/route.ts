@@ -202,7 +202,7 @@ export async function POST(request: NextRequest) {
       await sendEmail({
         to: order.clientEmail,
         subject: `👋 ${order.clientName}, precisa de ajuda com o seu curso na WEHOSTHERE?`,
-        text: `Olá ${order.clientName},\n\nNotámos que tentou adquirir o curso "${order.serviceName}", mas o processo de pagamento não foi concluído.\n\nSe teve alguma dúvida ou problema com o M-Pesa / e-Mola, pode retomar o seu pedido facilmente com o link abaixo:\n${retryUrl}\n\nSe preferir pagar por transferência bancária ou tiver dúvidas, responda diretamente a este e-mail ou fale connosco pelo WhatsApp (+258 84 833 5618).\n\nAtenciosamente,\nEquipa WEHOSTHERE`
+        text: `Olá ${order.clientName},\n\nNotámos que tentou adquirir o curso "${order.serviceName}", mas o processo de pagamento não foi concluído.\n\nSe teve alguma dúvida ou problema com o M-Pesa / e-Mola, pode retomar o seu pedido facilmente com o link abaixo:\n${retryUrl}\n\nSe preferir pagar por transferência bancária ou tiver dúvidas, responda diretamente a este e-mail ou fale connosco pelo WhatsApp (+258 84 787 7405).\n\nAtenciosamente,\nEquipa WEHOSTHERE`
       });
 
       order.cartRecoverySent = true;

@@ -486,12 +486,12 @@ export async function sendInvoiceIssuedEmail(opts: SendInvoiceIssuedEmailOptions
             Coordenadas de Pagamento Rápidas:
           </h3>
           <ul style="margin:0;padding-left:18px;color:#374151;font-size:13px;line-height:1.8;">
-            <li><strong>M-Pesa:</strong> +258 84 833 5618 (Titular: WEHOSTHERE / Afonso Domingos)</li>
+            <li><strong>M-Pesa:</strong> +258 84 787 7405 (Titular: WEHOSTHERE / Afonso Domingos)</li>
             <li><strong>e-Mola:</strong> +258 87 964 2412</li>
             <li><strong>Millennium BIM:</strong> NIB: <code>433372004293948</code></li>
           </ul>
           <p style="margin:10px 0 0;font-size:12px;color:#6b7280;">
-            Após efetuar o pagamento, o comprovativo pode ser enviado para <a href="mailto:info@wehosthere.com" style="color:#0052cc;">info@wehosthere.com</a> ou via WhatsApp para <strong>+258 84 833 5618</strong>.
+            Após efetuar o pagamento, o comprovativo pode ser enviado para <a href="mailto:info@wehosthere.com" style="color:#0052cc;">info@wehosthere.com</a> ou via WhatsApp para <strong>+258 84 787 7405</strong>.
           </p>
         </div>
         ` : ''}
@@ -520,7 +520,7 @@ export async function sendInvoiceIssuedEmail(opts: SendInvoiceIssuedEmailOptions
           WEHOSTHERE Infraestruturas & Cloud Moçambique
         </p>
         <p style="margin:0 0 6px;">
-          Maputo, Moçambique • <a href="mailto:info@wehosthere.com" style="color:#6b7280;text-decoration:none;">info@wehosthere.com</a> • +258 84 833 5618
+          Maputo, Moçambique • <a href="mailto:info@wehosthere.com" style="color:#6b7280;text-decoration:none;">info@wehosthere.com</a> • +258 84 787 7405
         </p>
         <p style="margin:0;font-size:10px;color:#cbd5e1;">
           Processado por computador ao abrigo do Código do IVA. Documento válido como comprovativo após boa cobrança.
@@ -637,9 +637,9 @@ export async function sendAccountDeletionEmail(toEmail: string, userName: string
             <p style="margin:0;color:#1e3a8a;font-weight:700;">Email:</p>
             <p style="margin:4px 0 0;color:#4b5563;">info@wehosthere.com</p>
             <p style="margin:8px 0 0;color:#1e3a8a;font-weight:700;">Telefone Principal:</p>
-            <p style="margin:4px 0 0;color:#4b5563;">+258 84 833 5618</p>
+            <p style="margin:4px 0 0;color:#4b5563;">+258 84 787 7405</p>
             <p style="margin:8px 0 0;color:#1e3a8a;font-weight:700;">Telefone Secundário:</p>
-            <p style="margin:4px 0 0;color:#4b5563;">+258 84 833 5618</p>
+            <p style="margin:4px 0 0;color:#4b5563;">+258 84 787 7405</p>
           </div>
           <p style="color:#6b7280;font-size:12px;margin:16px 0 0;">Equipa WEHOSTHERE - Hospedagem Profissional em Moçambique</p>
         </div>
@@ -1627,7 +1627,7 @@ export async function sendBirthdayEmail(opts: BirthdayEmailOptions): Promise<{ s
             A apoiar a sua presença digital e os seus projetos todos os dias do ano.
           </p>
           <p style="color:#cbd5e1;font-size:11px;margin:0;">
-            info@wehosthere.com &bull; +258 84 833 5618 &bull; www.wehosthere.com
+            info@wehosthere.com &bull; +258 84 787 7405 &bull; www.wehosthere.com
           </p>
         </div>
 
@@ -1752,7 +1752,7 @@ export async function sendSeasonalGreetingEmail(
             A apoiar a sua presença digital e os seus projetos todos os dias do ano.
           </p>
           <p style="color:#cbd5e1;font-size:11px;margin:0;">
-            info@wehosthere.com &bull; +258 84 833 5618 &bull; www.wehosthere.com
+            info@wehosthere.com &bull; +258 84 787 7405 &bull; www.wehosthere.com
           </p>
         </div>
 

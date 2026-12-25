@@ -1369,24 +1369,24 @@ export default function Home() {
               <ul className="space-y-1.5 sm:space-y-2 text-slate-400 text-[11.5px] lg:text-[12px]">
                 <li className="transition flex items-center space-x-1.5 font-bold text-slate-200">
                   <a
-                    href="https://wa.me/258848335618?text=Olá%2C%20gostaria%20de%20saber%20mais%20sobre%20os%20serviços%20WEHOSTHERE"
+                    href="https://wa.me/258847877405?text=Olá%2C%20gostaria%20de%20saber%20mais%20sobre%20os%20serviços%20WEHOSTHERE"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center space-x-1.5 hover:text-emerald-400 transition group"
                   >
                     <Phone className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-emerald-400 group-hover:scale-110 group-hover:rotate-12 transition-all duration-300" />
-                    <span>+258 84 833 5618</span>
+                    <span>+258 84 787 7405</span>
                   </a>
                 </li>
                 <li className="transition flex items-center space-x-1.5 font-bold text-slate-200">
                   <a
-                    href="https://wa.me/258848335618?text=Olá%2C%20gostaria%20de%20saber%20mais%20sobre%20os%20serviços%20WEHOSTHERE"
+                    href="https://wa.me/258847877405?text=Olá%2C%20gostaria%20de%20saber%20mais%20sobre%20os%20serviços%20WEHOSTHERE"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center space-x-1.5 hover:text-emerald-400 transition group"
                   >
                     <Phone className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-emerald-400 group-hover:scale-110 group-hover:rotate-12 transition-all duration-300" />
-                    <span>+258 84 833 5618</span>
+                    <span>+258 84 787 7405</span>
                   </a>
                 </li>
                 <li className="hover:text-primary-300 transition">

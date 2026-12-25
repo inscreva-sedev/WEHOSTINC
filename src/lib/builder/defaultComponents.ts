@@ -585,7 +585,7 @@ export function createDefaultComponent(type: ComponentType, customName?: string)
         name: customName || 'Botão Flutuante WhatsApp',
         content: {
           text: 'Falar no WhatsApp',
-          href: 'https://wa.me/258848335618?text=Olá!%20Gostaria%20de%20mais%20informações',
+          href: 'https://wa.me/258847877405?text=Olá!%20Gostaria%20de%20mais%20informações',
           target: '_blank',
           iconName: 'MessageCircle',
         },

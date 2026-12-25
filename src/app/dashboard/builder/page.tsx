@@ -811,12 +811,12 @@ const DEMO_STARTER_HTML = `<!DOCTYPE html>
       <!-- Right actions -->
       <div class="flex items-center gap-2">
         <!-- WA icon only (mobile) -->
-        <a href="https://wa.me/258848335618?text=Ol%C3%A1!%20Gostaria%20de%20saber%20mais%20sobre%20a%20WeHost%20Cloud" target="_blank" rel="noopener noreferrer"
+        <a href="https://wa.me/258847877405?text=Ol%C3%A1!%20Gostaria%20de%20saber%20mais%20sobre%20a%20WeHost%20Cloud" target="_blank" rel="noopener noreferrer"
            class="sm:hidden w-9 h-9 rounded-xl bg-white flex items-center justify-center text-black hover:bg-zinc-200 transition shadow-sm">
           <i data-lucide="message-circle" class="w-4 h-4"></i>
         </a>
         <!-- WA full button (sm+) -->
-        <a href="https://wa.me/258848335618?text=Ol%C3%A1!%20Gostaria%20de%20saber%20mais%20sobre%20a%20WeHost%20Cloud" target="_blank" rel="noopener noreferrer"
+        <a href="https://wa.me/258847877405?text=Ol%C3%A1!%20Gostaria%20de%20saber%20mais%20sobre%20a%20WeHost%20Cloud" target="_blank" rel="noopener noreferrer"
            class="hidden sm:inline-flex items-center gap-2 bg-white text-black font-bold text-xs px-4 py-2.5 rounded-full hover:bg-zinc-200 transition shadow-sm hover:scale-[1.02]">
           <i data-lucide="message-circle" class="w-4 h-4"></i>
           <span>WhatsApp</span>
@@ -841,7 +841,7 @@ const DEMO_STARTER_HTML = `<!DOCTYPE html>
       <a href="#agendamento" onclick="closeMobileMenu()" class="block px-4 py-3.5 rounded-xl text-sm font-semibold text-zinc-300 hover:text-white hover:bg-white/5 transition">Ativar Plano</a>
       <a href="#contacto" onclick="closeMobileMenu()" class="block px-4 py-3.5 rounded-xl text-sm font-semibold text-zinc-300 hover:text-white hover:bg-white/5 transition">Contacto</a>
       <div class="pt-3 mt-2 border-t border-white/10">
-        <a href="https://wa.me/258848335618?text=Ol%C3%A1!%20Gostaria%20de%20saber%20mais%20sobre%20a%20WeHost%20Cloud" target="_blank" rel="noopener noreferrer"
+        <a href="https://wa.me/258847877405?text=Ol%C3%A1!%20Gostaria%20de%20saber%20mais%20sobre%20a%20WeHost%20Cloud" target="_blank" rel="noopener noreferrer"
            class="flex items-center justify-center gap-2 bg-white text-black font-extrabold text-sm px-6 py-3.5 rounded-xl hover:bg-zinc-200 transition w-full">
           <i data-lucide="message-circle" class="w-4 h-4"></i>
           <span>Falar no WhatsApp</span>
@@ -924,7 +924,7 @@ const DEMO_STARTER_HTML = `<!DOCTYPE html>
           <h3 class="text-lg font-bold text-white mb-2 tracking-tight group-hover:text-zinc-200 transition">Hospedagem NVMe Ultrarrápida</h3>
           <p class="text-xs text-zinc-400 leading-relaxed mb-6">Discos SSD NVMe de última geração, cPanel intuitivo e contas de e-mail corporativo ilimitadas.</p>
         </div>
-        <a href="https://wa.me/258848335618?text=Ol%C3%A1!%20Gostaria%20de%20assinar%20o%20servi%C3%A7o%3A%20Hospedagem%20NVMe%20Ultrarr%C3%A1pida" target="_blank" class="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white hover:text-black transition">
+        <a href="https://wa.me/258847877405?text=Ol%C3%A1!%20Gostaria%20de%20assinar%20o%20servi%C3%A7o%3A%20Hospedagem%20NVMe%20Ultrarr%C3%A1pida" target="_blank" class="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white hover:text-black transition">
           <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
           <span>Ativar Este Plano</span>
         </a>
@@ -941,7 +941,7 @@ const DEMO_STARTER_HTML = `<!DOCTYPE html>
           <h3 class="text-lg font-bold text-white mb-2 tracking-tight group-hover:text-zinc-200 transition">Servidores Cloud VPS Dedicados</h3>
           <p class="text-xs text-zinc-400 leading-relaxed mb-6">Recursos 100% isolados (vCPU, RAM DDR5) com acesso root completo e IP moçambicano.</p>
         </div>
-        <a href="https://wa.me/258848335618?text=Ol%C3%A1!%20Gostaria%20de%20assinar%20o%20servi%C3%A7o%3A%20Servidores%20Cloud%20VPS%20Dedicados" target="_blank" class="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white hover:text-black transition">
+        <a href="https://wa.me/258847877405?text=Ol%C3%A1!%20Gostaria%20de%20assinar%20o%20servi%C3%A7o%3A%20Servidores%20Cloud%20VPS%20Dedicados" target="_blank" class="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white hover:text-black transition">
           <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
           <span>Ativar Este Plano</span>
         </a>
@@ -958,7 +958,7 @@ const DEMO_STARTER_HTML = `<!DOCTYPE html>
           <h3 class="text-lg font-bold text-white mb-2 tracking-tight group-hover:text-zinc-200 transition">Domínios .MZ e Internacionais</h3>
           <p class="text-xs text-zinc-400 leading-relaxed mb-6">Registo e ativação imediata de extensões .co.mz, .mz, .com, .net com DNS Anycast redundante.</p>
         </div>
-        <a href="https://wa.me/258848335618?text=Ol%C3%A1!%20Gostaria%20de%20assinar%20o%20servi%C3%A7o%3A%20Dom%C3%ADnios%20.MZ%20e%20Internacionais" target="_blank" class="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white hover:text-black transition">
+        <a href="https://wa.me/258847877405?text=Ol%C3%A1!%20Gostaria%20de%20assinar%20o%20servi%C3%A7o%3A%20Dom%C3%ADnios%20.MZ%20e%20Internacionais" target="_blank" class="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white hover:text-black transition">
           <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
           <span>Ativar Este Plano</span>
         </a>
@@ -975,7 +975,7 @@ const DEMO_STARTER_HTML = `<!DOCTYPE html>
           <h3 class="text-lg font-bold text-white mb-2 tracking-tight group-hover:text-zinc-200 transition">Segurança & Proteção Anti-DDoS</h3>
           <p class="text-xs text-zinc-400 leading-relaxed mb-6">Filtro inteligente de tráfego que bloqueia ataques maliciosos antes de atingirem o seu servidor.</p>
         </div>
-        <a href="https://wa.me/258848335618?text=Ol%C3%A1!%20Gostaria%20de%20assinar%20o%20servi%C3%A7o%3A%20Seguran%C3%A7a%20%26%20Prote%C3%A7%C3%A3o%20Anti-DDoS" target="_blank" class="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white hover:text-black transition">
+        <a href="https://wa.me/258847877405?text=Ol%C3%A1!%20Gostaria%20de%20assinar%20o%20servi%C3%A7o%3A%20Seguran%C3%A7a%20%26%20Prote%C3%A7%C3%A3o%20Anti-DDoS" target="_blank" class="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white hover:text-black transition">
           <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
           <span>Ativar Este Plano</span>
         </a>
@@ -992,7 +992,7 @@ const DEMO_STARTER_HTML = `<!DOCTYPE html>
           <h3 class="text-lg font-bold text-white mb-2 tracking-tight group-hover:text-zinc-200 transition">Backups Diários Automatizados</h3>
           <p class="text-xs text-zinc-400 leading-relaxed mb-6">Cópias de segurança automáticas com restauração em 1-clique para tranquilidade absoluta.</p>
         </div>
-        <a href="https://wa.me/258848335618?text=Ol%C3%A1!%20Gostaria%20de%20assinar%20o%20servi%C3%A7o%3A%20Backups%20Di%C3%A1rios%20Automatizados" target="_blank" class="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white hover:text-black transition">
+        <a href="https://wa.me/258847877405?text=Ol%C3%A1!%20Gostaria%20de%20assinar%20o%20servi%C3%A7o%3A%20Backups%20Di%C3%A1rios%20Automatizados" target="_blank" class="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white hover:text-black transition">
           <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
           <span>Ativar Este Plano</span>
         </a>
@@ -1009,7 +1009,7 @@ const DEMO_STARTER_HTML = `<!DOCTYPE html>
           <h3 class="text-lg font-bold text-white mb-2 tracking-tight group-hover:text-zinc-200 transition">Construtor de Sites IA Integrado</h3>
           <p class="text-xs text-zinc-400 leading-relaxed mb-6">Crie e edite websites profissionais em minutos com auxílio da nossa inteligência artificial exclusiva.</p>
         </div>
-        <a href="https://wa.me/258848335618?text=Ol%C3%A1!%20Gostaria%20de%20assinar%20o%20servi%C3%A7o%3A%20Construtor%20de%20Sites%20IA%20Integrado" target="_blank" class="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white hover:text-black transition">
+        <a href="https://wa.me/258847877405?text=Ol%C3%A1!%20Gostaria%20de%20assinar%20o%20servi%C3%A7o%3A%20Construtor%20de%20Sites%20IA%20Integrado" target="_blank" class="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white hover:text-black transition">
           <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
           <span>Ativar Este Plano</span>
         </a>
@@ -1289,7 +1289,7 @@ const DEMO_STARTER_HTML = `<!DOCTYPE html>
         <h2 class="text-3xl sm:text-5xl font-black tracking-tight text-white mb-6">Coloque o Seu Projeto Online Hoje Mesmo</h2>
         <p class="text-zinc-300 text-sm sm:text-base leading-relaxed mb-8 max-w-xl mx-auto">Comece com a infraestrutura cloud mais estável e rápida de Moçambique.</p>
         <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
-          <a href="https://wa.me/258848335618?text=Ol%C3%A1!%20Gostaria%20de%20ativar%20um%20plano%20de%20hospedagem" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 bg-white text-black font-extrabold text-sm px-8 py-4 rounded-full hover:bg-zinc-200 transition shadow-2xl hover:scale-105">
+          <a href="https://wa.me/258847877405?text=Ol%C3%A1!%20Gostaria%20de%20ativar%20um%20plano%20de%20hospedagem" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 bg-white text-black font-extrabold text-sm px-8 py-4 rounded-full hover:bg-zinc-200 transition shadow-2xl hover:scale-105">
             <i data-lucide="message-circle" class="w-5 h-5"></i>
             <span>Ativar Conta no WhatsApp</span>
           </a>
@@ -1302,7 +1302,7 @@ const DEMO_STARTER_HTML = `<!DOCTYPE html>
   </section>
 
   <!-- Botão Flutuante do WhatsApp -->
-  <a href="https://wa.me/258848335618?text=Ol%C3%A1!%20Gostaria%20de%20mais%20informa%C3%A7%C3%B5es" target="_blank" rel="noopener noreferrer" class="fixed bottom-5 right-4 z-50 inline-flex items-center gap-2 bg-white text-black font-bold text-xs py-2.5 px-3 sm:px-5 rounded-full shadow-2xl transition-all duration-300 hover:scale-110 hover:bg-zinc-200 border border-white/20 group">
+  <a href="https://wa.me/258847877405?text=Ol%C3%A1!%20Gostaria%20de%20mais%20informa%C3%A7%C3%B5es" target="_blank" rel="noopener noreferrer" class="fixed bottom-5 right-4 z-50 inline-flex items-center gap-2 bg-white text-black font-bold text-xs py-2.5 px-3 sm:px-5 rounded-full shadow-2xl transition-all duration-300 hover:scale-110 hover:bg-zinc-200 border border-white/20 group">
     <i data-lucide="message-circle" class="w-4 h-4 group-hover:rotate-12 transition-transform"></i>
     <span class="hidden sm:inline font-bold tracking-tight">WhatsApp</span>
   </a>
@@ -1322,7 +1322,7 @@ const DEMO_STARTER_HTML = `<!DOCTYPE html>
             Excelência, design refinado e compromisso com o mais alto padrão em Moçambique.
           </p>
           <div class="flex items-center gap-3 pt-2">
-            <a href="https://wa.me/258848335618" target="_blank" class="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-300 hover:text-white hover:border-white transition"><i data-lucide="message-circle" class="w-4 h-4"></i></a>
+            <a href="https://wa.me/258847877405" target="_blank" class="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-300 hover:text-white hover:border-white transition"><i data-lucide="message-circle" class="w-4 h-4"></i></a>
             <a href="#" class="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-300 hover:text-white hover:border-white transition"><i data-lucide="instagram" class="w-4 h-4"></i></a>
             <a href="#" class="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-300 hover:text-white hover:border-white transition"><i data-lucide="phone" class="w-4 h-4"></i></a>
           </div>
@@ -1435,7 +1435,7 @@ const DEMO_STARTER_HTML = `<!DOCTYPE html>
       if (date) text += 'ðŸ“… *Data:* ' + date + '\n';
       if (notes) text += 'ðŸ“ *Mensagem:* ' + notes + '\n';
 
-      const waUrl = 'https://wa.me/258848335618?text=' + encodeURIComponent(text);
+      const waUrl = 'https://wa.me/258847877405?text=' + encodeURIComponent(text);
       window.open(waUrl, '_blank');
     }
   </script>
@@ -1456,14 +1456,14 @@ const NAVBAR_MODELS: { id: string; label: string; preview: string; html: (brand:
       </a>
       <nav class="hidden md:flex items-center gap-7">${links}</nav>
       <div class="flex items-center gap-2">
-        <a href="https://wa.me/258848335618" target="_blank" class="sm:hidden w-9 h-9 rounded-xl bg-white flex items-center justify-center text-black"><i data-lucide="message-circle" class="w-4 h-4"></i></a>
-        <a href="https://wa.me/258848335618" target="_blank" class="hidden sm:inline-flex items-center gap-2 bg-white text-black text-xs font-bold px-4 py-2 rounded-full hover:bg-zinc-200 transition"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i><span>WhatsApp</span></a>
+        <a href="https://wa.me/258847877405" target="_blank" class="sm:hidden w-9 h-9 rounded-xl bg-white flex items-center justify-center text-black"><i data-lucide="message-circle" class="w-4 h-4"></i></a>
+        <a href="https://wa.me/258847877405" target="_blank" class="hidden sm:inline-flex items-center gap-2 bg-white text-black text-xs font-bold px-4 py-2 rounded-full hover:bg-zinc-200 transition"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i><span>WhatsApp</span></a>
         <button onclick="toggleMobileMenu()" class="md:hidden w-9 h-9 rounded-xl bg-white/5 border border-white/10 flex flex-col items-center justify-center gap-[5px]"><span id="hb1" class="block w-4 h-0.5 bg-white transition-all origin-center"></span><span id="hb2" class="block w-4 h-0.5 bg-white transition-all"></span><span id="hb3" class="block w-4 h-0.5 bg-white transition-all origin-center"></span></button>
       </div>
     </div>
     <div id="mobile-menu" style="display:none;flex-direction:column" class="md:hidden bg-black border-t border-white/10 px-4 py-4 space-y-1">
       <a href="#inicio" onclick="closeMobileMenu()" class="block px-4 py-3 rounded-xl text-sm font-semibold text-zinc-300 hover:text-white hover:bg-white/5">Início</a>
-      <div class="pt-3 border-t border-white/10"><a href="https://wa.me/258848335618" target="_blank" class="flex items-center justify-center gap-2 bg-white text-black font-bold text-sm px-6 py-3 rounded-xl w-full"><i data-lucide="message-circle" class="w-4 h-4"></i> WhatsApp</a></div>
+      <div class="pt-3 border-t border-white/10"><a href="https://wa.me/258847877405" target="_blank" class="flex items-center justify-center gap-2 bg-white text-black font-bold text-sm px-6 py-3 rounded-xl w-full"><i data-lucide="message-circle" class="w-4 h-4"></i> WhatsApp</a></div>
     </div>
   </header>`,
   },
@@ -1479,14 +1479,14 @@ const NAVBAR_MODELS: { id: string; label: string; preview: string; html: (brand:
         <span class="font-extrabold text-sm tracking-tight text-white">${brand}</span>
       </a>
       <div class="flex items-center justify-end gap-2">
-        <a href="https://wa.me/258848335618" target="_blank" class="sm:hidden w-9 h-9 rounded-xl bg-white flex items-center justify-center text-black"><i data-lucide="message-circle" class="w-4 h-4"></i></a>
-        <a href="https://wa.me/258848335618" target="_blank" class="hidden sm:inline-flex items-center gap-2 bg-white text-black text-xs font-bold px-4 py-2 rounded-full hover:bg-zinc-200 transition"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i><span>WhatsApp</span></a>
+        <a href="https://wa.me/258847877405" target="_blank" class="sm:hidden w-9 h-9 rounded-xl bg-white flex items-center justify-center text-black"><i data-lucide="message-circle" class="w-4 h-4"></i></a>
+        <a href="https://wa.me/258847877405" target="_blank" class="hidden sm:inline-flex items-center gap-2 bg-white text-black text-xs font-bold px-4 py-2 rounded-full hover:bg-zinc-200 transition"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i><span>WhatsApp</span></a>
         <button onclick="toggleMobileMenu()" class="md:hidden w-9 h-9 rounded-xl bg-white/5 border border-white/10 flex flex-col items-center justify-center gap-[5px]"><span id="hb1" class="block w-4 h-0.5 bg-white transition-all origin-center"></span><span id="hb2" class="block w-4 h-0.5 bg-white transition-all"></span><span id="hb3" class="block w-4 h-0.5 bg-white transition-all origin-center"></span></button>
       </div>
     </div>
     <div id="mobile-menu" style="display:none;flex-direction:column" class="md:hidden bg-black border-t border-white/10 px-4 py-4 space-y-1">
       <a href="#inicio" onclick="closeMobileMenu()" class="block px-4 py-3 rounded-xl text-sm font-semibold text-zinc-300 hover:text-white hover:bg-white/5">Início</a>
-      <div class="pt-3 border-t border-white/10"><a href="https://wa.me/258848335618" target="_blank" class="flex items-center justify-center gap-2 bg-white text-black font-bold text-sm px-6 py-3 rounded-xl w-full">WhatsApp</a></div>
+      <div class="pt-3 border-t border-white/10"><a href="https://wa.me/258847877405" target="_blank" class="flex items-center justify-center gap-2 bg-white text-black font-bold text-sm px-6 py-3 rounded-xl w-full">WhatsApp</a></div>
     </div>
   </header>`,
   },
@@ -1502,13 +1502,13 @@ const NAVBAR_MODELS: { id: string; label: string; preview: string; html: (brand:
       </a>
       <nav class="hidden md:flex items-center gap-7">${links}</nav>
       <div class="flex items-center gap-2">
-        <a href="https://wa.me/258848335618" target="_blank" class="hidden sm:inline-flex items-center gap-2 bg-white/10 border border-white/25 text-white text-xs font-bold px-4 py-2 rounded-full hover:bg-white hover:text-black transition backdrop-blur-md"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i><span>WhatsApp</span></a>
+        <a href="https://wa.me/258847877405" target="_blank" class="hidden sm:inline-flex items-center gap-2 bg-white/10 border border-white/25 text-white text-xs font-bold px-4 py-2 rounded-full hover:bg-white hover:text-black transition backdrop-blur-md"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i><span>WhatsApp</span></a>
         <button onclick="toggleMobileMenu()" class="md:hidden w-9 h-9 rounded-xl bg-white/10 border border-white/20 flex flex-col items-center justify-center gap-[5px] backdrop-blur-md"><span id="hb1" class="block w-4 h-0.5 bg-white transition-all origin-center"></span><span id="hb2" class="block w-4 h-0.5 bg-white transition-all"></span><span id="hb3" class="block w-4 h-0.5 bg-white transition-all origin-center"></span></button>
       </div>
     </div>
     <div id="mobile-menu" style="display:none;flex-direction:column" class="md:hidden bg-black/95 backdrop-blur-2xl border-t border-white/10 px-4 py-4 space-y-1">
       <a href="#inicio" onclick="closeMobileMenu()" class="block px-4 py-3 rounded-xl text-sm font-semibold text-zinc-300 hover:text-white hover:bg-white/5">Início</a>
-      <div class="pt-3 border-t border-white/10"><a href="https://wa.me/258848335618" target="_blank" class="flex items-center justify-center gap-2 bg-white text-black font-bold text-sm px-6 py-3 rounded-xl w-full">WhatsApp</a></div>
+      <div class="pt-3 border-t border-white/10"><a href="https://wa.me/258847877405" target="_blank" class="flex items-center justify-center gap-2 bg-white text-black font-bold text-sm px-6 py-3 rounded-xl w-full">WhatsApp</a></div>
     </div>
   </header>`,
   },
@@ -1525,14 +1525,14 @@ const NAVBAR_MODELS: { id: string; label: string; preview: string; html: (brand:
         </a>
         <nav class="hidden md:flex items-center gap-5">${links}</nav>
         <div class="flex items-center gap-2">
-          <a href="https://wa.me/258848335618" target="_blank" class="hidden sm:inline-flex items-center gap-1.5 bg-white text-black text-xs font-bold px-3 py-1.5 rounded-xl hover:bg-zinc-200 transition"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i><span>WhatsApp</span></a>
+          <a href="https://wa.me/258847877405" target="_blank" class="hidden sm:inline-flex items-center gap-1.5 bg-white text-black text-xs font-bold px-3 py-1.5 rounded-xl hover:bg-zinc-200 transition"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i><span>WhatsApp</span></a>
           <button onclick="toggleMobileMenu()" class="md:hidden w-8 h-8 rounded-lg bg-white/5 border border-white/10 flex flex-col items-center justify-center gap-1"><span id="hb1" class="block w-3.5 h-0.5 bg-white transition-all origin-center"></span><span id="hb2" class="block w-3.5 h-0.5 bg-white transition-all"></span><span id="hb3" class="block w-3.5 h-0.5 bg-white transition-all origin-center"></span></button>
         </div>
       </div>
     </header>
     <div id="mobile-menu" style="display:none;flex-direction:column" class="mt-2 bg-zinc-900/95 backdrop-blur-2xl border border-white/10 rounded-2xl px-4 py-4 space-y-1">
       <a href="#inicio" onclick="closeMobileMenu()" class="block px-4 py-3 rounded-xl text-sm font-semibold text-zinc-300 hover:text-white hover:bg-white/5">Início</a>
-      <div class="pt-3 border-t border-white/10"><a href="https://wa.me/258848335618" target="_blank" class="flex items-center justify-center gap-2 bg-white text-black font-bold text-sm px-6 py-3 rounded-xl w-full">WhatsApp</a></div>
+      <div class="pt-3 border-t border-white/10"><a href="https://wa.me/258847877405" target="_blank" class="flex items-center justify-center gap-2 bg-white text-black font-bold text-sm px-6 py-3 rounded-xl w-full">WhatsApp</a></div>
     </div>
   </div>
   <div class="h-20"></div>`,
@@ -1555,7 +1555,7 @@ const FOOTER_MODELS: { id: string; label: string; preview: string; html: (brand:
           </div>
           <p class="text-xs text-zinc-400 leading-relaxed">Qualidade, confiança e excelência no serviço.</p>
           <div class="flex gap-2 pt-1">
-            <a href="https://wa.me/258848335618" target="_blank" class="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-400 hover:text-white hover:border-white transition"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i></a>
+            <a href="https://wa.me/258847877405" target="_blank" class="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-400 hover:text-white hover:border-white transition"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i></a>
             <a href="#" class="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-400 hover:text-white hover:border-white transition"><i data-lucide="instagram" class="w-3.5 h-3.5"></i></a>
             <a href="#" class="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-400 hover:text-white hover:border-white transition"><i data-lucide="facebook" class="w-3.5 h-3.5"></i></a>
           </div>
@@ -1574,7 +1574,7 @@ const FOOTER_MODELS: { id: string; label: string; preview: string; html: (brand:
           <h4 class="text-xs font-bold uppercase tracking-wider text-white mb-4">Contacto</h4>
           <ul class="space-y-2.5 text-xs text-zinc-400">
             <li class="flex items-center gap-2"><i data-lucide="map-pin" class="w-3.5 h-3.5 text-white shrink-0"></i><span>Maputo, Moçambique</span></li>
-            <li class="flex items-center gap-2"><i data-lucide="phone" class="w-3.5 h-3.5 text-white shrink-0"></i><span>+258 84 833 5618</span></li>
+            <li class="flex items-center gap-2"><i data-lucide="phone" class="w-3.5 h-3.5 text-white shrink-0"></i><span>+258 84 787 7405</span></li>
             <li class="flex items-center gap-2"><i data-lucide="mail" class="w-3.5 h-3.5 text-white shrink-0"></i><span>info@wehosthere.co.mz</span></li>
           </ul>
         </div>
@@ -1613,7 +1613,7 @@ const FOOTER_MODELS: { id: string; label: string; preview: string; html: (brand:
         <a href="#contacto" class="text-xs text-zinc-400 hover:text-white transition">Contacto</a>
       </nav>
       <div class="flex items-center justify-center gap-3 mb-8">
-        <a href="https://wa.me/258848335618" target="_blank" class="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-400 hover:text-white hover:border-white transition"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i></a>
+        <a href="https://wa.me/258847877405" target="_blank" class="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-400 hover:text-white hover:border-white transition"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i></a>
         <a href="#" class="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-400 hover:text-white hover:border-white transition"><i data-lucide="instagram" class="w-3.5 h-3.5"></i></a>
         <a href="#" class="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-400 hover:text-white hover:border-white transition"><i data-lucide="facebook" class="w-3.5 h-3.5"></i></a>
       </div>
@@ -1630,7 +1630,7 @@ const FOOTER_MODELS: { id: string; label: string; preview: string; html: (brand:
       <div class="max-w-4xl mx-auto px-4 text-center">
         <h3 class="text-2xl sm:text-3xl font-black text-white mb-3 tracking-tight">Pronto para começar?</h3>
         <p class="text-zinc-400 text-sm mb-8 max-w-md mx-auto">Entre em contacto agora e receba uma proposta personalizada para o seu negócio.</p>
-        <a href="https://wa.me/258848335618" target="_blank" class="inline-flex items-center gap-2 bg-white text-black font-extrabold text-sm px-8 py-3.5 rounded-full hover:bg-zinc-200 transition shadow-xl hover:scale-105">
+        <a href="https://wa.me/258847877405" target="_blank" class="inline-flex items-center gap-2 bg-white text-black font-extrabold text-sm px-8 py-3.5 rounded-full hover:bg-zinc-200 transition shadow-xl hover:scale-105">
           <i data-lucide="message-circle" class="w-4 h-4"></i> Falar no WhatsApp
         </a>
       </div>

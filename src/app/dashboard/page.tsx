@@ -254,28 +254,43 @@ export default function DashboardPage() {
     }
 
     // Sincronizar assincronamente os contadores e pedidos via API MongoDB
-    Promise.all([
-      dataManager.fetchSitesAsync(userEmail),
-      dataManager.fetchEmailsAsync(userEmail),
-      fetch(`/api/orders?userEmail=${encodeURIComponent(userEmail)}`).then(r => r.json()).catch(() => ({ orders: [] }))
-    ]).then(([fetchedSites, fetchedEmails, ordersData]) => {
-      setSiteCount(fetchedSites.length);
-      setEmailCount(fetchedEmails.length);
-      const used = fetchedSites.reduce((sum, s) => sum + (s.storage || 0), 0)
-        + fetchedEmails.reduce((sum, e) => sum + (e.storage || 0), 0);
-      setStorageUsed(used);
-      const bw = Math.min(limits.bandwidth, Math.round((fetchedSites.length * 4.2 + fetchedEmails.length * 0.5 + 1.2) * 10) / 10);
-      const r = Math.min(limits.ram, Math.round((0.4 + fetchedSites.length * 0.3) * 10) / 10);
-      setBandwidthUsed(bw);
-      setRamUsed(r);
-      const rawOrders = ordersData?.orders || [];
-      if (Array.isArray(rawOrders)) {
-        setOrders(rawOrders);
+    // Primeiro sites, depois emails (para garantir que o isolamento por domínio usa os sites atualizados)
+    const syncClientStats = async () => {
+      try {
+        const [fetchedSites, ordersData] = await Promise.all([
+          dataManager.fetchSitesAsync(userEmail),
+          fetch(`/api/orders?userEmail=${encodeURIComponent(userEmail)}`).then(r => r.json()).catch(() => ({ orders: [] }))
+        ]);
+        const cleanEmail = userEmail.trim().toLowerCase();
+        const ownSites = fetchedSites.filter(
+          s => s.userEmail && s.userEmail.trim().toLowerCase() === cleanEmail
+        );
+        const ownDomainSet = new Set(ownSites.map(s => (s.domain || '').trim().toLowerCase()).filter(Boolean));
+        const fetchedEmails = await dataManager.fetchEmailsAsync(userEmail);
+        const ownEmails = fetchedEmails.filter(e => {
+          const d = (e.domain || e.email?.split('@')[1] || '').trim().toLowerCase();
+          const owner = (e.userEmail || '').trim().toLowerCase();
+          return (d && ownDomainSet.has(d)) || owner === cleanEmail;
+        });
+
+        setSiteCount(ownSites.length);
+        setEmailCount(ownEmails.length);
+        const used = ownSites.reduce((sum, s) => sum + (s.storage || 0), 0)
+          + ownEmails.reduce((sum, e) => sum + (e.storage || 0), 0);
+        setStorageUsed(used);
+        const bw = Math.min(limits.bandwidth, Math.round((ownSites.length * 4.2 + ownEmails.length * 0.5 + 1.2) * 10) / 10);
+        const r = Math.min(limits.ram, Math.round((0.4 + ownSites.length * 0.3) * 10) / 10);
+        setBandwidthUsed(bw);
+        setRamUsed(r);
+        const rawOrders = ordersData?.orders || [];
+        if (Array.isArray(rawOrders)) {
+          setOrders(rawOrders);
+        }
+      } finally {
+        setIsSyncingCounts(false);
       }
-      setIsSyncingCounts(false);
-    }).catch(() => {
-      setIsSyncingCounts(false);
-    });
+    };
+    syncClientStats();
   }, [session, status, router]);
 
   // Check if should show push notification banner

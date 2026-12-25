@@ -539,7 +539,7 @@ export default function EmailAgentControl({
                 rows={2}
                 value={customInstructions}
                 onChange={(e) => setCustomInstructions(e.target.value)}
-                placeholder="Ex.: Atendimento reduzido hoje; assuntos urgentes via WhatsApp +258 84 833 5618."
+                placeholder="Ex.: Atendimento reduzido hoje; assuntos urgentes via WhatsApp +258 84 787 7405."
                 className="w-full text-xs border border-neutral-300 rounded-lg px-3 py-2 text-neutral-900 focus:outline-none focus:border-neutral-900"
               />
             </div>

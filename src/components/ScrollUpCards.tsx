@@ -58,8 +58,8 @@ const SOCIAL_LINKS = [
 ];
 
 const WHATSAPP_NUMBERS = [
-  { number: '258848335618', display: '+258 84 833 5618' },
-  { number: '258848335618', display: '+258 84 833 5618' }
+  { number: '258847877405', display: '+258 84 787 7405' },
+  { number: '258847877405', display: '+258 84 787 7405' }
 ];
 
 export default function ScrollUpCards() {

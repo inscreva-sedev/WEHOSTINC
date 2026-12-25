@@ -16,8 +16,11 @@ export async function GET(request: NextRequest) {
     const isAdmin = isAdminRole(user.role);
 
     const { searchParams } = new URL(request.url);
-    const requestedCustomerId = searchParams.get('customerId');
-    const customerId = isAdmin ? requestedCustomerId : user.email;
+    const requestedCustomerId = searchParams.get('customerId') || searchParams.get('userEmail');
+    const scope = searchParams.get('scope')?.trim().toLowerCase();
+    const customerId = isAdmin
+      ? (requestedCustomerId || (scope === 'client' ? user.email : null))
+      : user.email;
 
     console.log('[Migadu Domains GET] Fetching domains, customerId:', customerId);
 
@@ -123,22 +126,26 @@ export async function GET(request: NextRequest) {
       console.error('[Migadu Domains GET] Error fetching platform domains from DB:', dbError);
     }
     
-    const reqEmail = (customerId || searchParams.get('userEmail') || '').trim().toLowerCase();
+    const reqEmail = (customerId || '').trim().toLowerCase();
     
     // 🔒 ISOLAMENTO RIGOROSO DE TENANT:
-    // Se a requisição vem de um cliente específico (não é o Super Admin global),
-    // NUNCA retornar domínios que pertençam a outros clientes ou sem dono associado!
-    if (reqEmail && reqEmail !== 'admin@wehosthere.com') {
+    // Sempre que houver filtro de cliente (ou caller não-admin ou scope=client),
+    // retornar APENAS domínios comprovadamente pertencentes a esse utilizador.
+    if (reqEmail || !isAdmin || scope === 'client') {
+      const effectiveEmail = reqEmail || user.email.trim().toLowerCase();
+      const escapedEmail = effectiveEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       let userSiteDomains = new Set<string>();
       try {
-        const userSiteDocs = await SiteModel.find({ userEmail: reqEmail }).lean();
-        userSiteDomains = new Set(userSiteDocs.map((s: any) => (s.domain || '').toLowerCase().trim()));
+        const userSiteDocs = await SiteModel.find({
+          userEmail: { $regex: new RegExp(`^${escapedEmail}$`, 'i') }
+        }).lean();
+        userSiteDomains = new Set(userSiteDocs.map((s: any) => (s.domain || '').toLowerCase().trim()).filter(Boolean));
       } catch {}
 
       const userDomains = allDomains.filter(domain => {
         const dName = (domain.domainName || domain.name || '').toLowerCase().trim();
         const cId = (domain.customerId || '').toLowerCase().trim();
-        return (cId === reqEmail) || userSiteDomains.has(dName);
+        return (cId === effectiveEmail) || userSiteDomains.has(dName);
       });
 
       return NextResponse.json({

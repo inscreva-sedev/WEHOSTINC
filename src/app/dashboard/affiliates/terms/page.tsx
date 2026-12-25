@@ -148,7 +148,7 @@ export default function AffiliateTermsPage() {
             </p>
             <div className="mt-3 space-y-2">
               <p className="text-gray-700">📧 Email: info@wehosthere.com</p>
-              <p className="text-gray-700">📱 WhatsApp: +258 84 833 5618</p>
+              <p className="text-gray-700">📱 WhatsApp: +258 84 787 7405</p>
             </div>
           </section>
 

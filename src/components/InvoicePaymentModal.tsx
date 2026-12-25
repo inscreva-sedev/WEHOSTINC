@@ -304,7 +304,7 @@ export default function InvoicePaymentModal({
     }
   };
 
-  const whatsappUrl = `https://wa.me/258848335618?text=${encodeURIComponent(
+  const whatsappUrl = `https://wa.me/258847877405?text=${encodeURIComponent(
     `Olá WEHOSTHERE! Acabei de efetuar o pagamento da Fatura ${invoiceRef} no valor de ${formattedAmount} ${currency}. Segue o comprovativo para confirmação.`
   )}`;
 

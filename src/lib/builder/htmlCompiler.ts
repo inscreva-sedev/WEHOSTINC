@@ -301,7 +301,7 @@ function compileComponent(
 
   // 14. Botão Flutuante de WhatsApp
   if (comp.type === 'whatsapp-button') {
-    const href = comp.content.href || 'https://wa.me/258848335618?text=Ola!%20Gostaria%20de%20saber%20mais.';
+    const href = comp.content.href || 'https://wa.me/258847877405?text=Ola!%20Gostaria%20de%20saber%20mais.';
     const text = comp.content.text || 'Falar no WhatsApp';
     return `
       <a ${dataAttrs} href="${href}" target="_blank" rel="noopener noreferrer" 

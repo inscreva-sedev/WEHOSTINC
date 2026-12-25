@@ -312,7 +312,7 @@ export async function runEmailAgentForMailbox(
       const hasSignatureAlready = isWehosthereMailbox ? /Afonso Domingos/i.test(rawReplyText) : true;
       const corporateSignatureText = hasSignatureAlready
         ? ''
-        : `\n\n--\nAfonso Domingos\nWEHOSTHERE - Hospedagem & Soluções Web\nWhatsApp / Tel: +258 84 833 5618\nEmail: ${agentEmail} | Web: https://www.wehosthere.com`;
+        : `\n\n--\nAfonso Domingos\nWEHOSTHERE - Hospedagem & Soluções Web\nWhatsApp / Tel: +258 84 787 7405\nEmail: ${agentEmail} | Web: https://www.wehosthere.com`;
 
       const replyText = `${rawReplyText}${corporateSignatureText}`;
 
@@ -321,7 +321,7 @@ export async function runEmailAgentForMailbox(
 <div style="margin-top:20px;padding-top:16px;border-top:1px solid #e2e8f0;font-family:'Segoe UI',Arial,sans-serif;color:#334155;font-size:13px;line-height:1.6;">
   <div style="font-size:14px;font-weight:700;color:#0f172a;">Afonso Domingos</div>
   <div style="color:#2563eb;font-weight:600;font-size:12px;margin-bottom:6px;">WEHOSTHERE - Hospedagem &amp; Soluções Web</div>
-  <div style="color:#475569;font-size:12px;">📱 WhatsApp / Tel: <strong>+258 84 833 5618</strong></div>
+  <div style="color:#475569;font-size:12px;">📱 WhatsApp / Tel: <strong>+258 84 787 7405</strong></div>
   <div style="color:#475569;font-size:12px;">📧 Email: <a href="mailto:${agentEmail}" style="color:#2563eb;text-decoration:none;">${agentEmail}</a></div>
   <div style="color:#475569;font-size:12px;">🌐 Website: <a href="https://www.wehosthere.com" style="color:#2563eb;text-decoration:none;">www.wehosthere.com</a></div>
 </div>`

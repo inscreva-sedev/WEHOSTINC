@@ -97,7 +97,7 @@ export default function WhatsAppSideTab() {
     } catch {}
   };
 
-  const whatsappUrl = 'https://wa.me/258848335618?text=Ol%C3%A1%2C%20gostaria%20de%20saber%20mais%20sobre%20os%20servi%C3%A7os%20WEHOSTHERE';
+  const whatsappUrl = 'https://wa.me/258847877405?text=Ol%C3%A1%2C%20gostaria%20de%20saber%20mais%20sobre%20os%20servi%C3%A7os%20WEHOSTHERE';
 
   return (
     <aside
@@ -130,8 +130,8 @@ export default function WhatsAppSideTab() {
         href={whatsappUrl}
         target="_blank"
         rel="noopener noreferrer"
-        aria-label="Falar connosco pelo WhatsApp (+258 84 833 5618)"
-        title="Falar connosco pelo WhatsApp (+258 84 833 5618)"
+        aria-label="Falar connosco pelo WhatsApp (+258 84 787 7405)"
+        title="Falar connosco pelo WhatsApp (+258 84 787 7405)"
         className="group flex flex-col items-center bg-white/95 hover:bg-white dark:bg-slate-900/95 dark:hover:bg-slate-900 text-slate-800 dark:text-slate-100 py-1.5 px-1 sm:py-1.5 sm:px-1 md:py-2 md:px-1.5 rounded-r-md sm:rounded-r-lg border-y border-r border-slate-200 dark:border-slate-700 shadow-[0_4px_16px_-4px_rgba(0,0,0,0.1)] hover:border-primary-300 dark:hover:border-primary-500 transition-all duration-300 hover:translate-x-0.5 active:scale-95 cursor-pointer backdrop-blur-md"
       >
         {/* Indicador de Status Online Pulsante em Azul do Sistema */}

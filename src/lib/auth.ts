@@ -1,6 +1,7 @@
 import { dataManager } from './data';
 import { apiEndpoint } from './siteConfig';
 import { sendWelcomeEmail } from './sendgrid';
+import { clearAllCache } from './pageCache';
 
 export interface User {
   id: string;
@@ -389,7 +390,7 @@ export const auth = {
     }
 
     if (userData.status === 'suspended') {
-      throw new Error('Sua conta encontra-se suspensa por questões de faturação ou incumprimento dos termos. Por favor, entre em contacto com o suporte WEHOSTHERE (+258 84 833 5618).');
+      throw new Error('Sua conta encontra-se suspensa por questões de faturação ou incumprimento dos termos. Por favor, entre em contacto com o suporte WEHOSTHERE (+258 84 787 7405).');
     }
 
     clearFailedAttempts(email);
@@ -412,6 +413,10 @@ export const auth = {
       localStorage.removeItem('wehost_active_webmail_account');
       localStorage.removeItem('webmail_account');
       localStorage.removeItem('wehosthere_impersonated_user');
+      // Limpar caches globais de sites e e-mails para evitar contaminação entre sessões
+      localStorage.removeItem('wehosthere_sites');
+      localStorage.removeItem('wehosthere_emails');
+      clearAllCache();
 
       // 2. Limpar todo o SessionStorage (impersonações, modo preview de admin, caches temporários)
       try {
@@ -494,6 +499,7 @@ export const auth = {
       sessionStorage.setItem('wehosthere_impersonated_user', JSON.stringify({ ...originalAdmin, role: 'user' }));
     }
     sessionStorage.setItem('wehosthere_view_as_client', 'true');
+    clearAllCache();
   },
 
   // Encerrar modo de visualização como cliente e retornar ao Admin
@@ -501,6 +507,7 @@ export const auth = {
     if (typeof window === 'undefined') return;
     sessionStorage.removeItem('wehosthere_impersonated_user');
     sessionStorage.removeItem('wehosthere_view_as_client');
+    clearAllCache();
   },
 
   // Verificar se está em modo de visualização como cliente

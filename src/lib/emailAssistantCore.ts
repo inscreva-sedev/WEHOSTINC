@@ -283,7 +283,7 @@ ${websiteLines}
   • Cancelamento/Reembolso: Cancelamento disponível a qualquer momento, sem reembolso proporcional de períodos já pagos.
 
 14. CONTACTOS OFICIAIS:
-  • E-mail: info@wehosthere.com | WhatsApp / Telefone: +258 84 833 5618 (Cashvibe: +258 84 567 8901) | Site: https://www.wehosthere.com`;
+  • E-mail: info@wehosthere.com | WhatsApp / Telefone: +258 84 787 7405 (Cashvibe: +258 84 567 8901) | Site: https://www.wehosthere.com`;
 }
 
 export async function callOpenSourceLLM(params: {
@@ -603,8 +603,8 @@ export function buildContextualEmailReply(params: {
   if (asksMeeting) {
     sections.push(
       isEn
-        ? `Meeting / Call:\n• We would be glad to schedule a brief call or meeting. Please let us know your preferred date and time, or reach us on WhatsApp (+258 84 833 5618).`
-        : `Agendamento de Reunião:\n• Teremos todo o gosto em agendar uma conversa. Por favor, indique o dia e horário da sua preferência ou contacte-nos diretamente pelo WhatsApp (+258 84 833 5618).`
+        ? `Meeting / Call:\n• We would be glad to schedule a brief call or meeting. Please let us know your preferred date and time, or reach us on WhatsApp (+258 84 787 7405).`
+        : `Agendamento de Reunião:\n• Teremos todo o gosto em agendar uma conversa. Por favor, indique o dia e horário da sua preferência ou contacte-nos diretamente pelo WhatsApp (+258 84 787 7405).`
     );
   }
 
@@ -642,7 +642,7 @@ export function buildContextualEmailReply(params: {
         : `Obrigado pela mensagem! Segue o resumo objetivo com todas as informações:`;
       const shortOutro = isEn
         ? `Let us know when you're ready to proceed - we can activate everything quickly.\n\nBest,\n${signatureLabel}`
-        : `Assim que quiser avançar, responda por aqui ou pelo WhatsApp (+258 84 833 5618) que tratamos de imediato.\n\nCumprimentos,\n${signatureLabel}`;
+        : `Assim que quiser avançar, responda por aqui ou pelo WhatsApp (+258 84 787 7405) que tratamos de imediato.\n\nCumprimentos,\n${signatureLabel}`;
       return `${greeting}\n\n${shortIntro}\n\n${conciseSections}\n\n${shortOutro}`;
     }
 
@@ -651,8 +651,8 @@ export function buildContextualEmailReply(params: {
         ? `Thank you for considering WEHOSTHERE! We would be delighted to help you get started smoothly. Here are all the details:`
         : `É um prazer poder ajudar! Na WEHOSTHERE acompanhamos todo o processo consigo do início ao fim. Aqui estão os detalhes para a sua decisão:`;
       const consultOutro = isEn
-        ? `If you'd like, just reply with your preferred option or domain name and our team will reserve and configure everything for you today (WhatsApp: +258 84 833 5618).\n\nWarm regards,\n${signatureLabel}`
-        : `Se já tiver um nome em mente ou quiser ajuda para escolher o melhor plano, basta responder a este e-mail (ou chamar no WhatsApp +258 84 833 5618) e a nossa equipa trata da ativação consigo hoje mesmo.\n\nUm abraço e bons negócios,\n${signatureLabel}`;
+        ? `If you'd like, just reply with your preferred option or domain name and our team will reserve and configure everything for you today (WhatsApp: +258 84 787 7405).\n\nWarm regards,\n${signatureLabel}`
+        : `Se já tiver um nome em mente ou quiser ajuda para escolher o melhor plano, basta responder a este e-mail (ou chamar no WhatsApp +258 84 787 7405) e a nossa equipa trata da ativação consigo hoje mesmo.\n\nUm abraço e bons negócios,\n${signatureLabel}`;
       return `${greeting}\n\n${consultIntro}\n\n${sections.join('\n\n')}\n\n${consultOutro}`;
     }
 
@@ -663,8 +663,8 @@ export function buildContextualEmailReply(params: {
       : `Agradecemos o seu contacto com a WEHOSTHERE. Seguem abaixo os esclarecimentos detalhados sobre os pontos solicitados:`;
 
     const outro = isEn
-      ? `If you need help completing your order or have any additional questions, we are fully available (also on WhatsApp: +258 84 833 5618).\n\nBest regards,\n${signatureLabel}`
-      : `Caso pretenda avançar ou tenha qualquer dúvida adicional, estamos inteiramente à disposição por aqui ou pelo WhatsApp (+258 84 833 5618).\n\nCom os melhores cumprimentos,\n${signatureLabel}`;
+      ? `If you need help completing your order or have any additional questions, we are fully available (also on WhatsApp: +258 84 787 7405).\n\nBest regards,\n${signatureLabel}`
+      : `Caso pretenda avançar ou tenha qualquer dúvida adicional, estamos inteiramente à disposição por aqui ou pelo WhatsApp (+258 84 787 7405).\n\nCom os melhores cumprimentos,\n${signatureLabel}`;
 
     return `${greeting}\n\n${intro}\n\n${sections.join('\n\n')}\n\n${outro}`;
   }

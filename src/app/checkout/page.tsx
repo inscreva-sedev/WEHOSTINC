@@ -2192,7 +2192,7 @@ function CheckoutContent() {
                           </button>
 
                           <a
-                            href={`https://wa.me/258848335618?text=${encodeURIComponent(
+                            href={`https://wa.me/258847877405?text=${encodeURIComponent(
                               `Olá WeHost! Gostaria de concluir o pagamento de ${grandTotal.toLocaleString('pt-MZ')} MT manualmente.`
                             )}`}
                             target="_blank"
@@ -2291,7 +2291,7 @@ function CheckoutContent() {
                         </button>
 
                         <a
-                          href={`https://wa.me/258848335618?text=${encodeURIComponent(
+                          href={`https://wa.me/258847877405?text=${encodeURIComponent(
                             `Olá WeHost! Tive dificuldades no pagamento M-Pesa/e-Mola (${ddi} ${phonePayment || whatsapp}) de ${grandTotal.toLocaleString('pt-MZ')} MT. Podem ajudar-me?`
                           )}`}
                           target="_blank"
@@ -2979,22 +2979,22 @@ function CheckoutContent() {
                         <strong className="text-gray-900">M-Pesa Manual:</strong>
                         <div className="flex flex-wrap items-center gap-1.5">
                           <a
-                            href="https://wa.me/258848335618?text=Olá%2C%20quero%20confirmar%20o%20meu%20pagamento%20via%20M-Pesa"
+                            href="https://wa.me/258847877405?text=Olá%2C%20quero%20confirmar%20o%20meu%20pagamento%20via%20M-Pesa"
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-emerald-600 hover:text-emerald-700 font-bold transition select-all"
-                          >+258 84 833 5618 (WEHOSTHERE)</a>
+                          >+258 84 787 7405 (WEHOSTHERE)</a>
                           <button
                             type="button"
-                            onClick={() => copyToClipboard('848335618')}
+                            onClick={() => copyToClipboard('847877405')}
                             title="Clique para copiar o número M-Pesa"
                             className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-sans font-semibold border transition-all duration-150 active:scale-95 cursor-pointer ${
-                              copiedNs === '848335618'
+                              copiedNs === '847877405'
                                 ? 'bg-emerald-600 text-white border-emerald-600'
                                 : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
                             }`}
                           >
-                            {copiedNs === '848335618' ? (
+                            {copiedNs === '847877405' ? (
                               <>
                                 <Check className="w-3 h-3" />
                                 <span>Copiado</span>
@@ -3583,7 +3583,7 @@ function CheckoutContent() {
             {checkoutStep === 2 && (Boolean(error) || pushStatus === 'expired' || pushStatus === 'failed') && (
               <div className="pt-1 text-center">
                 <a
-                  href={`https://wa.me/258848335618?text=${encodeURIComponent(
+                  href={`https://wa.me/258847877405?text=${encodeURIComponent(
                     `Olá WeHost! Estou no checkout a finalizar o pedido para ${
                       domainParam ? `o domínio ${domainParam}` : selectedPlan?.name || 'serviço'
                     } (Valor: ${(isCoursePayment ? courseAmountParam : (isAffiliateVerification ? verificationAmount : grandTotal)).toLocaleString('pt-MZ')} MT) e gostaria de apoio.`

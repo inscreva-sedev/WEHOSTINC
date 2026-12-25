@@ -122,7 +122,7 @@ export async function GET(req: Request) {
                     Regularizar Pagamento Agora →
                   </a>
                 </div>
-                <p style="color:#94a3b8;font-size:12px;text-align:center;margin:0;">Precisa de ajuda? Contacte-nos: info@wehosthere.com | +258 84 833 5618</p>
+                <p style="color:#94a3b8;font-size:12px;text-align:center;margin:0;">Precisa de ajuda? Contacte-nos: info@wehosthere.com | +258 84 787 7405</p>
               </div>
               <div style="background:#f8fafc;padding:16px 28px;text-align:center;font-size:11px;color:#94a3b8;border-top:1px solid #e2e8f0;">
                 WEHOSTHERE - Notificação automática de reativação de conta

@@ -709,10 +709,10 @@ export default function LojaPage() {
         whatsappUrl: orderData.whatsappUrl,
         pendingPaymentNotice:
           paymentMethod === 'cash_on_delivery'
-            ? `Encomenda registada com Pagamento na Entrega! A nossa logística recebeu o pedido e pode clicar abaixo para confirmar diretamente no WhatsApp da WeHostHere (+258 84 833 5618).`
+            ? `Encomenda registada com Pagamento na Entrega! A nossa logística recebeu o pedido e pode clicar abaixo para confirmar diretamente no WhatsApp da WeHostHere (+258 84 787 7405).`
             : paymentMethod === 'emola'
-            ? `Encomenda registada para pagamento via e-Mola! Clique no botão abaixo para enviar todos os dados no WhatsApp da WeHostHere (+258 84 833 5618).`
-            : `Encomenda registada para Transferência Bancária! Clique no botão abaixo para enviar todos os dados e comprovativo no WhatsApp da WeHostHere (+258 84 833 5618).`,
+            ? `Encomenda registada para pagamento via e-Mola! Clique no botão abaixo para enviar todos os dados no WhatsApp da WeHostHere (+258 84 787 7405).`
+            : `Encomenda registada para Transferência Bancária! Clique no botão abaixo para enviar todos os dados e comprovativo no WhatsApp da WeHostHere (+258 84 787 7405).`,
       });
     } catch (err: any) {
       setToast({

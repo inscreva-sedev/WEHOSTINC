@@ -23,12 +23,15 @@ export async function GET(request: NextRequest) {
   const auth = await requireAuth(request);
   if (auth.error) return auth.error;
 
-  try {
-    const isAdmin = isAdminRole(auth.user.role);
-    const { searchParams } = new URL(request.url);
-    const requestedEmail = searchParams.get('userEmail')?.trim().toLowerCase();
-    const filterUserEmail = isAdmin ? requestedEmail : auth.user.email.trim().toLowerCase();
+  const isAdmin = isAdminRole(auth.user.role);
+  const { searchParams } = new URL(request.url);
+  const requestedEmail = searchParams.get('userEmail')?.trim().toLowerCase();
+  const scope = searchParams.get('scope')?.trim().toLowerCase();
+  const filterUserEmail = isAdmin
+    ? (requestedEmail || (scope === 'client' ? auth.user.email.trim().toLowerCase() : undefined))
+    : auth.user.email.trim().toLowerCase();
 
+  try {
     if (await tryMongo()) {
       const [emailAccounts, dbMailboxes, dbDomains] = await Promise.all([
         EmailAccountModel.find({}).lean(),
@@ -36,71 +39,95 @@ export async function GET(request: NextRequest) {
         EmailDomain.find({}).lean()
       ]);
 
-      // Build domain -> customer email map from EmailDomain and Site
-      const domainOwnerMap = new Map<string, string>();
-      dbDomains.forEach((d: any) => {
-        if (d.domainName && d.customerId && d.customerId !== 'system') {
-          domainOwnerMap.set(d.domainName.toLowerCase().trim(), d.customerId.trim());
-        }
-      });
+      const isValidOwnerEmail = (value?: string): boolean => {
+        const clean = String(value || '').trim().toLowerCase();
+        return Boolean(clean && clean.includes('@') && clean !== 'system' && clean !== 'cliente');
+      };
 
+      // Build domain -> customer email map from Site and EmailDomain (EmailDomain takes precedence)
+      const domainOwnerMap = new Map<string, string>();
       try {
         const SiteModel = (await import('@/lib/models/Site')).default;
         const dbSites = await SiteModel.find({}).lean();
         dbSites.forEach((s: any) => {
-          if (s.domain && s.userEmail) {
-            domainOwnerMap.set(s.domain.toLowerCase().trim(), s.userEmail.trim());
+          const dom = String(s.domain || '').toLowerCase().trim();
+          const owner = String(s.userEmail || '').toLowerCase().trim();
+          if (dom && isValidOwnerEmail(owner)) {
+            domainOwnerMap.set(dom, owner);
           }
         });
       } catch {}
+
+      dbDomains.forEach((d: any) => {
+        const dom = String(d.domainName || '').toLowerCase().trim();
+        const owner = String(d.customerId || '').toLowerCase().trim();
+        if (dom && isValidOwnerEmail(owner)) {
+          domainOwnerMap.set(dom, owner);
+        }
+      });
+
+      const allowedDomainsForFilter = new Set<string>();
+      if (filterUserEmail) {
+        domainOwnerMap.forEach((owner, d) => {
+          if (owner === filterUserEmail) {
+            allowedDomainsForFilter.add(d);
+          }
+        });
+      }
 
       const existingEmails = new Set(emailAccounts.map(e => (e.email || '').toLowerCase().trim()));
       const allEmails: any[] = emailAccounts.map(e => {
         const domain = (e.domain || e.email?.split('@')[1] || '').toLowerCase().trim();
         const owner = domainOwnerMap.get(domain);
         const storageUsed = (e as any).storageUsed || 0;
-        if (owner && (!e.userEmail || e.userEmail === 'admin@wehosthere.com' || e.userEmail === 'Cliente')) {
-          // Update in memory and database
-          EmailAccountModel.updateOne({ _id: e._id }, { $set: { userEmail: owner } }).catch(() => {});
+        const storedOwner = String(e.userEmail || '').toLowerCase().trim();
+        if (owner && (!isValidOwnerEmail(storedOwner) || storedOwner === 'admin@wehosthere.com')) {
+          if (owner !== storedOwner) {
+            EmailAccountModel.updateOne({ _id: e._id }, { $set: { userEmail: owner } }).catch(() => {});
+          }
           return { ...e, userEmail: owner, storageUsed };
         }
         return { ...e, storageUsed };
       });
 
-      // Try fetching live mailboxes for Migadu domains if provider configured
+      // Try fetching live mailboxes for Migadu domains (scoped to client's own domains when filtering)
       try {
         const provider = getEmailProvider();
         if (provider.isConfigured()) {
           const migaduDomainSet = new Set<string>();
-          let fetchedLiveDomains = false;
+          if (filterUserEmail) {
+            allowedDomainsForFilter.forEach((d) => migaduDomainSet.add(d));
+          } else {
+            let fetchedLiveDomains = false;
 
-          try {
-            const liveDomains = await provider.listDomains();
-            if (Array.isArray(liveDomains)) {
-              fetchedLiveDomains = true;
-              liveDomains.forEach((ld: any) => {
-                const dn = (ld.domainName || ld.name || '').toLowerCase().trim();
-                if (dn && dn.includes('.')) migaduDomainSet.add(dn);
-              });
-            }
-          } catch {}
-
-          // Fallback to DB domains only if listDomains() failed
-          if (!fetchedLiveDomains) {
-            const isValidDomain = (d: string) => /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(d);
-            dbDomains.forEach(d => {
-              const dn = (d.domainName || '').toLowerCase().trim();
-              if (dn && isValidDomain(dn)) migaduDomainSet.add(dn);
-            });
             try {
-              const SiteModel = (await import('@/lib/models/Site')).default;
-              const dbSites = await SiteModel.find({}).lean();
-              dbSites.forEach((s: any) => {
-                const dn = (s.domain || '').toLowerCase().trim();
+              const liveDomains = await provider.listDomains();
+              if (Array.isArray(liveDomains)) {
+                fetchedLiveDomains = true;
+                liveDomains.forEach((ld: any) => {
+                  const dn = (ld.domainName || ld.name || '').toLowerCase().trim();
+                  if (dn && dn.includes('.')) migaduDomainSet.add(dn);
+                });
+              }
+            } catch {}
+
+            // Fallback to DB domains only if listDomains() failed
+            if (!fetchedLiveDomains) {
+              const isValidDomain = (d: string) => /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(d);
+              dbDomains.forEach(d => {
+                const dn = (d.domainName || '').toLowerCase().trim();
                 if (dn && isValidDomain(dn)) migaduDomainSet.add(dn);
               });
-            } catch {}
-            migaduDomainSet.add('wehosthere.com');
+              try {
+                const SiteModel = (await import('@/lib/models/Site')).default;
+                const dbSites = await SiteModel.find({}).lean();
+                dbSites.forEach((s: any) => {
+                  const dn = (s.domain || '').toLowerCase().trim();
+                  if (dn && isValidDomain(dn)) migaduDomainSet.add(dn);
+                });
+              } catch {}
+              migaduDomainSet.add('wehosthere.com');
+            }
           }
 
           const migaduDomainNames = Array.from(migaduDomainSet);
@@ -155,21 +182,16 @@ export async function GET(request: NextRequest) {
         }
       });
 
-      // 🔒 ISOLAMENTO MULTI-TENANT: Se o cliente requisitar, devolver APENAS os seus domínios
+      // 🔒 ISOLAMENTO MULTI-TENANT: Devolver APENAS e-mails de domínios/contas pertencentes ao utilizador
       if (filterUserEmail) {
-        const allowedDomains = new Set<string>();
-        if (filterUserEmail.includes('@')) {
-          allowedDomains.add(filterUserEmail.split('@')[1].trim().toLowerCase());
-        }
-        domainOwnerMap.forEach((owner, d) => {
-          if (owner.toLowerCase() === filterUserEmail) {
-            allowedDomains.add(d);
-          }
-        });
-
         const userStrictEmails = allEmails.filter(e => {
           const d = (e.domain || e.email?.split('@')[1] || '').toLowerCase().trim();
-          return allowedDomains.has(d);
+          const itemOwner = String(e.userEmail || '').toLowerCase().trim();
+          const knownDomainOwner = domainOwnerMap.get(d);
+          if (knownDomainOwner) {
+            return knownDomainOwner === filterUserEmail;
+          }
+          return allowedDomainsForFilter.has(d) || itemOwner === filterUserEmail;
         });
 
         return NextResponse.json({ emails: userStrictEmails });
@@ -178,7 +200,10 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ emails: allEmails });
     }
   } catch (e) { console.error('MongoDB indisponível (emails):', e); }
-  return NextResponse.json({ emails: FALLBACK_EMAILS });
+  const fallbackEmails = filterUserEmail
+    ? FALLBACK_EMAILS.filter((e: any) => e.userEmail && String(e.userEmail).toLowerCase().trim() === filterUserEmail)
+    : FALLBACK_EMAILS;
+  return NextResponse.json({ emails: fallbackEmails });
 }
 
 export async function POST(req: NextRequest) {
@@ -261,7 +286,10 @@ export async function POST(req: NextRequest) {
           await EmailAccountModel.deleteMany({ id: tId });
         }
 
-        return NextResponse.json({ success: true, emails: await EmailAccountModel.find({}).lean() });
+        return NextResponse.json({
+          success: true,
+          emails: isAdmin ? await EmailAccountModel.find({}).lean() : await EmailAccountModel.find({ userEmail: callerEmail }).lean(),
+        });
       }
 
       FALLBACK_EMAILS = FALLBACK_EMAILS.filter(e => {
@@ -270,7 +298,10 @@ export async function POST(req: NextRequest) {
         if (tEmail && (e.id?.toLowerCase() === tEmail || e.email?.toLowerCase() === tEmail)) return false;
         return true;
       });
-      return NextResponse.json({ success: true, emails: FALLBACK_EMAILS });
+      return NextResponse.json({
+        success: true,
+        emails: isAdmin ? FALLBACK_EMAILS : FALLBACK_EMAILS.filter(e => e.userEmail?.toLowerCase().trim() === callerEmail),
+      });
     }
 
     if (action === 'update_status') {
@@ -292,10 +323,24 @@ export async function POST(req: NextRequest) {
     // Preservar estado 'active' se a caixa já foi provisionada diretamente na Migadu para um domínio do utilizador
     let resolvedStatus = rawEmailData.status || 'pending';
     if (!isAdmin && useMongo && targetKey) {
+      const mbDomain = (rawEmailData.domain || targetKey.split('@')[1] || '').toLowerCase().trim();
+      const esc = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (mbDomain) {
+        const SiteModel = (await import('@/lib/models/Site')).default;
+        const [domDoc, siteDoc] = await Promise.all([
+          EmailDomain.findOne({ domainName: new RegExp(`^${esc(mbDomain)}$`, 'i') }).select('customerId').lean(),
+          SiteModel.findOne({ domain: new RegExp(`^${esc(mbDomain)}$`, 'i') }).select('userEmail').lean(),
+        ]);
+        const domOwner = String((domDoc as any)?.customerId || '').toLowerCase().trim();
+        const siteOwner = String((siteDoc as any)?.userEmail || '').toLowerCase().trim();
+        const validDomOwner = domOwner && domOwner.includes('@') && domOwner !== 'system' && domOwner !== 'cliente' ? domOwner : '';
+        const validSiteOwner = siteOwner && siteOwner.includes('@') && siteOwner !== 'system' && siteOwner !== 'cliente' ? siteOwner : '';
+        if ((validDomOwner && validDomOwner !== callerEmail) || (!validDomOwner && validSiteOwner && validSiteOwner !== callerEmail)) {
+          return NextResponse.json({ error: 'Sem permissão para gerir contas de e-mail neste domínio.' }, { status: 403 });
+        }
+      }
       const existingMb: any = await EmailMailbox.findOne({ email: targetKey }).select('status customerId').lean();
       if (existingMb?.status === 'active') {
-        const mbDomain = targetKey.split('@')[1] || '';
-        const esc = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const ownsMb =
           String(existingMb.customerId || '').toLowerCase() === callerEmail ||
           Boolean(
@@ -342,12 +387,20 @@ export async function POST(req: NextRequest) {
         console.warn('[Emails API] Erro ao disparar notificação ao admin:', notifErr);
       }
 
-      return NextResponse.json({ success: true, email: emailData, emails: await EmailAccountModel.find({}).lean() });
+      return NextResponse.json({
+        success: true,
+        email: emailData,
+        emails: isAdmin ? await EmailAccountModel.find({}).lean() : await EmailAccountModel.find({ userEmail: callerEmail }).lean(),
+      });
     }
     const idx = FALLBACK_EMAILS.findIndex(e => e.id === emailData.id || e.email?.toLowerCase() === targetKey);
     if (idx >= 0) FALLBACK_EMAILS[idx] = { ...FALLBACK_EMAILS[idx], ...emailData };
     else FALLBACK_EMAILS.unshift(emailData);
-    return NextResponse.json({ success: true, email: emailData, emails: FALLBACK_EMAILS });
+    return NextResponse.json({
+      success: true,
+      email: emailData,
+      emails: isAdmin ? FALLBACK_EMAILS : FALLBACK_EMAILS.filter(e => e.userEmail?.toLowerCase().trim() === callerEmail),
+    });
   } catch (error) {
     console.error('Erro na API de E-mails:', error);
     return NextResponse.json({ error: 'Erro ao processar e-mails' }, { status: 500 });

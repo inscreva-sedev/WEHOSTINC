@@ -490,7 +490,7 @@ A nossa equipa de suporte já foi notificada e está a investigar o problema.
 
 Se precisar de assistência imediata, contacte-nos:
 Email: info@wehosthere.com
-WhatsApp: +258 84 833 5618
+WhatsApp: +258 84 787 7405
 
 Atenciosamente,
 Equipa WEHOSTHERE`,
@@ -518,7 +518,7 @@ Voltar ao carrinho: {{link_carrinho}}
 
 Se tiver alguma dúvida, estamos aqui para ajudar:
 Email: info@wehosthere.com
-WhatsApp: +258 84 833 5618
+WhatsApp: +258 84 787 7405
 
 Atenciosamente,
 Equipa WEHOSTHERE`,
@@ -552,7 +552,7 @@ Ver serviços: {{link_servicos}}
 
 Se tiver alguma dúvida ou precisar de ajuda, estamos aqui:
 Email: info@wehosthere.com
-WhatsApp: +258 84 833 5618
+WhatsApp: +258 84 787 7405
 
 Esperamos vê-lo em breve!
 
@@ -582,7 +582,7 @@ O uptime do seu site foi de {{uptime_percentual}}% durante o mês de {{mes_relat
 
 Se tiver alguma dúvida ou precisar de ajuda, estamos aqui:
 Email: info@wehosthere.com
-WhatsApp: +258 84 833 5618
+WhatsApp: +258 84 787 7405
 
 Atenciosamente,
 Equipa WEHOSTHERE`,
@@ -609,7 +609,7 @@ O pagamento foi confirmado e o pedido está sendo processado.
 
 Se tiver alguma dúvida, estamos aqui:
 Email: info@wehosthere.com
-WhatsApp: +258 84 833 5618
+WhatsApp: +258 84 787 7405
 
 Obrigado pela confiança!
 
@@ -638,7 +638,7 @@ Os serviços continuarão disponíveis sem interrupções.
 
 Se tiver alguma dúvida, estamos aqui:
 Email: info@wehosthere.com
-WhatsApp: +258 84 833 5618
+WhatsApp: +258 84 787 7405
 
 Atenciosamente,
 Equipa WEHOSTHERE`,
@@ -665,7 +665,7 @@ Aproveite os novos recursos e funcionalidades!
 
 Se tiver alguma dúvida, estamos aqui:
 Email: info@wehosthere.com
-WhatsApp: +258 84 833 5618
+WhatsApp: +258 84 787 7405
 
 Atenciosamente,
 Equipa WEHOSTHERE`,
@@ -692,7 +692,7 @@ O valor será creditado na sua forma de pagamento em até 5-10 dias úteis.
 
 Se tiver alguma dúvida, estamos aqui:
 Email: info@wehosthere.com
-WhatsApp: +258 84 833 5618
+WhatsApp: +258 84 787 7405
 
 Atenciosamente,
 Equipa WEHOSTHERE`,
@@ -719,7 +719,7 @@ Por favor, tente novamente ou entre em contato conosco para resolver o problema.
 
 Se tiver alguma dúvida, estamos aqui:
 Email: info@wehosthere.com
-WhatsApp: +258 84 833 5618
+WhatsApp: +258 84 787 7405
 
 Atenciosamente,
 Equipa WEHOSTHERE`,
@@ -806,7 +806,7 @@ O valor será creditado na sua conta conforme o método escolhido:
 
 Se tiver alguma dúvida, entre em contato:
 Email: info@wehosthere.com
-WhatsApp: +258 84 833 5618
+WhatsApp: +258 84 787 7405
 
 Atenciosamente,
 Equipa WEHOSTHERE`,
@@ -845,7 +845,7 @@ Lá você encontrará materiais de marketing prontos para usar, estatísticas de
 
 Se tiver alguma dúvida, estamos aqui para ajudar:
 Email: info@wehosthere.com
-WhatsApp: +258 84 833 5618
+WhatsApp: +258 84 787 7405
 
 Boas vendas!
 

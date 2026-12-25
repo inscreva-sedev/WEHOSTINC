@@ -315,21 +315,23 @@ const SECURITY_LOGS_KEY = 'wehosthere_security_logs';
 const SITES_KEY = 'wehosthere_sites';
 const EMAILS_KEY = 'wehosthere_emails';
 
+const getSitesKey = (userEmail?: string): string => {
+  if (userEmail) return `wehosthere_sites_${userEmail.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
+  return SITES_KEY;
+};
+
 // Returns a user-specific email storage key to strictly isolate accounts per user
 const getEmailsKey = (userEmail?: string): string => {
   if (userEmail) return `wehosthere_emails_${userEmail.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
   return EMAILS_KEY;
 };
 
-// Clears email data that doesn't belong to the current user's domains from localStorage
+// Clears email data that doesn't belong to the current user's owned domains or account
 const cleanupStaleEmails = (currentUserEmail: string): void => {
   if (typeof window === 'undefined') return;
   const cleanEmail = currentUserEmail.trim().toLowerCase();
   const userSites = dataManager.getSites(cleanEmail);
   const allowedDomains = new Set(userSites.map(s => (s.domain || '').toLowerCase().trim()).filter(Boolean));
-  if (cleanEmail.includes('@')) {
-    allowedDomains.add(cleanEmail.split('@')[1].trim().toLowerCase());
-  }
 
   const userKey = getEmailsKey(cleanEmail);
   const existing = localStorage.getItem(userKey);
@@ -338,7 +340,8 @@ const cleanupStaleEmails = (currentUserEmail: string): void => {
       const list: EmailAccount[] = JSON.parse(existing);
       const cleanList = list.filter(e => {
         const d = (e.domain || e.email.split('@')[1] || '').trim().toLowerCase();
-        return allowedDomains.has(d);
+        const owner = (e.userEmail || '').trim().toLowerCase();
+        return allowedDomains.has(d) || owner === cleanEmail;
       });
       localStorage.setItem(userKey, JSON.stringify(cleanList));
     } catch { /* ignore */ }
@@ -349,31 +352,74 @@ export const dataManager = {
   // Sites
   getSites: (userEmail?: string): Site[] => {
     if (typeof window === 'undefined') return [];
-    const data = localStorage.getItem(SITES_KEY);
-    const sites: Site[] = data ? JSON.parse(data) : [];
     if (userEmail) {
       const cleanEmail = userEmail.trim().toLowerCase();
-      // ISOLAMENTO ESTRITO: Apenas sites pertencentes ao e-mail deste cliente
-      return sites.filter(s => s.userEmail && s.userEmail.trim().toLowerCase() === cleanEmail);
+      const userKey = getSitesKey(cleanEmail);
+      const rawUserSites = localStorage.getItem(userKey);
+      if (rawUserSites) {
+        try {
+          const parsed: Site[] = JSON.parse(rawUserSites);
+          return parsed.filter(s => s.userEmail && s.userEmail.trim().toLowerCase() === cleanEmail);
+        } catch {
+          return [];
+        }
+      }
+      return [];
     }
-    return sites;
+    const data = localStorage.getItem(SITES_KEY);
+    return data ? JSON.parse(data) : [];
   },
 
   fetchSitesAsync: async (currentUserEmail?: string): Promise<Site[]> => {
+    const cleanUserEmail = currentUserEmail ? currentUserEmail.trim().toLowerCase() : undefined;
     try {
-      const res = await fetch(apiEndpoint('/api/sites'));
+      const query = cleanUserEmail
+        ? `?userEmail=${encodeURIComponent(cleanUserEmail)}&scope=client`
+        : '';
+      const res = await fetch(apiEndpoint(`/api/sites${query}`), { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         if (data.sites && Array.isArray(data.sites)) {
           const serverSites: Site[] = data.sites;
-          const localSites = dataManager.getSites();
 
+          // CLIENTE: isolamento estrito por utilizador (nunca ler nem gravar cache global)
+          if (cleanUserEmail) {
+            const userKey = getSitesKey(cleanUserEmail);
+            const strictServerSites = serverSites.filter(
+              s => s.userEmail && s.userEmail.trim().toLowerCase() === cleanUserEmail
+            );
+            const localUserSites = dataManager.getSites(cleanUserEmail);
+            const serverKeySet = new Set(strictServerSites.map(s => (s.domain || s.id).toLowerCase()));
+
+            const mergedUserSites: Site[] = [...strictServerSites];
+            // Preservar apenas sites recém-criados (< 15s) que ainda não chegaram ao servidor
+            localUserSites.forEach(localSite => {
+              const key = (localSite.domain || localSite.id).toLowerCase();
+              if (!serverKeySet.has(key)) {
+                const createdAtTime = new Date(localSite.createdAt).getTime();
+                const isJustCreated = !isNaN(createdAtTime) && (Date.now() - createdAtTime < 15000);
+                if (isJustCreated) {
+                  mergedUserSites.push(localSite);
+                  fetch(apiEndpoint('/api/sites'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ site: localSite })
+                  }).catch(() => {});
+                }
+              }
+            });
+
+            if (typeof window !== 'undefined') {
+              localStorage.setItem(userKey, JSON.stringify(mergedUserSites));
+            }
+            return mergedUserSites;
+          }
+
+          // ADMIN: merge server sites with global localStorage
+          const localSites = dataManager.getSites();
           const localSiteMap = new Map<string, Site>();
           localSites.forEach(s => {
             const key = (s.domain || s.id).toLowerCase();
-            if (!s.userEmail && currentUserEmail) {
-              s.userEmail = currentUserEmail;
-            }
             localSiteMap.set(key, s);
           });
 
@@ -383,46 +429,31 @@ export const dataManager = {
             const key = (serverSite.domain || serverSite.id).toLowerCase();
             const localMatch = localSiteMap.get(key);
             if (localMatch) {
-              if (currentUserEmail) {
-                // CLIENT: servidor tem prioridade - aprovações do admin propagam-se instantaneamente
-                return {
-                  ...localMatch,
-                  ...serverSite,
-                  status: serverSite.status || localMatch.status || 'pending',
-                  userEmail: serverSite.userEmail || localMatch.userEmail || currentUserEmail
-                };
-              } else {
-                // ADMIN: localStorage local tem prioridade - mudanças manuais do admin persistem mesmo após restart do servidor
-                const effectiveStatus = localMatch.status || serverSite.status || 'pending';
-                // Ressincronizar com o servidor se houver discordância
-                if (serverSite.status !== effectiveStatus) {
-                  fetch(apiEndpoint('/api/sites'), {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                      action: 'update_status',
-                      siteId: serverSite.id,
-                      domain: serverSite.domain,
-                      status: effectiveStatus,
-                      userEmail: localMatch.userEmail || serverSite.userEmail
-                    })
-                  }).catch(() => {});
-                }
-                return {
-                  ...serverSite,
-                  ...localMatch,
-                  status: effectiveStatus,
-                  userEmail: serverSite.userEmail || localMatch.userEmail
-                };
+              // ADMIN: localStorage local tem prioridade - mudanças manuais do admin persistem mesmo após restart do servidor
+              const effectiveStatus = localMatch.status || serverSite.status || 'pending';
+              if (serverSite.status !== effectiveStatus) {
+                fetch(apiEndpoint('/api/sites'), {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    action: 'update_status',
+                    siteId: serverSite.id,
+                    domain: serverSite.domain,
+                    status: effectiveStatus,
+                    userEmail: localMatch.userEmail || serverSite.userEmail
+                  })
+                }).catch(() => {});
               }
+              return {
+                ...serverSite,
+                ...localMatch,
+                status: effectiveStatus,
+                userEmail: serverSite.userEmail || localMatch.userEmail
+              };
             }
-            return {
-              ...serverSite,
-              userEmail: serverSite.userEmail || currentUserEmail
-            };
+            return serverSite;
           });
 
-          // Preserve only newly created local sites that haven't synced to server yet (< 15 seconds old)
           localSites.forEach(localSite => {
             const key = (localSite.domain || localSite.id).toLowerCase();
             if (!serverKeySet.has(key)) {
@@ -442,19 +473,13 @@ export const dataManager = {
           if (typeof window !== 'undefined') {
             localStorage.setItem(SITES_KEY, JSON.stringify(updatedSites));
           }
-
-          if (currentUserEmail) {
-            const cleanUserEmail = currentUserEmail.trim().toLowerCase();
-            // ISOLAMENTO ESTRITO: Retorna apenas sites pertencentes a este cliente
-            return updatedSites.filter(s => s.userEmail && s.userEmail.trim().toLowerCase() === cleanUserEmail);
-          }
           return updatedSites;
         }
       }
     } catch (e) {
       console.error('Falha ao buscar sites da API:', e);
     }
-    return currentUserEmail ? dataManager.getSites(currentUserEmail) : dataManager.getSites();
+    return cleanUserEmail ? dataManager.getSites(cleanUserEmail) : dataManager.getSites();
   },
 
 
@@ -492,6 +517,12 @@ export const dataManager = {
     sites.push(newSite);
     if (typeof window !== 'undefined') {
       localStorage.setItem(SITES_KEY, JSON.stringify(sites));
+      if (newSite.userEmail) {
+        const userKey = getSitesKey(newSite.userEmail);
+        const userSites = dataManager.getSites(newSite.userEmail);
+        userSites.push(newSite);
+        localStorage.setItem(userKey, JSON.stringify(userSites));
+      }
     }
     return newSite;
   },
@@ -502,17 +533,24 @@ export const dataManager = {
       throw new Error('Por favor, insira um nome de domínio válido.');
     }
     const currentUser = auth.getCurrentUser();
+    const ownerEmail = site.userEmail || currentUser?.email;
     const sites = dataManager.getSites();
     const newSite: Site = {
       ...site,
       domain: cleanDomain,
-      userEmail: site.userEmail || currentUser?.email,
+      userEmail: ownerEmail,
       id: Date.now().toString(),
       createdAt: new Date().toISOString()
     };
     sites.push(newSite);
     if (typeof window !== 'undefined') {
       localStorage.setItem(SITES_KEY, JSON.stringify(sites));
+      if (ownerEmail) {
+        const userKey = getSitesKey(ownerEmail);
+        const userSites = dataManager.getSites(ownerEmail);
+        userSites.push(newSite);
+        localStorage.setItem(userKey, JSON.stringify(userSites));
+      }
 
       fetch(apiEndpoint('/api/sites'), {
         method: 'POST',
@@ -555,12 +593,42 @@ export const dataManager = {
           return domainOfEmail !== targetDomain && !e.email.toLowerCase().endsWith(`@${targetDomain}`);
         });
         localStorage.setItem(EMAILS_KEY, JSON.stringify(remainingEmails));
+
+        // Limpar também das caches isoladas por utilizador
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          if (key && key.startsWith('wehosthere_emails_')) {
+            try {
+              const list: EmailAccount[] = JSON.parse(localStorage.getItem(key) || '[]');
+              const filtered = list.filter(e => {
+                const d = e.email.includes('@') ? e.email.split('@')[1].toLowerCase() : '';
+                return d !== targetDomain && !e.email.toLowerCase().endsWith(`@${targetDomain}`);
+              });
+              if (filtered.length !== list.length) {
+                localStorage.setItem(key, JSON.stringify(filtered));
+              }
+            } catch {}
+          }
+        }
       }
 
       const sites = dataManager.getSites().filter(
         s => s.id !== id && (s.domain || '').toLowerCase() !== targetDomain
       );
       localStorage.setItem(SITES_KEY, JSON.stringify(sites));
+
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith('wehosthere_sites_')) {
+          try {
+            const list: Site[] = JSON.parse(localStorage.getItem(key) || '[]');
+            const filtered = list.filter(s => s.id !== id && (s.domain || '').toLowerCase() !== targetDomain);
+            if (filtered.length !== list.length) {
+              localStorage.setItem(key, JSON.stringify(filtered));
+            }
+          } catch {}
+        }
+      }
     }
   },
 
@@ -599,17 +667,14 @@ export const dataManager = {
 
       const userSites = dataManager.getSites(cleanUserEmail);
       const allowedDomains = new Set(userSites.map(s => (s.domain || '').toLowerCase().trim()).filter(Boolean));
-      if (cleanUserEmail.includes('@')) {
-        allowedDomains.add(cleanUserEmail.split('@')[1].trim().toLowerCase());
-      }
 
-      // Filtrar estritamente: NUNCA retornar contas de domínios que o cliente não possui
+      // Filtrar estritamente: NUNCA retornar contas de domínios ou proprietários alheios
       const filtered = list.filter(e => {
         const d = (e.domain || e.email.split('@')[1] || '').trim().toLowerCase();
-        return allowedDomains.has(d);
+        const owner = (e.userEmail || '').trim().toLowerCase();
+        return allowedDomains.has(d) || owner === cleanUserEmail;
       });
 
-      // Se havia emails estranhos (como hinguiliartes), purgar do localStorage imediatamente
       if (filtered.length !== list.length) {
         localStorage.setItem(userKey, JSON.stringify(filtered));
       }
@@ -627,39 +692,40 @@ export const dataManager = {
   },
 
   fetchEmailsAsync: async (currentUserEmail?: string): Promise<EmailAccount[]> => {
+    const cleanUserEmail = currentUserEmail ? currentUserEmail.trim().toLowerCase() : undefined;
     try {
-      const queryParam = currentUserEmail ? `?userEmail=${encodeURIComponent(currentUserEmail.trim().toLowerCase())}` : '';
-      const res = await fetch(apiEndpoint(`/api/emails${queryParam}`));
+      const queryParam = cleanUserEmail
+        ? `?userEmail=${encodeURIComponent(cleanUserEmail)}&scope=client`
+        : '';
+      const res = await fetch(apiEndpoint(`/api/emails${queryParam}`), { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         if (data.emails && Array.isArray(data.emails)) {
           const serverEmails: EmailAccount[] = data.emails;
 
-          if (currentUserEmail) {
-            const cleanUserEmail = currentUserEmail.trim().toLowerCase();
-            const userSites = dataManager.getSites(currentUserEmail);
+          if (cleanUserEmail) {
+            const userSites = dataManager.getSites(cleanUserEmail);
             const userDomainNames = new Set(userSites.map(s => (s.domain || '').toLowerCase().trim()).filter(Boolean));
-            if (cleanUserEmail.includes('@')) {
-              userDomainNames.add(cleanUserEmail.split('@')[1].trim().toLowerCase());
-            }
 
-            // Match emails ONLY if their domain belongs to userDomainNames
+            // Aceitar apenas e-mails cujo domínio pertence ao cliente ou cujo userEmail é exatamente o cliente
             const myServerEmails = serverEmails.filter(e => {
               const d = (e.domain || e.email?.split('@')[1] || '').trim().toLowerCase();
-              return d && userDomainNames.has(d);
+              const owner = (e.userEmail || '').trim().toLowerCase();
+              return (d && userDomainNames.has(d)) || owner === cleanUserEmail;
             });
 
-            const userKey = getEmailsKey(currentUserEmail);
+            const userKey = getEmailsKey(cleanUserEmail);
             const localData = localStorage.getItem(userKey);
             const localEmails: EmailAccount[] = localData ? JSON.parse(localData) : [];
 
             const updated: EmailAccount[] = [];
             const processedKeys = new Set<string>();
 
-            // 1. Preservar apenas e-mails locais pertencentes a domínios do cliente
+            // 1. Preservar apenas e-mails locais pertencentes a domínios/propriedade do cliente
             localEmails.forEach(local => {
               const d = (local.domain || local.email.split('@')[1] || '').trim().toLowerCase();
-              if (!userDomainNames.has(d)) return; // DESCARTA e-mails de terceiros como hinguiliartes
+              const owner = (local.userEmail || '').trim().toLowerCase();
+              if (!userDomainNames.has(d) && owner !== cleanUserEmail) return;
 
               const key = local.email.toLowerCase();
               processedKeys.add(key);
@@ -673,24 +739,21 @@ export const dataManager = {
                   ...local,
                   ...serverMatch,
                   status: serverMatch.status || local.status,
-                  userEmail: serverMatch.userEmail || local.userEmail || currentUserEmail
+                  userEmail: serverMatch.userEmail || local.userEmail || cleanUserEmail
                 });
               } else {
-                // Preservar e-mails locais do cliente e enviar ao servidor
-                updated.push({
-                  ...local,
-                  userEmail: local.userEmail || currentUserEmail
-                });
-
-                fetch(apiEndpoint('/api/emails'), {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ email: { ...local, userEmail: local.userEmail || currentUserEmail } })
-                }).catch(() => {});
+                const createdAtTime = new Date(local.createdAt).getTime();
+                const isJustCreated = !isNaN(createdAtTime) && (Date.now() - createdAtTime < 15000);
+                if (isJustCreated) {
+                  updated.push({
+                    ...local,
+                    userEmail: local.userEmail || cleanUserEmail
+                  });
+                }
               }
             });
 
-            // 2. Adicionar e-mails do servidor que ainda não constam no localStorage local
+            // 2. Adicionar e-mails do servidor pertencentes ao cliente
             myServerEmails.forEach(serverEmail => {
               const key = serverEmail.email.toLowerCase();
               if (!processedKeys.has(key)) {
@@ -700,15 +763,6 @@ export const dataManager = {
             });
 
             localStorage.setItem(userKey, JSON.stringify(updated));
-
-            // Sincronizar também no storage global do Admin para visibilidade imediata
-            const sharedData = localStorage.getItem(EMAILS_KEY);
-            const sharedEmails: EmailAccount[] = sharedData ? JSON.parse(sharedData) : [];
-            const sharedMap = new Map<string, EmailAccount>();
-            sharedEmails.forEach(e => sharedMap.set(e.email.toLowerCase(), e));
-            updated.forEach(e => sharedMap.set(e.email.toLowerCase(), e));
-            localStorage.setItem(EMAILS_KEY, JSON.stringify(Array.from(sharedMap.values())));
-
             return updated;
           }
 
@@ -807,8 +861,8 @@ export const dataManager = {
 
     // 1. Trava de unicidade de e-mail no servidor antes de criar (ignorada quando já provisionado na Migadu)
     if (!options?.skipDuplicateCheck) {
-      const allEmails = await dataManager.fetchEmailsAsync();
-      const existing = allEmails.find(e => e.email.trim().toLowerCase() === targetEmailStr);
+      const scopedEmails = await dataManager.fetchEmailsAsync(userEmailOwner);
+      const existing = scopedEmails.find(e => e.email.trim().toLowerCase() === targetEmailStr);
       if (existing) {
         throw new Error(`A conta de e-mail "${email.email}" já se encontra registada no sistema. Por favor, escolha outro prefixo ou endereço.`);
       }

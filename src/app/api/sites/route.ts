@@ -24,12 +24,15 @@ export async function GET(req: NextRequest) {
   const auth = await requireAuth(req);
   if (auth.error) return auth.error;
 
-  try {
-    const isAdmin = isAdminRole(auth.user.role);
-    const { searchParams } = new URL(req.url);
-    const requestedEmail = searchParams.get('userEmail')?.toLowerCase().trim();
-    const filterUserEmail = isAdmin ? requestedEmail : auth.user.email.toLowerCase().trim();
+  const isAdmin = isAdminRole(auth.user.role);
+  const { searchParams } = new URL(req.url);
+  const requestedEmail = searchParams.get('userEmail')?.toLowerCase().trim();
+  const scope = searchParams.get('scope')?.toLowerCase().trim();
+  const filterUserEmail = isAdmin
+    ? (requestedEmail || (scope === 'client' ? auth.user.email.toLowerCase().trim() : undefined))
+    : auth.user.email.toLowerCase().trim();
 
+  try {
     if (await tryMongo()) {
       const [sites, emailDomains, emailAccounts] = await Promise.all([
         SiteModel.find({}).lean(),
@@ -48,7 +51,8 @@ export async function GET(req: NextRequest) {
         for (const ed of emailDomains) {
           const d = (ed.domainName || '').toLowerCase().trim();
           if (!d) continue;
-          const owner = ed.customerId && ed.customerId !== 'system' ? ed.customerId.toLowerCase().trim() : undefined;
+          const rawOwner = ed.customerId ? String(ed.customerId).toLowerCase().trim() : '';
+          const owner = rawOwner && rawOwner.includes('@') && rawOwner !== 'system' && rawOwner !== 'cliente' ? rawOwner : undefined;
 
           if (siteMap.has(d)) {
             const existing = siteMap.get(d);
@@ -79,8 +83,9 @@ export async function GET(req: NextRequest) {
         for (const acc of emailAccounts) {
           if (!acc.email || !acc.email.includes('@') || !acc.userEmail) continue;
           const d = acc.email.split('@')[1].toLowerCase().trim();
-          const owner = acc.userEmail.toLowerCase().trim();
-          if (d && !siteMap.has(d) && owner) {
+          const owner = String(acc.userEmail).toLowerCase().trim();
+          if (!owner || !owner.includes('@') || owner === 'cliente' || owner === 'system') continue;
+          if (d && !siteMap.has(d)) {
             const newSiteDoc = {
               id: `site_acc_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
               name: d,
@@ -105,7 +110,10 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ sites: allMergedSites });
     }
   } catch (e) { console.error('MongoDB indisponível (sites):', e); }
-  return NextResponse.json({ sites: FALLBACK_SITES });
+  const fallbackFiltered = filterUserEmail
+    ? FALLBACK_SITES.filter((s: any) => s.userEmail && s.userEmail.toLowerCase().trim() === filterUserEmail)
+    : FALLBACK_SITES;
+  return NextResponse.json({ sites: fallbackFiltered });
 }
 
 export async function POST(req: NextRequest) {
@@ -183,14 +191,20 @@ export async function POST(req: NextRequest) {
           }
         }
 
-        return NextResponse.json({ success: true, sites: await SiteModel.find({}).lean() });
+        return NextResponse.json({
+          success: true,
+          sites: isAdmin ? await SiteModel.find({}).lean() : await SiteModel.find({ userEmail: callerEmail }).lean(),
+        });
       }
       FALLBACK_SITES = FALLBACK_SITES.filter(s => {
         if (tId && (s.id?.toLowerCase() === tId || s.domain?.toLowerCase() === tId)) return false;
         if (tDomain && (s.id?.toLowerCase() === tDomain || s.domain?.toLowerCase() === tDomain)) return false;
         return true;
       });
-      return NextResponse.json({ success: true, sites: FALLBACK_SITES });
+      return NextResponse.json({
+        success: true,
+        sites: isAdmin ? FALLBACK_SITES : FALLBACK_SITES.filter(s => s.userEmail?.toLowerCase().trim() === callerEmail),
+      });
     }
 
     if (action === 'update_status') {
@@ -220,16 +234,32 @@ export async function POST(req: NextRequest) {
 
     const rawSiteData = site ? { ...site, userEmail: site.userEmail || body.userEmail } : { id: body.id || Date.now().toString(), name: body.name || body.domain, domain: body.domain, status: body.status || 'pending', userEmail: body.userEmail, createdAt: body.createdAt || new Date().toISOString(), storage: body.storage || 10, bandwidth: body.bandwidth || 100 };
     const siteData = isAdmin ? rawSiteData : { ...rawSiteData, userEmail: callerEmail, status: 'pending' };
-    const targetKey = (siteData.domain || '').toLowerCase();
+    const targetKey = (siteData.domain || '').toLowerCase().trim();
 
     if (useMongo) {
+      if (!isAdmin && targetKey) {
+        const esc = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const existingSite: any = await SiteModel.findOne({ domain: new RegExp(`^${esc(targetKey)}$`, 'i') }).select('userEmail').lean();
+        const existingOwner = String(existingSite?.userEmail || '').toLowerCase().trim();
+        if (existingSite && existingOwner && existingOwner !== callerEmail) {
+          return NextResponse.json({ error: 'Este domínio já está registado por outro utilizador.' }, { status: 403 });
+        }
+      }
       await SiteModel.findOneAndUpdate({ $or: [{ id: siteData.id }, { domain: targetKey }] }, siteData, { upsert: true, new: true });
-      return NextResponse.json({ success: true, site: siteData, sites: await SiteModel.find({}).lean() });
+      return NextResponse.json({
+        success: true,
+        site: siteData,
+        sites: isAdmin ? await SiteModel.find({}).lean() : await SiteModel.find({ userEmail: callerEmail }).lean(),
+      });
     }
     const idx = FALLBACK_SITES.findIndex(s => s.id === siteData.id || s.domain?.toLowerCase() === targetKey);
     if (idx >= 0) FALLBACK_SITES[idx] = { ...FALLBACK_SITES[idx], ...siteData };
     else FALLBACK_SITES.unshift(siteData);
-    return NextResponse.json({ success: true, site: siteData, sites: FALLBACK_SITES });
+    return NextResponse.json({
+      success: true,
+      site: siteData,
+      sites: isAdmin ? FALLBACK_SITES : FALLBACK_SITES.filter(s => s.userEmail?.toLowerCase().trim() === callerEmail),
+    });
   } catch (error) {
     console.error('Erro na API de Sites:', error);
     return NextResponse.json({ error: 'Erro ao processar sites' }, { status: 500 });

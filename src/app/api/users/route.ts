@@ -429,7 +429,7 @@ export async function POST(req: Request) {
           } catch (e) {
             console.error('Erro ao registrar log de segurança:', e);
           }
-          return NextResponse.json({ error: 'Sua conta encontra-se suspensa por questões de faturação ou incumprimento dos termos. Por favor, entre em contacto com o suporte WEHOSTHERE (+258 84 833 5618).' }, { status: 403 });
+          return NextResponse.json({ error: 'Sua conta encontra-se suspensa por questões de faturação ou incumprimento dos termos. Por favor, entre em contacto com o suporte WEHOSTHERE (+258 84 787 7405).' }, { status: 403 });
         }
 
         const { password: _pw, confirmationCode: _cc, confirmationCodeExpiresAt: _cce, ...safeUser } = userDoc as any;
@@ -457,7 +457,7 @@ export async function POST(req: Request) {
         }
 
         if (fallbackUser.status === 'suspended') {
-          return NextResponse.json({ error: 'Sua conta encontra-se suspensa por questões de faturação ou incumprimento dos termos. Por favor, entre em contacto com o suporte WEHOSTHERE (+258 84 833 5618).' }, { status: 403 });
+          return NextResponse.json({ error: 'Sua conta encontra-se suspensa por questões de faturação ou incumprimento dos termos. Por favor, entre em contacto com o suporte WEHOSTHERE (+258 84 787 7405).' }, { status: 403 });
         }
 
         const { password: _pw, ...safeFallbackUser } = fallbackUser;

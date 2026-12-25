@@ -75,8 +75,9 @@ export default function DomainsPage() {
     setUser(currentUser);
 
     const refreshSites = (newSites?: Site[]) => {
+      const cleanEmail = currentUser.email.trim().toLowerCase();
       const loaded = (newSites || dataManager.getSites(currentUser.email)).filter(
-        s => !s.userEmail || s.userEmail.toLowerCase() === currentUser.email.toLowerCase()
+        s => s.userEmail && s.userEmail.trim().toLowerCase() === cleanEmail
       );
       // Detect pending → active transitions to trigger celebration
       loaded.forEach(site => {

@@ -50,12 +50,12 @@ function getFallbackHtml(prompt: string, title?: string): string {
       <!-- Right side: WA icon-only on mobile, full button on sm+ | hamburger on mobile -->
       <div class="flex items-center gap-2">
         <!-- WhatsApp icon-only (mobile) -->
-        <a href="https://wa.me/258848335618?text=${encodeURIComponent(waMsg)}" target="_blank" rel="noopener noreferrer"
+        <a href="https://wa.me/258847877405?text=${encodeURIComponent(waMsg)}" target="_blank" rel="noopener noreferrer"
            class="sm:hidden w-9 h-9 rounded-xl bg-white flex items-center justify-center text-black hover:bg-zinc-200 transition shadow-sm">
           <i data-lucide="message-circle" class="w-4 h-4"></i>
         </a>
         <!-- WhatsApp full button (sm+) -->
-        <a href="https://wa.me/258848335618?text=${encodeURIComponent(waMsg)}" target="_blank" rel="noopener noreferrer"
+        <a href="https://wa.me/258847877405?text=${encodeURIComponent(waMsg)}" target="_blank" rel="noopener noreferrer"
            class="hidden sm:inline-flex items-center gap-2 bg-white text-black font-bold text-xs px-4 py-2.5 rounded-full hover:bg-zinc-200 transition shadow-sm hover:scale-[1.02]">
           <i data-lucide="message-circle" class="w-4 h-4"></i>
           <span>WhatsApp</span>
@@ -74,7 +74,7 @@ function getFallbackHtml(prompt: string, title?: string): string {
     <div id="mobile-menu" style="display:none;flex-direction:column;" class="md:hidden bg-black/98 backdrop-blur-2xl border-t border-white/10 px-4 py-5 space-y-1">
       ${navItems.map(item => `<a href="${item.href}" onclick="closeMobileMenu()" class="block px-4 py-3.5 rounded-xl text-sm font-semibold text-zinc-300 hover:text-white hover:bg-white/5 transition">${item.label}</a>`).join('\n      ')}
       <div class="pt-3 mt-2 border-t border-white/10">
-        <a href="https://wa.me/258848335618?text=${encodeURIComponent(waMsg)}" target="_blank" rel="noopener noreferrer"
+        <a href="https://wa.me/258847877405?text=${encodeURIComponent(waMsg)}" target="_blank" rel="noopener noreferrer"
            class="flex items-center justify-center gap-2 bg-white text-black font-extrabold text-sm px-6 py-3.5 rounded-xl hover:bg-zinc-200 transition w-full">
           <i data-lucide="message-circle" class="w-4 h-4"></i>
           <span>Falar no WhatsApp</span>
@@ -255,7 +255,7 @@ function getFallbackHtml(prompt: string, title?: string): string {
         <h2 class="text-3xl sm:text-5xl font-black tracking-tight text-white mb-6">${title}</h2>
         <p class="text-zinc-300 text-sm sm:text-base leading-relaxed mb-8 max-w-xl mx-auto">${desc}</p>
         <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
-          <a href="https://wa.me/258848335618?text=${encodeURIComponent(waMsg)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 bg-white text-black font-extrabold text-sm px-8 py-4 rounded-full hover:bg-zinc-200 transition shadow-2xl hover:scale-105">
+          <a href="https://wa.me/258847877405?text=${encodeURIComponent(waMsg)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 bg-white text-black font-extrabold text-sm px-8 py-4 rounded-full hover:bg-zinc-200 transition shadow-2xl hover:scale-105">
             <i data-lucide="message-circle" class="w-5 h-5"></i>
             <span>${btnText}</span>
           </a>
@@ -269,7 +269,7 @@ function getFallbackHtml(prompt: string, title?: string): string {
 
   const renderFooter = (brand: string, navItems: { label: string; href: string }[], waMsg?: string) => `
   <!-- Botão Flutuante do WhatsApp -->
-  <a href="https://wa.me/258848335618?text=${encodeURIComponent(waMsg || 'Olá! Gostaria de mais informações.')}" target="_blank" rel="noopener noreferrer" class="fixed bottom-5 right-4 z-50 inline-flex items-center gap-2 bg-white text-black font-bold text-xs py-2.5 px-3.5 sm:px-5 rounded-full shadow-2xl transition-all duration-300 hover:scale-110 hover:bg-zinc-200 border border-white/20 group">
+  <a href="https://wa.me/258847877405?text=${encodeURIComponent(waMsg || 'Olá! Gostaria de mais informações.')}" target="_blank" rel="noopener noreferrer" class="fixed bottom-5 right-4 z-50 inline-flex items-center gap-2 bg-white text-black font-bold text-xs py-2.5 px-3.5 sm:px-5 rounded-full shadow-2xl transition-all duration-300 hover:scale-110 hover:bg-zinc-200 border border-white/20 group">
     <i data-lucide="message-circle" class="w-4 h-4 group-hover:rotate-12 transition-transform"></i>
     <span class="hidden sm:inline font-bold tracking-tight">WhatsApp</span>
   </a>
@@ -288,7 +288,7 @@ function getFallbackHtml(prompt: string, title?: string): string {
             Excelência, design refinado e compromisso com o mais alto padrão em Moçambique.
           </p>
           <div class="flex items-center gap-3 pt-2">
-            <a href="https://wa.me/258848335618" target="_blank" class="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-300 hover:text-white hover:border-white transition"><i data-lucide="message-circle" class="w-4 h-4"></i></a>
+            <a href="https://wa.me/258847877405" target="_blank" class="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-300 hover:text-white hover:border-white transition"><i data-lucide="message-circle" class="w-4 h-4"></i></a>
             <a href="#" class="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-300 hover:text-white hover:border-white transition"><i data-lucide="instagram" class="w-4 h-4"></i></a>
             <a href="#" class="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-300 hover:text-white hover:border-white transition"><i data-lucide="phone" class="w-4 h-4"></i></a>
           </div>
@@ -374,7 +374,7 @@ function getFallbackHtml(prompt: string, title?: string): string {
       if (date) text += 'ðŸ“… *Data:* ' + date + '\n';
       if (notes) text += 'ðŸ“ *Mensagem:* ' + notes + '\n';
 
-      const waUrl = 'https://wa.me/258848335618?text=' + encodeURIComponent(text);
+      const waUrl = 'https://wa.me/258847877405?text=' + encodeURIComponent(text);
       window.open(waUrl, '_blank');
     }
   </script>`;
@@ -462,7 +462,7 @@ ${renderHead(brand + ' | Gastronomia de Excelência')}
           <h3 class="text-lg font-bold text-white mb-2 tracking-tight group-hover:text-zinc-200 transition">${dish.name}</h3>
           <p class="text-xs text-zinc-400 leading-relaxed mb-6">${dish.desc}</p>
         </div>
-        <a href="https://wa.me/258848335618?text=${encodeURIComponent('Olá! Gostaria de pedir: ' + dish.name)}" target="_blank" class="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white hover:text-black transition">
+        <a href="https://wa.me/258847877405?text=${encodeURIComponent('Olá! Gostaria de pedir: ' + dish.name)}" target="_blank" class="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white hover:text-black transition">
           <i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i>
           <span>Pedir no WhatsApp</span>
         </a>
@@ -587,7 +587,7 @@ ${renderHead(brand + ' | Estilo & Barbearia Premium')}
           <h3 class="text-lg font-bold text-white mb-2 tracking-tight group-hover:text-zinc-200 transition">${srv.name}</h3>
           <p class="text-xs text-zinc-400 leading-relaxed mb-6">${srv.desc}</p>
         </div>
-        <a href="https://wa.me/258848335618?text=${encodeURIComponent('Olá! Gostaria de agendar: ' + srv.name)}" target="_blank" class="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white hover:text-black transition">
+        <a href="https://wa.me/258847877405?text=${encodeURIComponent('Olá! Gostaria de agendar: ' + srv.name)}" target="_blank" class="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white hover:text-black transition">
           <i data-lucide="check" class="w-3.5 h-3.5"></i>
           <span>Agendar Este Serviço</span>
         </a>
@@ -713,7 +713,7 @@ ${renderHead(brand + ' | Hospitalidade & Conforto 5 Estrelas')}
           <h3 class="text-lg font-bold text-white mb-2 tracking-tight group-hover:text-zinc-200 transition">${room.name}</h3>
           <p class="text-xs text-zinc-400 leading-relaxed mb-6">${room.desc}</p>
         </div>
-        <a href="https://wa.me/258848335618?text=${encodeURIComponent('Olá! Gostaria de reservar: ' + room.name)}" target="_blank" class="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white hover:text-black transition">
+        <a href="https://wa.me/258847877405?text=${encodeURIComponent('Olá! Gostaria de reservar: ' + room.name)}" target="_blank" class="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white hover:text-black transition">
           <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
           <span>Reservar Esta Suíte</span>
         </a>
@@ -839,7 +839,7 @@ ${renderHead(brand + ' | Alta Moda & Design')}
           <h3 class="text-lg font-bold text-white mb-2 tracking-tight group-hover:text-zinc-200 transition">${prod.name}</h3>
           <p class="text-xs text-zinc-400 leading-relaxed mb-6">${prod.desc}</p>
         </div>
-        <a href="https://wa.me/258848335618?text=${encodeURIComponent('Olá! Gostaria de encomendar: ' + prod.name + ' (' + prod.price + ')')}" target="_blank" class="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white hover:text-black transition">
+        <a href="https://wa.me/258847877405?text=${encodeURIComponent('Olá! Gostaria de encomendar: ' + prod.name + ' (' + prod.price + ')')}" target="_blank" class="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white hover:text-black transition">
           <i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i>
           <span>Comprar pelo WhatsApp</span>
         </a>
@@ -965,7 +965,7 @@ ${renderHead(brand + ' | Estratégia, Design & Tecnologia')}
           <h3 class="text-lg font-bold text-white mb-2 tracking-tight group-hover:text-zinc-200 transition">${esp.name}</h3>
           <p class="text-xs text-zinc-400 leading-relaxed mb-6">${esp.desc}</p>
         </div>
-        <a href="https://wa.me/258848335618?text=${encodeURIComponent('Olá! Gostaria de falar sobre: ' + esp.name)}" target="_blank" class="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white hover:text-black transition">
+        <a href="https://wa.me/258847877405?text=${encodeURIComponent('Olá! Gostaria de falar sobre: ' + esp.name)}" target="_blank" class="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white hover:text-black transition">
           <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
           <span>Solicitar Orçamento</span>
         </a>
@@ -1091,7 +1091,7 @@ ${renderHead(brand + ' | Infraestrutura Cloud & Alta Performance')}
           <h3 class="text-lg font-bold text-white mb-2 tracking-tight group-hover:text-zinc-200 transition">${srv.name}</h3>
           <p class="text-xs text-zinc-400 leading-relaxed mb-6">${srv.desc}</p>
         </div>
-        <a href="https://wa.me/258848335618?text=${encodeURIComponent('Olá! Gostaria de assinar o serviço: ' + srv.name)}" target="_blank" class="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white hover:text-black transition">
+        <a href="https://wa.me/258847877405?text=${encodeURIComponent('Olá! Gostaria de assinar o serviço: ' + srv.name)}" target="_blank" class="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white hover:text-black transition">
           <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
           <span>Ativar Este Plano</span>
         </a>
@@ -1215,7 +1215,7 @@ ${renderHead(brand + ' | Liderança & Inovação')}
           <h3 class="text-lg font-bold text-white mb-2 tracking-tight group-hover:text-zinc-200 transition">${item.name}</h3>
           <p class="text-xs text-zinc-400 leading-relaxed mb-6">${item.desc}</p>
         </div>
-        <a href="https://wa.me/258848335618?text=${encodeURIComponent('Olá! Gostaria de uma proposta sobre: ' + item.name)}" target="_blank" class="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white hover:text-black transition">
+        <a href="https://wa.me/258847877405?text=${encodeURIComponent('Olá! Gostaria de uma proposta sobre: ' + item.name)}" target="_blank" class="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white hover:text-black transition">
           <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
           <span>Solicitar Proposta</span>
         </a>

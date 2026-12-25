@@ -103,7 +103,7 @@ ${revistaSection}
 * Website: https://www.wehosthere.com
 * Sede: Maputo, Moçambique
 * Fundação: 2026
-* Contacto / WhatsApp: +258 84 833 5618
+* Contacto / WhatsApp: +258 84 787 7405
 * Email: suporte@wehosthere.com / info@wehosthere.com
 * Pagamentos Aceites: M-Pesa, e-Mola, Visa, Mastercard
 `;

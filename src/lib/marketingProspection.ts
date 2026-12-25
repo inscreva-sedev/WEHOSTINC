@@ -206,7 +206,7 @@ export function parseLeadsText(rawText: string): {
 }
 
 export const DEFAULT_MARKETING_FROM = 'info@wehosthere.com';
-export const WHATSAPP_NUMBER = '258848335618';
+export const WHATSAPP_NUMBER = '258847877405';
 
 export function buildWhatsAppLink(companyName?: string): string {
   const company = (companyName || '').trim();
@@ -364,7 +364,7 @@ Coloco-me inteiramente à disposição para qualquer esclarecimento adicional ou
 Com os melhores cumprimentos,
 Afonso Domingos
 Consultor Individual – Desenvolvimento Web, UI/UX & Plataformas Digitais (WEHOSTHERE)
-Maputo, Moçambique | +258 84 787 7405 / +258 84 833 5618
+Maputo, Moçambique | +258 84 787 7405
 karinganastudio23@gmail.com | info@wehosthere.com
 https://www.wehosthere.com`,
   },
@@ -394,7 +394,7 @@ Permanecemos inteiramente disponíveis para qualquer esclarecimento adicional ou
 
 Com os melhores cumprimentos,
 Equipa Técnica & Consultoria – WEHOSTHERE
-Maputo, Moçambique | +258 84 833 5618
+Maputo, Moçambique | +258 84 787 7405
 https://www.wehosthere.com`,
   },
   {
@@ -415,7 +415,7 @@ Caso desejem agendar uma breve reunião de alinhamento (presencial em Maputo ou 
 
 Com os melhores cumprimentos,
 Equipa Comercial & Engenharia – WEHOSTHERE
-Maputo, Moçambique | +258 84 833 5618
+Maputo, Moçambique | +258 84 787 7405
 https://www.wehosthere.com`,
   },
 ];
@@ -473,7 +473,7 @@ export function buildMarketingEmailHtml(opts: {
 
   const whatsappBlock = opts.whatsappUrl
     ? `<div style="margin:22px 0 8px 0;">
-        <a href="${opts.whatsappUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:11px 20px;background-color:#16a34a;color:#ffffff;text-decoration:none;border-radius:6px;font-size:13px;font-weight:600;">Falar no WhatsApp: +258 84 833 5618</a>
+        <a href="${opts.whatsappUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:11px 20px;background-color:#16a34a;color:#ffffff;text-decoration:none;border-radius:6px;font-size:13px;font-weight:600;">Falar no WhatsApp: +258 84 787 7405</a>
       </div>`
     : '';
 
@@ -489,7 +489,7 @@ export function buildMarketingEmailHtml(opts: {
   const footerBlock = isFormal
     ? `<div style="margin-top:24px;padding-top:16px;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;line-height:1.5;">
         <p style="margin:0 0 4px 0;"><strong style="color:#1f2937;">WEHOSTHERE</strong> · Maputo, Moçambique</p>
-        <p style="margin:0;">Website: <a href="${siteUrl}" style="color:#2563eb;text-decoration:none;">${siteUrl}</a> · Portfólio: <a href="${siteUrl}/#portfolio" style="color:#2563eb;text-decoration:none;">${siteUrl}/#portfolio</a> · Tel/WhatsApp: +258 84 833 5618</p>
+        <p style="margin:0;">Website: <a href="${siteUrl}" style="color:#2563eb;text-decoration:none;">${siteUrl}</a> · Portfólio: <a href="${siteUrl}/#portfolio" style="color:#2563eb;text-decoration:none;">${siteUrl}/#portfolio</a> · Tel/WhatsApp: +258 84 787 7405</p>
       </div>`
     : `<div style="margin-top:24px;padding-top:16px;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;line-height:1.5;">
         <p style="margin:0 0 6px 0;">Enviado pela equipa comercial da <a href="${siteUrl}" style="color:#2563eb;text-decoration:none;">WEHOSTHERE</a> (info@wehosthere.com).</p>

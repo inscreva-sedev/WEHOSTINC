@@ -21,7 +21,6 @@ import StatusBadge from '@/components/StatusBadge';
 import ApprovalCelebration from '@/components/ApprovalCelebration';
 import ConfirmModal from '@/components/ConfirmModal';
 import Toast from '@/components/Toast';
-import { getCached, setCached } from '@/lib/pageCache';
 import { soundEffects } from '@/lib/soundEffects';
 
 interface EmailAliasItem {
@@ -47,11 +46,11 @@ export default function EmailPage() {
   const router = useRouter();
   const { data: session, status } = useSession();
   const [user, setUser] = useState<User | null>(null);
-  const [emails, setEmails] = useState<EmailAccount[]>(() => getCached<EmailAccount[]>('email:accounts') || []);
-  const [sites, setSites] = useState<Site[]>(() => getCached<Site[]>('email:sites') || []);
+  const [emails, setEmails] = useState<EmailAccount[]>([]);
+  const [sites, setSites] = useState<Site[]>([]);
   const [userDomains, setUserDomains] = useState<string[]>([]);
   const [migaduDomains, setMigaduDomains] = useState<any[]>([]);
-  const [loading, setLoading] = useState(() => !getCached('email:accounts'));
+  const [loading, setLoading] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   // Tab State: 'mailboxes' | 'aliases' | 'dns'
@@ -105,26 +104,30 @@ export default function EmailPage() {
     if (!userEmailFilter) return;
 
     // 🔒 ISOLAMENTO RIGOROSO: Apenas sites comprovadamente pertencentes a este cliente
-    const loadedSites = dataManager.getSites().filter(s =>
+    const loadedSites = dataManager.getSites(userEmailFilter).filter(s =>
       s.userEmail && s.userEmail.trim().toLowerCase() === userEmailFilter
     );
     setSites(loadedSites);
 
     const siteDomains = loadedSites.map(s => (s.domain || '').trim().toLowerCase()).filter(Boolean);
-    const userEmailDomain = userEmailFilter.includes('@') ? userEmailFilter.split('@')[1].trim().toLowerCase() : '';
-    const myStrictDomains = Array.from(new Set([...siteDomains, ...(userEmailDomain ? [userEmailDomain] : [])]));
+    const migaduOwnedDomains = migaduDomains
+      .filter((d: any) => String(d.customerId || '').trim().toLowerCase() === userEmailFilter)
+      .map((d: any) => (d.domainName || d.name || '').trim().toLowerCase())
+      .filter(Boolean);
+    const myStrictDomains = Array.from(new Set([...siteDomains, ...migaduOwnedDomains]));
 
     setUserDomains(myStrictDomains);
     if (myStrictDomains.length > 0) {
       setSelectedDomain(prev => myStrictDomains.includes(prev) ? prev : myStrictDomains[0]);
     }
 
-    // Filtrar emails: APENAS emails cujos domínios pertencem comprovadamente a este utilizador
+    // Filtrar emails: APENAS emails cujos domínios ou proprietário pertencem comprovadamente a este utilizador
     const rawEmails = newEmails || dataManager.getEmails(userEmailFilter);
     const loadedEmails = rawEmails
       .filter(email => {
         const d = (email.domain || email.email.split('@')[1] || '').trim().toLowerCase();
-        return myStrictDomains.includes(d);
+        const owner = (email.userEmail || '').trim().toLowerCase();
+        return myStrictDomains.includes(d) || owner === userEmailFilter;
       })
       .map(email => ({
         ...email,
@@ -141,28 +144,32 @@ export default function EmailPage() {
     });
 
     setEmails(loadedEmails);
-  }, [user?.email]);
+  }, [user?.email, migaduDomains]);
 
   const fetchMigaduDomains = useCallback(async (overrideUserEmail?: string) => {
     const userEmailFilter = (overrideUserEmail || user?.email || auth.getCurrentUser()?.email || '').trim().toLowerCase();
     if (!userEmailFilter) return;
 
     // 1. Obter ESTRITAMENTE os domínios pertencentes ao cliente a partir de Meus Sites
-    const userSiteDomains = dataManager.getSites().filter(s =>
+    const userSiteDomains = dataManager.getSites(userEmailFilter).filter(s =>
       s.userEmail && s.userEmail.trim().toLowerCase() === userEmailFilter
     ).map(s => (s.domain || '').trim().toLowerCase()).filter(Boolean);
 
     let migaduDomainNames: string[] = [];
 
     try {
-      const response = await fetch(`/api/email-providers/migadu/domains?customerId=${encodeURIComponent(userEmailFilter)}`);
+      const response = await fetch(`/api/email-providers/migadu/domains?customerId=${encodeURIComponent(userEmailFilter)}&scope=client`);
       const data = await response.json();
       if (data.success && Array.isArray(data.domains)) {
-        setMigaduDomains(data.domains);
-        // Filtrar estritamente: apenas aceitar domínios que o utilizador possui
-        migaduDomainNames = data.domains
+        const ownedMigadu = data.domains.filter((d: any) => {
+          const dName = (d.domainName || d.name || '').trim().toLowerCase();
+          const cId = (d.customerId || '').trim().toLowerCase();
+          return dName && (cId === userEmailFilter || userSiteDomains.includes(dName));
+        });
+        setMigaduDomains(ownedMigadu);
+        migaduDomainNames = ownedMigadu
           .map((d: any) => (d.domainName || d.name || '').trim().toLowerCase())
-          .filter((d: string) => d && (userSiteDomains.includes(d) || d === userEmailFilter.split('@')[1]));
+          .filter(Boolean);
       }
     } catch (error) {
       console.error('Failed to fetch Migadu domains:', error);
@@ -176,45 +183,14 @@ export default function EmailPage() {
     }
 
     // Sincronizar ao vivo as caixas de correio do Migadu APENAS para os domínios do cliente
+    // (o endpoint GET .../mailboxes sincroniza diretamente no MongoDB sem disparar notificações falsas)
     let hadWarning: string | null = null;
     for (const dName of allActiveDomains) {
       try {
-        const mbRes = await fetch(`/api/email-providers/migadu/domains/${dName}/mailboxes`);
+        const mbRes = await fetch(`/api/email-providers/migadu/domains/${encodeURIComponent(dName)}/mailboxes`);
         const mbData = await mbRes.json();
         if (mbData.providerError && mbData.warning) {
           hadWarning = mbData.warning;
-        }
-        const mailboxes = mbData.mailboxes || mbData || [];
-        if (Array.isArray(mailboxes) && mailboxes.length > 0) {
-          const currentLocal = dataManager.getEmails(userEmailFilter);
-          for (const mb of mailboxes) {
-            const fullEmail = (mb.email || `${mb.localPart || mb.local_part}@${dName}`).toLowerCase().trim();
-            if (fullEmail && !currentLocal.some(e => e.email.toLowerCase() === fullEmail)) {
-              const newAcc: EmailAccount = {
-                id: `email_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
-                email: fullEmail,
-                domain: dName,
-                storage: 1,
-                storageUsed: mb.storageUsed || 0,
-                status: 'active',
-                userEmail: userEmailFilter,
-                createdAt: new Date().toISOString()
-              };
-              try {
-                dataManager.addEmail(newAcc);
-              } catch {
-                // Se já estiver em cache compartilhado, prosseguir
-              }
-            } else if (fullEmail && mb.storageUsed !== undefined) {
-              const existing = currentLocal.find(e => e.email.toLowerCase() === fullEmail);
-              if (existing && existing.storageUsed !== mb.storageUsed) {
-                existing.storageUsed = mb.storageUsed;
-                try {
-                  dataManager.updateEmail(existing.id, { storageUsed: mb.storageUsed });
-                } catch {}
-              }
-            }
-          }
         }
       } catch (syncErr) {
         console.warn(`[Email Sync] Erro ao sincronizar caixas de ${dName}:`, syncErr);
@@ -222,9 +198,11 @@ export default function EmailPage() {
     }
 
     try {
-      await dataManager.fetchEmailsAsync(userEmailFilter);
-    } catch {}
-    refreshData(undefined, userEmailFilter);
+      const syncedEmails = await dataManager.fetchEmailsAsync(userEmailFilter);
+      refreshData(syncedEmails, userEmailFilter);
+    } catch {
+      refreshData(undefined, userEmailFilter);
+    }
     return hadWarning;
   }, [user?.email, refreshData]);
 
@@ -267,7 +245,7 @@ export default function EmailPage() {
     dataManager.initUserEmails(userEmailFilter);
 
     refreshData(undefined, userEmailFilter);
-    const initialSites = dataManager.getSites().filter(s =>
+    const initialSites = dataManager.getSites(userEmailFilter).filter(s =>
       s.userEmail && s.userEmail.toLowerCase().trim() === userEmailFilter.toLowerCase().trim()
     );
     if (initialSites.length > 0 && initialSites[0].domain) {
@@ -275,20 +253,15 @@ export default function EmailPage() {
     }
     setLoading(false);
 
-    setCached('email:accounts', dataManager.getEmails(userEmailFilter));
-    setCached('email:sites', initialSites);
-
-    fetchMigaduDomains(userEmailFilter);
-
-    dataManager.fetchEmailsAsync(userEmailFilter).then(emails => refreshData(emails, userEmailFilter));
-    dataManager.fetchSitesAsync().then(() => refreshData(undefined, userEmailFilter));
-
-    const syncAllData = () => {
+    const syncAllData = async () => {
       if (typeof document !== 'undefined' && document.hidden) return;
-      dataManager.fetchEmailsAsync(userEmailFilter).then(emails => refreshData(emails, userEmailFilter));
-      dataManager.fetchSitesAsync().then(() => refreshData(undefined, userEmailFilter));
-      fetchMigaduDomains(userEmailFilter);
+      await dataManager.fetchSitesAsync(userEmailFilter);
+      await fetchMigaduDomains(userEmailFilter);
+      const synced = await dataManager.fetchEmailsAsync(userEmailFilter);
+      refreshData(synced, userEmailFilter);
     };
+
+    syncAllData();
 
     // Sincronizar a cada 60s em vez de 10s para poupar CPU/requisições
     const interval = setInterval(syncAllData, 60000);
@@ -299,7 +272,7 @@ export default function EmailPage() {
       window.removeEventListener('focus', syncAllData);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, status, router, fetchMigaduDomains, refreshData]);
+  }, [session, status, router]);
 
   // Carregar Aliases do domínio atual quando alternar para a aba de aliases ou mudar domínio
   const currentActiveDomain: string = (selectedDomain || userDomains[0] || (emails.length > 0 ? (emails[0].domain || '') : '')) || '';
@@ -441,50 +414,32 @@ export default function EmailPage() {
 
   const handleSyncMigaduBidirectional = async () => {
     setIsSyncingMigadu(true);
-    let syncErrors: string[] = [];
     try {
-      const currentList = emails.length > 0 ? emails : (user?.email ? dataManager.getEmails(user.email) : []);
-      try {
-        const syncRes = await fetch('/api/email-providers/migadu/sync-all', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ accounts: currentList })
-        });
-        const syncData = await syncRes.json();
-        if (syncData.error) {
-          syncErrors.push(syncData.error);
-        }
-        if (syncData.results?.errors && syncData.results.errors.length > 0) {
-          syncErrors.push(...syncData.results.errors);
-        }
-        if (syncData.results?.mailboxesProvisioned?.length > 0) {
-          console.log('[Sync Migadu] Caixas provisionadas:', syncData.results.mailboxesProvisioned);
-        }
-      } catch (syncErr: any) {
-        console.warn('[Sync-All Migadu Error]', syncErr);
-        syncErrors.push(syncErr?.message || 'Erro ao comunicar com o servidor');
+      const userEmailFilter = (user?.email || auth.getCurrentUser()?.email || '').trim().toLowerCase();
+      if (userEmailFilter) {
+        await dataManager.fetchSitesAsync(userEmailFilter);
+      }
+      const warningMsg = await fetchMigaduDomains(userEmailFilter || undefined);
+      if (userEmailFilter) {
+        const synced = await dataManager.fetchEmailsAsync(userEmailFilter);
+        refreshData(synced, userEmailFilter);
+      } else {
+        refreshData();
       }
 
-      const warningMsg = await fetchMigaduDomains();
-      if (user?.email) {
-        await dataManager.fetchEmailsAsync(user.email);
-      }
-      refreshData();
-
-      if (syncErrors.length > 0 || warningMsg) {
+      if (warningMsg) {
         soundEffects.playErrorSound();
-        const primaryError = syncErrors[0] || warningMsg || 'Chave de API do Migadu inválida ou expirada';
         setToastMsg({
           type: 'error',
           title: 'Erro na API da Migadu',
-          message: `${primaryError}. Verifique a API Key nas definições da Migadu.`
+          message: `${warningMsg}. Verifique a API Key nas definições da Migadu.`
         });
       } else {
         soundEffects.playSuccessSound();
         setToastMsg({
           type: 'success',
           title: 'Sincronização Concluída',
-          message: 'As caixas de correio foram provisionadas e sincronizadas com a Migadu!'
+          message: 'As suas caixas de correio foram sincronizadas com sucesso!'
         });
       }
     } catch {

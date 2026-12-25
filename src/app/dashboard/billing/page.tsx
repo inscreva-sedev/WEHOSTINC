@@ -571,11 +571,11 @@ export default function BillingPage() {
                     <a href="mailto:info@wehosthere.com" className="hover:underline">info@wehosthere.com</a>
                     {' • '}
                     <a
-                      href="https://wa.me/258848335618"
+                      href="https://wa.me/258847877405"
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-emerald-600 hover:underline"
-                    >+258 84 833 5618</a>
+                    >+258 84 787 7405</a>
                   </p>
                 </div>
                 <span className="bg-primary-50 text-primary-700 text-xs font-bold px-3 py-1 rounded-full border border-primary-200">
@@ -789,16 +789,16 @@ export default function BillingPage() {
                 <div className="p-2 bg-white rounded-lg border border-gray-200">
                   <strong className="text-gray-900 block font-bold text-xs">M-Pesa Manual</strong>
                   <a
-                    href="https://wa.me/258848335618?text=Olá%2C%20quero%20confirmar%20o%20meu%20pagamento%20via%20M-Pesa"
+                    href="https://wa.me/258847877405?text=Olá%2C%20quero%20confirmar%20o%20meu%20pagamento%20via%20M-Pesa"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-emerald-600 hover:text-emerald-700 font-bold text-[11px] transition"
-                  >84 833 5618</a>
+                  >84 787 7405</a>
                 </div>
                 <div className="p-2 bg-white rounded-lg border border-gray-200">
                   <strong className="text-gray-900 block font-bold text-xs">e-Mola Manual</strong>
                   <a
-                    href="https://wa.me/258848335618?text=Olá%2C%20quero%20confirmar%20o%20meu%20pagamento%20via%20e-Mola"
+                    href="https://wa.me/258847877405?text=Olá%2C%20quero%20confirmar%20o%20meu%20pagamento%20via%20e-Mola"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-emerald-600 hover:text-emerald-700 font-bold text-[11px] transition select-all"

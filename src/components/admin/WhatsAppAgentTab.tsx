@@ -175,7 +175,7 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
   const [pairingDebug, setPairingDebug] = useState<string[]>([]);
   const [loadingQr, setLoadingQr] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
-  const [pairingPhone, setPairingPhone] = useState('258848335618');
+  const [pairingPhone, setPairingPhone] = useState('258847877405');
   const [syncingChats, setSyncingChats] = useState(false);
 
   // Media & Audio recording state
@@ -1461,7 +1461,7 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                     type="text"
                     value={pairingPhone}
                     onChange={(e) => setPairingPhone(e.target.value)}
-                    placeholder="Ex: 258848335618"
+                    placeholder="Ex: 258847877405"
                     className="flex-1 px-3 py-2 text-sm bg-white border border-[#d0d1d2] rounded focus:outline-none focus:border-[#171a20]"
                   />
                   <button

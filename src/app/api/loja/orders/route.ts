@@ -13,7 +13,7 @@ interface OrderItemInput {
   quantity: number;
 }
 
-const WEHOST_WHATSAPP_NUMBER = (process.env.WEHOST_WHATSAPP_NUMBER || '258848335618').replace(/\D/g, '');
+const WEHOST_WHATSAPP_NUMBER = (process.env.WEHOST_WHATSAPP_NUMBER || '258847877405').replace(/\D/g, '');
 
 const PAYMENT_METHOD_LABELS: Record<string, string> = {
   vpay: 'VPay (M-Pesa / e-Mola / Cartão)',
@@ -416,12 +416,12 @@ export async function POST(req: NextRequest) {
                 <strong>Entrega:</strong> ${escapeHtml(city)} - ${escapeHtml(address)}
               </div>
               <p style="margin:0 0 10px;">
-                <a href="${whatsappUrl}" style="display:inline-block;background:#059669;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:700;margin-right:8px;">Falar no WhatsApp (+258 84 833 5618)</a>
+                <a href="${whatsappUrl}" style="display:inline-block;background:#059669;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:700;margin-right:8px;">Falar no WhatsApp (+258 84 787 7405)</a>
                 <a href="https://www.wehosthere.com/loja" style="display:inline-block;background:#111827;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:700;">Acompanhar Encomenda</a>
               </p>
             </div>
           </div>`,
-          text: `Olá ${name}, recebemos a sua encomenda ${orderId} no valor de ${totalMzn} MZN na Loja WEHOSTHERE. Pode acompanhar o estado em https://www.wehosthere.com/loja ou falar connosco pelo WhatsApp +258 84 833 5618.`,
+          text: `Olá ${name}, recebemos a sua encomenda ${orderId} no valor de ${totalMzn} MZN na Loja WEHOSTHERE. Pode acompanhar o estado em https://www.wehosthere.com/loja ou falar connosco pelo WhatsApp +258 84 787 7405.`,
         });
       })(),
     ]);

@@ -108,7 +108,7 @@ export async function GET(req: Request) {
                   <br />
                   <a href="${hostingUrl}" style="color:#4f46e5;font-size:13px;text-decoration:underline;">Ver planos de hospedagem</a>
                 </div>
-                <p style="color:#94a3b8;font-size:12px;text-align:center;margin:0;">Fale connosco: info@wehosthere.com | +258 84 833 5618</p>
+                <p style="color:#94a3b8;font-size:12px;text-align:center;margin:0;">Fale connosco: info@wehosthere.com | +258 84 787 7405</p>
               </div>
               <div style="background:#f8fafc;padding:16px 28px;text-align:center;font-size:11px;color:#94a3b8;border-top:1px solid #e2e8f0;">
                 WEHOSTHERE - Email automático enviado 24h após registo de domínio

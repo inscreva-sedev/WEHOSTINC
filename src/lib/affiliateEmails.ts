@@ -151,7 +151,7 @@ export async function sendAffiliateCommissionEmail(
           </div>
 
           <p style="color:#94a3b8;font-size:12px;margin:24px 0 0;text-align:center;">
-            WEHOSTHERE - info@wehosthere.com | +258 84 833 5618
+            WEHOSTHERE - info@wehosthere.com | +258 84 787 7405
           </p>
         </div>
       </div>`,

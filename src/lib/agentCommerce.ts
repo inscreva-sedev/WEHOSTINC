@@ -116,7 +116,7 @@ export async function getAgentCatalog(options: AgentCatalogOptions = {}) {
       supportedCurrencies: ['MZN', 'USD', 'EUR'],
       paymentMethods: ['M-Pesa', 'e-Mola', 'Visa/Mastercard (Stripe USD/EUR)', 'Transferência Bancária'],
       checkoutModel: 'agent-to-human-handoff',
-      supportWhatsApp: '+258 84 833 5618',
+      supportWhatsApp: '+258 84 787 7405',
       affiliateProgram: {
         commissionRatePercent: 30,
         attributionParam: 'affiliateCode',

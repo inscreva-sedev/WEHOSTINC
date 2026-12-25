@@ -124,11 +124,11 @@ export default function ReceiptModal({ receipt, onClose, onPay }: ReceiptModalPr
                 <a href="mailto:info@wehosthere.com" className="hover:underline">info@wehosthere.com</a>
                 {' • '}
                 <a
-                  href="https://wa.me/258848335618"
+                  href="https://wa.me/258847877405"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-emerald-600 hover:underline"
-                >+258 84 833 5618</a>
+                >+258 84 787 7405</a>
               </p>
             </div>
 
