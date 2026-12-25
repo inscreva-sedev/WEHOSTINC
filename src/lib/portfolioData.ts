@@ -168,8 +168,8 @@ export const portfolioProjects: PortfolioProject[] = [
   {
     id: 'blvrs-media',
     name: 'Blvrs Media',
-    domain: 'blvrsmedia.vercel.app',
-    url: 'https://blvrsmedia.vercel.app/',
+    domain: 'blvrsmedia.com',
+    url: 'https://www.blvrsmedia.com/',
     categoryPt: 'Agência & Publicidade',
     categoryEn: 'Brand & Advertising Agency',
     descriptionPt: 'Website institucional criativo para agência especializada em gestão de marcas, marketing e publicidade.',
