@@ -287,8 +287,30 @@ export async function POST(req: NextRequest) {
     }
 
     const rawEmailData = email ? { ...email, userEmail: email.userEmail || body.userEmail } : { id: body.id || Date.now().toString(), email: body.email, domain: body.domain || (body.email?.split('@')[1] || ''), status: body.status || 'pending', quotaGB: body.quotaGB || 5, userEmail: body.userEmail, createdAt: body.createdAt || new Date().toISOString() };
-    const emailData = isAdmin ? rawEmailData : { ...rawEmailData, userEmail: callerEmail, status: 'pending' };
-    const targetKey = (emailData.email || '').toLowerCase();
+    const targetKey = (rawEmailData.email || '').toLowerCase();
+
+    // Preservar estado 'active' se a caixa já foi provisionada diretamente na Migadu para um domínio do utilizador
+    let resolvedStatus = rawEmailData.status || 'pending';
+    if (!isAdmin && useMongo && targetKey) {
+      const existingMb: any = await EmailMailbox.findOne({ email: targetKey }).select('status customerId').lean();
+      if (existingMb?.status === 'active') {
+        const mbDomain = targetKey.split('@')[1] || '';
+        const esc = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const ownsMb =
+          String(existingMb.customerId || '').toLowerCase() === callerEmail ||
+          Boolean(
+            mbDomain &&
+            (await EmailDomain.findOne({
+              domainName: new RegExp(`^${esc(mbDomain)}$`, 'i'),
+              customerId: new RegExp(`^${esc(callerEmail)}$`, 'i'),
+            }).select('_id').lean())
+          );
+        resolvedStatus = ownsMb ? 'active' : 'pending';
+      } else {
+        resolvedStatus = 'pending';
+      }
+    }
+    const emailData = isAdmin ? rawEmailData : { ...rawEmailData, userEmail: callerEmail, status: resolvedStatus };
 
     if (useMongo) {
       await EmailAccountModel.findOneAndUpdate({ $or: [{ id: emailData.id }, { email: targetKey }] }, emailData, { upsert: true, new: true });

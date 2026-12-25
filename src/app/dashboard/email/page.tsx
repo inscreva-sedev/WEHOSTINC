@@ -547,16 +547,24 @@ export default function EmailPage() {
 
       const initialStatus: EmailAccount['status'] = 'active';
 
-      const newEmailAccount = await dataManager.addEmailAsync({
-        email: fullEmail,
-        domain: selectedDomain,
-        status: initialStatus,
-        storage: newStorage,
-        userEmail: user?.email
-      });
+      const newEmailAccount = await dataManager.addEmailAsync(
+        {
+          email: fullEmail,
+          domain: selectedDomain,
+          status: initialStatus,
+          storage: newStorage,
+          userEmail: user?.email
+        },
+        user?.email,
+        { skipDuplicateCheck: true }
+      );
 
       soundEffects.playSendEmailSound();
-      setEmails([...emails, newEmailAccount]);
+      setEmails(prev =>
+        prev.some(e => e.email.trim().toLowerCase() === fullEmail)
+          ? prev
+          : [...prev, newEmailAccount]
+      );
       setShowCreateModal(false);
       setNewEmailPrefix('');
       setNewPassword('');

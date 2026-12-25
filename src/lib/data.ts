@@ -798,13 +798,20 @@ export const dataManager = {
     return newEmail;
   },
 
-  addEmailAsync: async (email: Omit<EmailAccount, 'id' | 'createdAt'>, userEmailOwner?: string): Promise<EmailAccount> => {
-    // 1. Trava de unicidade de e-mail no servidor antes de criar
-    const allEmails = await dataManager.fetchEmailsAsync();
+  addEmailAsync: async (
+    email: Omit<EmailAccount, 'id' | 'createdAt'>,
+    userEmailOwner?: string,
+    options?: { skipDuplicateCheck?: boolean }
+  ): Promise<EmailAccount> => {
     const targetEmailStr = email.email.trim().toLowerCase();
-    const existing = allEmails.find(e => e.email.trim().toLowerCase() === targetEmailStr);
-    if (existing) {
-      throw new Error(`A conta de e-mail "${email.email}" já se encontra registada no sistema. Por favor, escolha outro prefixo ou endereço.`);
+
+    // 1. Trava de unicidade de e-mail no servidor antes de criar (ignorada quando já provisionado na Migadu)
+    if (!options?.skipDuplicateCheck) {
+      const allEmails = await dataManager.fetchEmailsAsync();
+      const existing = allEmails.find(e => e.email.trim().toLowerCase() === targetEmailStr);
+      if (existing) {
+        throw new Error(`A conta de e-mail "${email.email}" já se encontra registada no sistema. Por favor, escolha outro prefixo ou endereço.`);
+      }
     }
 
     const newEmail: EmailAccount = {
@@ -829,9 +836,11 @@ export const dataManager = {
       throw new Error('Falha de ligação ao servidor ao criar conta de e-mail.');
     }
 
-    // 3. Gravar na cache local após confirmação do servidor
+    // 3. Gravar na cache local após confirmação do servidor (sem duplicar)
     const emails = userEmailOwner ? dataManager.getEmails(userEmailOwner) : dataManager.getEmails();
-    emails.push(newEmail);
+    if (!emails.some(e => e.email.trim().toLowerCase() === targetEmailStr)) {
+      emails.push(newEmail);
+    }
     if (typeof window !== 'undefined') {
       const storageKey = userEmailOwner ? getEmailsKey(userEmailOwner) : EMAILS_KEY;
       localStorage.setItem(storageKey, JSON.stringify(emails));
