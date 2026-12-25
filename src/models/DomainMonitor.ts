@@ -33,6 +33,9 @@ export interface IDomainMonitor extends Document {
     a: string[];
     mx: string[];
     ns: string[];
+    txt?: string[];
+    www?: string[];
+    dmarc?: string[];
   };
   lastDnsHash?: string;
   history: IDomainMonitorHistoryEntry[];
@@ -81,6 +84,9 @@ const DomainMonitorSchema = new Schema<IDomainMonitor>(
       a: { type: [String], default: [] },
       mx: { type: [String], default: [] },
       ns: { type: [String], default: [] },
+      txt: { type: [String], default: [] },
+      www: { type: [String], default: [] },
+      dmarc: { type: [String], default: [] },
     },
     lastDnsHash: { type: String, default: '' },
     history: { type: [DomainMonitorHistorySchema], default: [] },

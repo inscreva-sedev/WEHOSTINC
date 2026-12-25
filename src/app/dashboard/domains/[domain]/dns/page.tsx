@@ -226,7 +226,7 @@ export default function DnsZonePage() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(`/api/dns-zones/${encodeURIComponent(domain)}`);
+      const res = await fetch(`/api/dns-zones/${encodeURIComponent(domain)}`, { cache: 'no-store' });
       const data = await res.json();
       if (res.ok && data.success) {
         setRecords(data.records || []);
@@ -678,7 +678,7 @@ export default function DnsZonePage() {
               </div>
               <button
                 type="button"
-                onClick={loadPublicDns}
+                onClick={() => { load(); loadPublicDns(); }}
                 disabled={publicLoading}
                 className="self-start sm:self-center inline-flex items-center gap-1.5 bg-white hover:bg-gray-50 border border-gray-300 text-gray-700 text-xs font-bold px-3 py-2 rounded-lg transition disabled:opacity-60 shrink-0"
               >
