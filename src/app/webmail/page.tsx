@@ -1830,37 +1830,44 @@ function WebmailContent() {
       return;
     }
 
+    if (!currentPassword && !mailboxPassword) {
+      setPasswordError('Por favor, insira a sua senha atual para confirmar a alteração.');
+      return;
+    }
+
     setIsUpdatingPassword(true);
 
     try {
-      // 1. Verificar senha atual se fornecida
+      const normalizedTargetEmail = targetEmail.toLowerCase();
+
+      // 1. Verificar senha atual se fornecida (e garantir cookie de sessão wm_session via /api/webmail/auth)
       if (currentPassword) {
         let isVerified = false;
 
-        // Se coincidir com a senha ativa na sessão do Webmail
-        if (mailboxPassword && currentPassword.trim() === mailboxPassword.trim()) {
-          isVerified = true;
-        } else {
-          // Testar via IMAP
-          try {
-            const authRes = await fetch('/api/webmail/auth', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ email: targetEmail, password: currentPassword })
-            });
-            if (authRes.ok) {
-              isVerified = true;
-            }
-          } catch (authErr) {
-            console.warn('[ChangePassword] Auth check warning:', authErr);
+        // Sempre tentar validar via /api/webmail/auth primeiro para garantir o cookie de sessão HTTP-only
+        try {
+          const authRes = await fetch('/api/webmail/auth', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: normalizedTargetEmail, password: currentPassword })
+          });
+          if (authRes.ok) {
+            isVerified = true;
           }
+        } catch (authErr) {
+          console.warn('[ChangePassword] Auth check warning:', authErr);
+        }
 
-          // Fallback portal check
-          if (!isVerified) {
-            const currentUser = auth.getCurrentUser();
-            if (currentUser && auth.login(currentUser.email, currentPassword)) {
-              isVerified = true;
-            }
+        // Fallback: coincidir com a senha ativa na sessão atual do Webmail
+        if (!isVerified && mailboxPassword && currentPassword.trim() === mailboxPassword.trim()) {
+          isVerified = true;
+        }
+
+        // Fallback portal check
+        if (!isVerified) {
+          const currentUser = auth.getCurrentUser();
+          if (currentUser && auth.login(currentUser.email, currentPassword)) {
+            isVerified = true;
           }
         }
 
@@ -1873,12 +1880,15 @@ function WebmailContent() {
       }
 
       // 2. Sincronizar nova senha diretamente com o servidor Migadu
-      const [localPart, domain] = targetEmail.split('@');
-      const res = await fetch(`/api/email-providers/migadu/domains/${domain}/mailboxes/${localPart}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: newPassword })
-      });
+      const [localPart, domain] = normalizedTargetEmail.split('@');
+      const res = await fetch(
+        `/api/email-providers/migadu/domains/${encodeURIComponent(domain)}/mailboxes/${encodeURIComponent(localPart)}`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: newPassword })
+        }
+      );
 
       const resData = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -1888,11 +1898,11 @@ function WebmailContent() {
       // 3. Atualizar estado e credenciais locais do Webmail
       setMailboxPassword(newPassword);
       try {
-        localStorage.setItem(`webmail_auth_${targetEmail}`, newPassword);
+        localStorage.setItem(`webmail_auth_${normalizedTargetEmail}`, newPassword);
       } catch (e) {}
 
       // Atualizar também na conta local do dataManager
-      const existingAcc = accounts.find(a => a.email.toLowerCase() === targetEmail.toLowerCase());
+      const existingAcc = accounts.find(a => a.email.toLowerCase() === normalizedTargetEmail);
       if (existingAcc) {
         dataManager.updateEmail(existingAcc.id, { password: newPassword } as any);
       }

@@ -78,6 +78,18 @@ export async function PUT(
       return NextResponse.json({ error: 'Permissões insuficientes para alterar definições administrativas da caixa.' }, { status: 403 });
     }
 
+    if (body.password !== undefined && String(body.password).length < 6) {
+      return NextResponse.json({ error: 'A nova senha deve ter pelo menos 6 caracteres.' }, { status: 400 });
+    }
+
+    const isPasswordOnly =
+      body.password !== undefined &&
+      body.status === undefined &&
+      body.maySend === undefined &&
+      body.mayReceive === undefined &&
+      body.is_disabled === undefined &&
+      body.name === undefined;
+
     const provider = getEmailProvider();
     let updatedProvMailbox: any = null;
 
@@ -95,6 +107,27 @@ export async function PUT(
       }
     }
 
+    if (isPasswordOnly) {
+      const updatedMailbox = await EmailMailbox.findOneAndUpdate(
+        { email: new RegExp(`^${email}$`, 'i') },
+        { $set: { updatedAt: new Date() } },
+        { new: true }
+      );
+      await EmailAccountModel.updateMany(
+        { email: new RegExp(`^${email}$`, 'i') },
+        { $set: { updatedAt: new Date() } }
+      );
+      const safeMb = updatedProvMailbox || updatedMailbox;
+      if (safeMb && typeof safeMb === 'object' && 'password' in safeMb) {
+        delete (safeMb as any).password;
+      }
+      return NextResponse.json({
+        success: true,
+        mailbox: safeMb,
+        message: 'Senha alterada com sucesso e sincronizada na Migadu'
+      });
+    }
+
     const isSuspended = body.status === 'suspended' || 
       body.maySend === false || 
       body.mayReceive === false || 
@@ -102,18 +135,20 @@ export async function PUT(
 
     const newStatus = isSuspended ? 'suspended' : 'active';
 
+    const updateFields: Record<string, any> = {
+      status: newStatus,
+      maySend: !isSuspended,
+      mayReceive: !isSuspended,
+      updatedAt: new Date()
+    };
+    if (body.name !== undefined) {
+      updateFields.name = body.name;
+    }
+
     // Update in EmailMailbox
     const updatedMailbox = await EmailMailbox.findOneAndUpdate(
       { email: new RegExp(`^${email}$`, 'i') },
-      {
-        $set: {
-          status: newStatus,
-          maySend: !isSuspended,
-          mayReceive: !isSuspended,
-          name: body.name || undefined,
-          updatedAt: new Date()
-        }
-      },
+      { $set: updateFields },
       { new: true, upsert: true }
     );
 
