@@ -63,6 +63,7 @@ export default function EmailPage() {
   const [selectedDomain, setSelectedDomain] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newStorage, setNewStorage] = useState(1);
+  const [isCreatingEmail, setIsCreatingEmail] = useState(false);
 
   // Modal para Editar / Alterar Senha
   const [editEmailAccount, setEditEmailAccount] = useState<EmailAccount | null>(null);
@@ -496,7 +497,7 @@ export default function EmailPage() {
 
   const handleAddEmail = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newEmailPrefix || !newPassword) return;
+    if (!newEmailPrefix || !newPassword || isCreatingEmail) return;
 
     const fullEmail = newEmailPrefix.includes('@')
       ? newEmailPrefix.trim().toLowerCase()
@@ -518,9 +519,11 @@ export default function EmailPage() {
       : newEmailPrefix.trim().toLowerCase();
 
     const domainToUse = selectedDomain.toLowerCase().trim();
+    setIsCreatingEmail(true);
 
     try {
       // 1. Provisionar a caixa de correio diretamente na API da Migadu
+      let provisionedOnMigadu = false;
       try {
         const migaduRes = await fetch(`/api/email-providers/migadu/domains/${domainToUse}/mailboxes`, {
           method: 'POST',
@@ -538,36 +541,46 @@ export default function EmailPage() {
         if (!migaduRes.ok && migaduData.error && !migaduData.error.toLowerCase().includes('already exists')) {
           throw new Error(migaduData.error || 'Falha ao criar caixa de correio no servidor Migadu.');
         }
+        provisionedOnMigadu = true;
       } catch (migaduErr: any) {
         console.warn('[Migadu Provision]', migaduErr);
         if (migaduErr.message && !migaduErr.message.toLowerCase().includes('already exists')) {
           throw migaduErr;
         }
+        provisionedOnMigadu = true;
       }
 
       const initialStatus: EmailAccount['status'] = 'active';
+      let newEmailAccount: EmailAccount | null = null;
+      try {
+        newEmailAccount = await dataManager.addEmailAsync(
+          {
+            email: fullEmail,
+            domain: selectedDomain,
+            status: initialStatus,
+            storage: newStorage,
+            userEmail: user?.email
+          },
+          user?.email,
+          { skipDuplicateCheck: true }
+        );
+      } catch (syncErr) {
+        if (!provisionedOnMigadu) throw syncErr;
+        console.warn('[AddEmail Sync Warning]', syncErr);
+      }
 
-      const newEmailAccount = await dataManager.addEmailAsync(
-        {
-          email: fullEmail,
-          domain: selectedDomain,
-          status: initialStatus,
-          storage: newStorage,
-          userEmail: user?.email
-        },
-        user?.email,
-        { skipDuplicateCheck: true }
-      );
-
-      soundEffects.playSendEmailSound();
-      setEmails(prev =>
-        prev.some(e => e.email.trim().toLowerCase() === fullEmail)
-          ? prev
-          : [...prev, newEmailAccount]
-      );
+      // Fechar o modal imediatamente após sucesso na Migadu
       setShowCreateModal(false);
       setNewEmailPrefix('');
       setNewPassword('');
+      soundEffects.playSendEmailSound();
+      if (newEmailAccount) {
+        setEmails(prev =>
+          prev.some(item => item.email.trim().toLowerCase() === fullEmail)
+            ? prev
+            : [...prev, newEmailAccount!]
+        );
+      }
       setToastMsg({
         type: 'success',
         title: 'Conta Criada na Migadu!',
@@ -583,6 +596,8 @@ export default function EmailPage() {
         title: 'Erro ao Criar E-mail',
         message: err?.message || `Não foi possível criar a conta de e-mail "${fullEmail}".`
       });
+    } finally {
+      setIsCreatingEmail(false);
     }
   };
 
@@ -1499,16 +1514,25 @@ export default function EmailPage() {
               <div className="flex space-x-3 pt-3">
                 <button
                   type="button"
+                  disabled={isCreatingEmail}
                   onClick={() => setShowCreateModal(false)}
-                  className="flex-1 px-4 py-2.5 border border-gray-200 text-gray-700 rounded-xl font-bold text-xs hover:bg-gray-50 transition cursor-pointer"
+                  className="flex-1 px-4 py-2.5 border border-gray-200 text-gray-700 rounded-xl font-bold text-xs hover:bg-gray-50 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-xs py-2.5 rounded-xl shadow-xs transition cursor-pointer"
+                  disabled={isCreatingEmail}
+                  className="flex-1 inline-flex items-center justify-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-xs py-2.5 rounded-xl shadow-xs transition cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
                 >
-                  Criar Conta
+                  {isCreatingEmail ? (
+                    <>
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                      <span>A criar conta...</span>
+                    </>
+                  ) : (
+                    'Criar Conta'
+                  )}
                 </button>
               </div>
             </form>
