@@ -75,7 +75,7 @@ export const MarketingTemplate =
   mongoose.models.MarketingTemplate ||
   mongoose.model<IMarketingTemplate>('MarketingTemplate', MarketingTemplateSchema);
 
-export async function ensureDefaultMarketingTemplates(): Promise<void> {
+export async function ensureDefaultMarketingTemplates(): Promise<boolean> {
   const ops = DEFAULT_PROSPECTION_TEMPLATES.map((tpl, idx) => ({
     updateOne: {
       filter: { templateId: tpl.id },
@@ -100,7 +100,15 @@ export async function ensureDefaultMarketingTemplates(): Promise<void> {
     },
   }));
 
-  if (ops.length > 0) {
+  if (ops.length === 0) return true;
+  try {
     await MarketingTemplate.bulkWrite(ops, { ordered: false });
+    return true;
+  } catch (err: any) {
+    console.warn(
+      '[MarketingTemplate] Não foi possível inicializar coleção de modelos (ex.: limite de coleções do Atlas):',
+      err?.message || err
+    );
+    return false;
   }
 }

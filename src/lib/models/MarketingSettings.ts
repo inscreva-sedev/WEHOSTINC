@@ -38,17 +38,28 @@ export async function getMarketingSettings(): Promise<{
   whatsappNumber: string;
   whatsappButtonEnabled: boolean;
 }> {
-  let doc = await MarketingSettings.findOne({ key: 'default' }).lean() as any;
-  if (!doc) {
-    const created = await MarketingSettings.create({
-      key: 'default',
+  try {
+    let doc = await MarketingSettings.findOne({ key: 'default' }).lean() as any;
+    if (!doc) {
+      const created = await MarketingSettings.create({
+        key: 'default',
+        whatsappNumber: DEFAULT_MARKETING_WHATSAPP_NUMBER,
+        whatsappButtonEnabled: true,
+      });
+      doc = created.toObject();
+    }
+    return {
+      whatsappNumber: doc.whatsappNumber || DEFAULT_MARKETING_WHATSAPP_NUMBER,
+      whatsappButtonEnabled: doc.whatsappButtonEnabled !== false,
+    };
+  } catch (err: any) {
+    console.warn(
+      '[MarketingSettings] Usando configuração padrão (falha ao ler/criar coleção):',
+      err?.message || err
+    );
+    return {
       whatsappNumber: DEFAULT_MARKETING_WHATSAPP_NUMBER,
       whatsappButtonEnabled: true,
-    });
-    doc = created.toObject();
+    };
   }
-  return {
-    whatsappNumber: doc.whatsappNumber || DEFAULT_MARKETING_WHATSAPP_NUMBER,
-    whatsappButtonEnabled: doc.whatsappButtonEnabled !== false,
-  };
 }

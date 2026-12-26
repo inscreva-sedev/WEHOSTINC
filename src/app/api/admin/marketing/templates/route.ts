@@ -42,11 +42,34 @@ export async function GET(req: Request) {
 
   try {
     await connectDB();
-    await ensureDefaultMarketingTemplates();
+    const seeded = await ensureDefaultMarketingTemplates();
 
     const docs = await MarketingTemplate.find({})
       .sort({ order: 1, updatedAt: -1 })
       .lean();
+
+    if (docs.length === 0 && !seeded) {
+      return NextResponse.json({
+        success: true,
+        fallback: true,
+        templates: DEFAULT_PROSPECTION_TEMPLATES.map((tpl, idx) => ({
+          id: tpl.id,
+          templateId: tpl.id,
+          name: tpl.name,
+          badge: tpl.badge,
+          adKey: tpl.id,
+          layout: tpl.layout === 'formal' ? 'formal' : 'marketing',
+          includeVisualGallery:
+            tpl.includeVisualGallery !== undefined
+              ? Boolean(tpl.includeVisualGallery)
+              : tpl.id === 'dezembro_completo' || tpl.id === 'visual_3_imagens',
+          subject: tpl.subject,
+          body: tpl.body,
+          isSystem: true,
+          order: idx + 1,
+        })),
+      });
+    }
 
     return NextResponse.json({
       success: true,
