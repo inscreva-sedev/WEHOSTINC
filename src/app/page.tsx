@@ -379,13 +379,6 @@ export default function Home() {
 
               {/* Overlaid Content at Bottom */}
               <div className="absolute inset-x-0 bottom-0 p-3 sm:p-5 flex flex-col items-center text-center z-10">
-                <span className="text-[10px] sm:text-xs font-semibold text-slate-200 mb-0.5 tracking-wide drop-shadow">
-                  Inteligência Artificial Nativa
-                </span>
-                <h3 className="text-sm sm:text-lg lg:text-xl font-extrabold text-white mb-2 sm:mb-2.5 tracking-tight max-w-sm drop-shadow-md">
-                  Criação Inteligente em Tempo Real
-                </h3>
-
                 {/* Meta-style Action Buttons */}
                 <div className="flex items-center justify-center gap-2 sm:gap-3">
                   <Link
@@ -419,13 +412,6 @@ export default function Home() {
 
               {/* Overlaid Content at Bottom */}
               <div className="absolute inset-x-0 bottom-0 p-3 sm:p-5 flex flex-col items-center text-center z-10">
-                <span className="text-[10px] sm:text-xs font-semibold text-slate-200 mb-0.5 tracking-wide drop-shadow">
-                  Estúdio Visual & Código
-                </span>
-                <h3 className="text-sm sm:text-lg lg:text-xl font-extrabold text-white mb-2 sm:mb-2.5 tracking-tight max-w-sm drop-shadow-md">
-                  O Seu Estúdio Web Sem Limites
-                </h3>
-
                 {/* Meta-style Action Buttons */}
                 <div className="flex items-center justify-center gap-2 sm:gap-3">
                   <Link
