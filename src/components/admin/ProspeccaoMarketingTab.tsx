@@ -29,6 +29,8 @@ import {
   ChevronUp,
   Loader2,
   Globe,
+  PauseCircle,
+  PlayCircle,
 } from 'lucide-react';
 import ConfirmModal from '@/components/ConfirmModal';
 import {
@@ -55,6 +57,7 @@ interface MarketingLeadRecord {
   contactCount?: number;
   lastContactedAt?: string | null;
   domainAvailability?: 'unknown' | 'available' | 'taken';
+  excludeFromCampaigns?: boolean;
   createdAt?: string;
 }
 
@@ -221,6 +224,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   const [replyTo, setReplyTo] = useState('info@wehosthere.com');
   const [delayMs, setDelayMs] = useState(800);
   const [audienceMode, setAudienceMode] = useState<AudienceMode>('never_contacted');
+  const [excludeResponded, setExcludeResponded] = useState(true);
   const [adKey, setAdKey] = useState(DEFAULT_PROSPECTION_TEMPLATES[0].id);
   const [includeVisualGallery, setIncludeVisualGallery] = useState(true);
   const [previewLeadId, setPreviewLeadId] = useState('');
@@ -490,7 +494,8 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   const eligibleLeadsPool = useMemo(() => {
     const base = selectedLeads.length > 0 ? selectedLeads : filteredLeads;
     return base.filter((l) => {
-      if (l.status === 'opt_out') return false;
+      if (l.status === 'opt_out' || l.excludeFromCampaigns) return false;
+      if (excludeResponded && l.status === 'respondeu') return false;
       if (
         audienceMode === 'never_contacted' &&
         (l.status === 'contactado' || l.status === 'respondeu' || l.status === 'convertido')
@@ -498,12 +503,12 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
         return false;
       }
       if (audienceMode === 'not_received_ad') {
-        if (l.status === 'respondeu' || l.status === 'convertido') return false;
+        if (l.status === 'convertido') return false;
         if (receivedCurrentAdEmails.has(l.email.toLowerCase())) return false;
       }
       return true;
     });
-  }, [selectedLeads, filteredLeads, audienceMode, receivedCurrentAdEmails]);
+  }, [selectedLeads, filteredLeads, audienceMode, excludeResponded, receivedCurrentAdEmails]);
 
   const eligibleForCampaign = useMemo(() => {
     if (campaignBatchLimit === null || campaignBatchLimit <= 0) {
@@ -534,7 +539,8 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       statusFilter === 'convertido';
 
     return filteredLeads.filter((l) => {
-      if (l.status === 'opt_out') return false;
+      if (l.status === 'opt_out' || l.excludeFromCampaigns) return false;
+      if (excludeResponded && l.status === 'respondeu') return false;
       if (statusFilter !== 'convertido' && l.status === 'convertido') return false;
       if (
         !explicitlyTargetingContacted &&
@@ -552,7 +558,18 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
     receivedFilterMode,
     receivedFilterTarget,
     statusFilter,
+    excludeResponded,
   ]);
+
+  const skippedBecauseRespondedCount = useMemo(() => {
+    const base = selectedLeads.length > 0 ? selectedLeads : filteredLeads;
+    return base.filter((l) => l.status === 'respondeu' && !l.excludeFromCampaigns).length;
+  }, [selectedLeads, filteredLeads]);
+
+  const skippedBecausePausedCount = useMemo(() => {
+    const base = selectedLeads.length > 0 ? selectedLeads : filteredLeads;
+    return base.filter((l) => Boolean(l.excludeFromCampaigns) && l.status !== 'opt_out').length;
+  }, [selectedLeads, filteredLeads]);
 
   const skippedBecauseAlreadyContactedCount = useMemo(() => {
     const base = selectedLeads.length > 0 ? selectedLeads : filteredLeads;
@@ -661,7 +678,12 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
 
   const handleUpdateLeadField = async (
     id: string,
-    updates: Partial<Pick<MarketingLeadRecord, 'status' | 'priority' | 'suggestedDomain' | 'suggestedEmail' | 'notes'>>
+    updates: Partial<
+      Pick<
+        MarketingLeadRecord,
+        'status' | 'priority' | 'suggestedDomain' | 'suggestedEmail' | 'notes' | 'excludeFromCampaigns'
+      >
+    >
   ) => {
     try {
       const res = await fetch('/api/admin/marketing/leads', {
@@ -1149,6 +1171,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
             replyTo,
             delayMs,
             skipAlreadyContacted: audienceMode === 'never_contacted',
+            excludeResponded,
             audienceMode,
             templateId: selectedTemplateId,
             adKey: adKey.trim().toLowerCase() || selectedTemplateId,
@@ -1698,6 +1721,18 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                   />
                   Prontos para Follow-up ({followupReadyCount})
                 </label>
+                <label
+                  className="inline-flex items-center gap-2 text-xs font-semibold text-emerald-700 cursor-pointer"
+                  title="Quando ativo, empresas com estado 'Respondeu' são ignoradas na seleção por lote e no envio de campanhas."
+                >
+                  <input
+                    type="checkbox"
+                    checked={excludeResponded}
+                    onChange={(e) => setExcludeResponded(e.target.checked)}
+                    className="rounded border-emerald-300 text-emerald-600"
+                  />
+                  Evitar quem já respondeu
+                </label>
                 <span className="text-xs text-gray-400">
                   A mostrar <strong className="text-gray-700">{filteredLeads.length}</strong> de {leads.length} empresas
                 </span>
@@ -1945,6 +1980,12 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                               <option value="convertido">Convertido</option>
                               <option value="opt_out">Opt-out</option>
                             </select>
+                            {lead.excludeFromCampaigns && (
+                              <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                                <PauseCircle className="w-3 h-3" />
+                                Campanhas pausadas
+                              </div>
+                            )}
                             {(lead.contactCount || 0) > 0 && (() => {
                               const leadHistory = emailCampaignHistory.get(lead.email.toLowerCase()) || [];
                               const latest = leadHistory[0];
@@ -1978,6 +2019,39 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                           </td>
                           <td className="py-3 px-2 text-right">
                             <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const nextVal = !lead.excludeFromCampaigns;
+                                  const ok = await handleUpdateLeadField(lead._id, {
+                                    excludeFromCampaigns: nextVal,
+                                  });
+                                  if (ok) {
+                                    onToast({
+                                      message: nextVal
+                                        ? `Campanhas pausadas para ${lead.companyName} (estado mantido).`
+                                        : `Campanhas reativadas para ${lead.companyName}.`,
+                                      type: 'success',
+                                    });
+                                  }
+                                }}
+                                className={`p-1.5 rounded-lg transition cursor-pointer ${
+                                  lead.excludeFromCampaigns
+                                    ? 'text-amber-700 bg-amber-50 hover:bg-amber-100'
+                                    : 'text-gray-400 hover:text-amber-700 hover:bg-amber-50'
+                                }`}
+                                title={
+                                  lead.excludeFromCampaigns
+                                    ? 'Reativar envio de campanhas para esta empresa'
+                                    : 'Pausar futuras campanhas para esta empresa (mantém estado e métricas)'
+                                }
+                              >
+                                {lead.excludeFromCampaigns ? (
+                                  <PlayCircle className="w-4 h-4" />
+                                ) : (
+                                  <PauseCircle className="w-4 h-4" />
+                                )}
+                              </button>
                               <button
                                 onClick={() => {
                                   setEditingNoteLead(lead);
@@ -2368,9 +2442,34 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                         className="mt-0.5 text-[#3e6ae1]"
                       />
                       <span>
-                        <strong className="text-gray-900">Forçar reenvio aos selecionados</strong> — ignora histórico anterior (mantém sempre proteção de opt-out).
+                        <strong className="text-gray-900">Forçar reenvio aos selecionados</strong> — ignora histórico anterior (mantém sempre proteção de opt-out{excludeResponded ? ' e de quem já respondeu' : ''}).
                       </span>
                     </label>
+                  </div>
+                  <div className="pt-2 border-t border-gray-200 space-y-1">
+                    <label className="flex items-start gap-2 text-xs text-gray-800 font-semibold cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={excludeResponded}
+                        onChange={(e) => setExcludeResponded(e.target.checked)}
+                        className="mt-0.5 rounded border-emerald-300 text-emerald-600"
+                      />
+                      <span>
+                        Evitar enviar para quem já respondeu{' '}
+                        <span className="font-normal text-gray-500">
+                          {skippedBecauseRespondedCount > 0
+                            ? excludeResponded
+                              ? `(${skippedBecauseRespondedCount} protegida(s) — não vão receber)`
+                              : `(${skippedBecauseRespondedCount} incluída(s) — atenção!)`
+                            : '(nenhuma na seleção atual)'}
+                        </span>
+                      </span>
+                    </label>
+                    {skippedBecausePausedCount > 0 && (
+                      <div className="text-[11px] text-amber-700 pl-5">
+                        • {skippedBecausePausedCount} empresa(s) com campanhas pausadas individualmente também serão ignoradas.
+                      </div>
+                    )}
                   </div>
                 </div>
               )}

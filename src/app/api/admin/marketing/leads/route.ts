@@ -270,6 +270,7 @@ export async function PATCH(req: Request) {
       'suggestedDomain',
       'suggestedEmail',
       'notes',
+      'excludeFromCampaigns',
     ];
     const safeUpdates: Record<string, any> = {};
     for (const field of allowedFields) {

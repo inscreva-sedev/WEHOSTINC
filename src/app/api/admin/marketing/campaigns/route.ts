@@ -179,6 +179,7 @@ export async function POST(req: Request) {
         replyTo,
         delayMs = 700,
         skipAlreadyContacted = true,
+        excludeResponded = true,
         audienceMode: rawAudienceMode,
         templateId = '',
         adKey = '',
@@ -259,7 +260,11 @@ export async function POST(req: Request) {
       let skippedCount = 0;
 
       for (const lead of allSelectedLeads as any[]) {
-        if (lead.status === 'opt_out') {
+        if (lead.status === 'opt_out' || lead.excludeFromCampaigns) {
+          skippedCount++;
+          continue;
+        }
+        if (excludeResponded && lead.status === 'respondeu') {
           skippedCount++;
           continue;
         }
@@ -271,7 +276,7 @@ export async function POST(req: Request) {
           continue;
         }
         if (audienceMode === 'not_received_ad') {
-          if (lead.status === 'respondeu' || lead.status === 'convertido') {
+          if (lead.status === 'convertido') {
             skippedCount++;
             continue;
           }
