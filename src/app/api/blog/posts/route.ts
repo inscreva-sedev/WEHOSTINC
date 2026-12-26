@@ -20,6 +20,9 @@ export async function GET(req: Request) {
     if (status !== 'all') {
       filter.status = status;
     }
+    if (status === 'published') {
+      filter.$or = [{ publishedAt: null }, { publishedAt: { $lte: new Date() } }];
+    }
     if (category) {
       filter.category = category;
     }

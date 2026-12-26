@@ -24,6 +24,39 @@ export default function AdminBlogPage() {
   const [filter, setFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusDropdown, setStatusDropdown] = useState<string | null>(null);
+  const [isSeedingNews, setIsSeedingNews] = useState(false);
+
+  const handleSeedScheduledNews = async () => {
+    if (
+      !confirm(
+        'Isto vai agendar automaticamente 10 notícias (1 por dia nos próximos 10 dias, às 09:00 de Maputo). Artigos já existentes não são duplicados. Continuar?'
+      )
+    ) {
+      return;
+    }
+    setIsSeedingNews(true);
+    try {
+      const response = await fetch('/api/admin/blog/posts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'seed_scheduled_10' }),
+      });
+      const data = await response.json();
+      if (data.success) {
+        alert(
+          `Pronto! ${data.created} notícia(s) agendada(s) para os próximos 10 dias (${data.skipped} já existiam). Cada uma aparece automaticamente no blog na sua data.`
+        );
+        fetchPosts();
+      } else {
+        alert(data.error || 'Erro ao agendar notícias.');
+      }
+    } catch (error) {
+      console.error('Erro ao agendar notícias:', error);
+      alert('Erro de rede ao agendar notícias.');
+    } finally {
+      setIsSeedingNews(false);
+    }
+  };
 
   const fetchPosts = useCallback(async () => {
     try {
@@ -148,6 +181,15 @@ export default function AdminBlogPage() {
               <p className="text-gray-500 text-xs mt-0.5">Criar, editar e publicar posts do blog da plataforma</p>
             </div>
             <div className="flex flex-col sm:flex-row gap-2">
+              <button
+                type="button"
+                disabled={isSeedingNews}
+                onClick={handleSeedScheduledNews}
+                className="inline-flex items-center justify-center gap-2 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+              >
+                <Calendar size={14} />
+                <span>{isSeedingNews ? 'A agendar...' : 'Agendar 10 Notícias (10 dias)'}</span>
+              </button>
               <Link
                 href="/admin/blog/analytics"
                 className="inline-flex items-center justify-center gap-2 px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
@@ -267,9 +309,15 @@ export default function AdminBlogPage() {
                         <div className="relative">
                           <button
                             onClick={() => setStatusDropdown(statusDropdown === post.id ? null : post.id)}
-                            className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(post.status)} hover:opacity-80 transition-opacity flex items-center gap-1`}
+                            className={`px-2 py-1 rounded-full text-xs font-medium ${
+                              post.status === 'published' && post.publishedAt && new Date(post.publishedAt) > new Date()
+                                ? 'bg-amber-100 text-amber-800'
+                                : getStatusColor(post.status)
+                            } hover:opacity-80 transition-opacity flex items-center gap-1`}
                           >
-                            {getStatusLabel(post.status)}
+                            {post.status === 'published' && post.publishedAt && new Date(post.publishedAt) > new Date()
+                              ? 'Agendado'
+                              : getStatusLabel(post.status)}
                             <ChevronDown size={12} />
                           </button>
                           

@@ -36,7 +36,12 @@ async function fetchPostData(slug: string): Promise<{ post: any; relatedPosts: B
     const { connectDB } = await import('@/lib/mongodb');
     await connectDB();
     const BlogPostModel = (await import('@/lib/models/BlogPost')).default;
-    const post: any = await BlogPostModel.findOne({ slug: cleanSlug, status: 'published' }).lean();
+    const now = new Date();
+    const post: any = await BlogPostModel.findOne({
+      slug: cleanSlug,
+      status: 'published',
+      $or: [{ publishedAt: null }, { publishedAt: { $lte: now } }],
+    }).lean();
 
     if (post) {
       let relatedPosts: BlogPostData[] = [];
@@ -44,10 +49,15 @@ async function fetchPostData(slug: string): Promise<{ post: any; relatedPosts: B
         const rawRelated = await BlogPostModel.find({
           status: 'published',
           slug: { $ne: cleanSlug },
-          $or: [
-            { category: post.category },
-            { tags: { $in: post.tags || [] } }
-          ]
+          $and: [
+            { $or: [{ publishedAt: null }, { publishedAt: { $lte: now } }] },
+            {
+              $or: [
+                { category: post.category },
+                { tags: { $in: post.tags || [] } },
+              ],
+            },
+          ],
         })
           .limit(3)
           .lean();

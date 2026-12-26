@@ -13,9 +13,11 @@ export async function GET(
     const rawSlug = params.slug;
     const slug = decodeURIComponent(rawSlug).trim();
 
+    const now = new Date();
     const post: any = await BlogPost.findOne({
       slug,
-      status: 'published'
+      status: 'published',
+      $or: [{ publishedAt: null }, { publishedAt: { $lte: now } }],
     }).lean();
 
     if (!post) {
@@ -31,10 +33,15 @@ export async function GET(
       const rawRelated = await BlogPost.find({
         status: 'published',
         slug: { $ne: slug },
-        $or: [
-          { category: post.category },
-          { tags: { $in: post.tags || [] } }
-        ]
+        $and: [
+          { $or: [{ publishedAt: null }, { publishedAt: { $lte: now } }] },
+          {
+            $or: [
+              { category: post.category },
+              { tags: { $in: post.tags || [] } },
+            ],
+          },
+        ],
       })
         .limit(3)
         .lean();

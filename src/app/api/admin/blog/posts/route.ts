@@ -88,8 +88,66 @@ export async function POST(req: Request) {
     
     const BlogPost = (await import('@/lib/models/BlogPost')).default;
     const body = await req.json();
+
+    // Ação especial: agendar pacote de 10 notícias para os próximos 10 dias (idempotente)
+    if (body.action === 'seed_scheduled_10') {
+      const { SCHEDULED_NEWS_PACK_10 } = await import('@/lib/scheduledNewsPack');
+      const baseDate = new Date();
+      // 07:00 UTC = 09:00 CAT (Maputo)
+      baseDate.setUTCHours(7, 0, 0, 0);
+
+      let created = 0;
+      let skipped = 0;
+      const schedule: { title: string; slug: string; publishedAt: string; status: string }[] = [];
+
+      for (const item of SCHEDULED_NEWS_PACK_10) {
+        const targetDate = new Date(baseDate.getTime() + item.dayOffset * 24 * 60 * 60 * 1000);
+        const existing = await BlogPost.findOne({ slug: item.slug }).select('_id publishedAt').lean() as any;
+
+        if (existing) {
+          skipped++;
+          schedule.push({
+            title: item.title,
+            slug: item.slug,
+            publishedAt: existing.publishedAt ? new Date(existing.publishedAt).toISOString() : targetDate.toISOString(),
+            status: 'já_existia',
+          });
+          continue;
+        }
+
+        await BlogPost.create({
+          title: item.title,
+          slug: item.slug,
+          excerpt: item.excerpt,
+          content: item.content,
+          coverImage: item.coverImage,
+          author: body.author || { name: 'WEHOSTHERE', email: 'info@wehosthere.com' },
+          category: item.category,
+          tags: item.tags,
+          status: 'published',
+          publishedAt: targetDate,
+          featured: item.featured,
+          seo: item.seo,
+        });
+
+        created++;
+        schedule.push({
+          title: item.title,
+          slug: item.slug,
+          publishedAt: targetDate.toISOString(),
+          status: 'agendado',
+        });
+      }
+
+      return NextResponse.json({
+        success: true,
+        created,
+        skipped,
+        schedule,
+      });
+    }
     
-    const { title, excerpt, content, coverImage, author, category, tags, status, featured, seo } = body;
+    const { title, excerpt, content, coverImage, author, category, tags, status, featured, seo, publishedAt } = body;
     
     if (!title || !excerpt || !content) {
       return NextResponse.json({ 
@@ -113,6 +171,11 @@ export async function POST(req: Request) {
       }
     }
     
+    const parsedPublishedAt = publishedAt ? new Date(publishedAt) : null;
+    const isFutureScheduled = Boolean(
+      parsedPublishedAt && !isNaN(parsedPublishedAt.getTime()) && parsedPublishedAt > new Date()
+    );
+
     const post = await BlogPost.create({
       title,
       slug,
@@ -123,12 +186,13 @@ export async function POST(req: Request) {
       category: category || 'news',
       tags: tags || [],
       status: status || 'draft',
+      publishedAt: parsedPublishedAt && !isNaN(parsedPublishedAt.getTime()) ? parsedPublishedAt : null,
       featured: featured || false,
       seo: seo || {}
     });
 
-    // Se post foi publicado, criar notificação e enviar emails para todos os usuários
-    if (status === 'published') {
+    // Se post foi publicado AGORA (não agendado para o futuro), criar notificação e enviar emails
+    if (status === 'published' && !isFutureScheduled) {
       try {
         const { addAdminNotification, notifyAllUsersAboutNewPost } = await import('@/lib/notifications');
         
