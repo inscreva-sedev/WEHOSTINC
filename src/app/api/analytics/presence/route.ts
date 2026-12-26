@@ -42,9 +42,11 @@ export async function GET() {
             role: (p as any).role || 'user',
             currentPage: p.currentPage || '/',
             lastSeen: p.lastSeen,
+            onlineSince: (p as any).onlineSince || p.lastSeen,
             sessionId: p.sessionId,
             isGuest: !!p.isGuest,
             isOnline: true,
+            _source: 'presence',
           });
         }
       }
@@ -55,7 +57,8 @@ export async function GET() {
         const hasEmail = rawEmail.trim().length > 0;
         const key = hasEmail ? rawEmail.toLowerCase().trim() : `visitante_${(v.sessionId || 'anon').slice(-8)}@guest.local`;
         
-        if (!onlineMap.has(key)) {
+        const existingEntry = onlineMap.get(key);
+        if (!existingEntry) {
           const isGuest = !hasEmail;
           onlineMap.set(key, {
             userEmail: key,
@@ -64,10 +67,14 @@ export async function GET() {
             role: 'user',
             currentPage: v.page || '/',
             lastSeen: v.timestamp,
+            onlineSince: v.timestamp,
             sessionId: v.sessionId || '',
             isGuest,
             isOnline: true,
+            _source: 'visit',
           });
+        } else if (existingEntry._source === 'visit' && v.timestamp && v.timestamp < existingEntry.onlineSince) {
+          existingEntry.onlineSince = v.timestamp;
         }
       }
 
@@ -96,7 +103,9 @@ export async function GET() {
         } catch (_) {}
       }
 
-      const online = Array.from(onlineMap.values()).sort((a, b) => (b.lastSeen > a.lastSeen ? 1 : -1));
+      const online = Array.from(onlineMap.values())
+        .map(({ _source, ...rest }) => rest)
+        .sort((a, b) => (b.lastSeen > a.lastSeen ? 1 : -1));
 
       // Histórico de utilizadores vistos recentemente (últimas 30 sessões distintas)
       const allPresence = await UserPresenceModel.find({}).sort({ lastSeen: -1 }).limit(40).lean();
@@ -124,6 +133,7 @@ export async function GET() {
           role: dbUser?.role || p.role || 'user',
           currentPage: p.currentPage || '/',
           lastSeen: p.lastSeen,
+          onlineSince: p.onlineSince || p.lastSeen,
           sessionId: p.sessionId,
           isGuest: !!p.isGuest,
         };
@@ -186,8 +196,9 @@ export async function POST(req: NextRequest) {
       } catch (err) {}
     }
 
-    const now = new Date().toISOString();
-    const presenceData = {
+    const nowMs = Date.now();
+    const now = new Date(nowMs).toISOString();
+    const basePresenceData = {
       userEmail: effectiveEmail,
       userName: effectiveName,
       userAvatar: resolvedAvatar,
@@ -201,24 +212,35 @@ export async function POST(req: NextRequest) {
 
     if (await tryMongo()) {
       try {
+        // Consultar presença anterior para preservar onlineSince e detectar retorno de indicado
+        const prevPresence = await UserPresenceModel.findOne({ userEmail: effectiveEmail })
+          .select('lastSeen onlineSince')
+          .lean() as any;
+
+        const prevLastSeenMs = prevPresence?.lastSeen ? new Date(prevPresence.lastSeen).getTime() : NaN;
+        const wasRecentlyOnline =
+          !Number.isNaN(prevLastSeenMs) && nowMs - prevLastSeenMs <= ONLINE_THRESHOLD_MS;
+
+        // Manter onlineSince enquanto a sessão permanecer ativa; reiniciar se ficou offline > 5 min
+        const onlineSince =
+          wasRecentlyOnline && prevPresence?.onlineSince
+            ? prevPresence.onlineSince
+            : wasRecentlyOnline && prevPresence?.lastSeen
+            ? prevPresence.lastSeen
+            : now;
+
         // Verificar se é um cliente indicado sem compra que voltou após >12h ausente
         let shouldNotifyAffiliateReturn = false;
-        if (!isGuest && referredByCode && userPlan === 'none') {
-          const prevPresence = await UserPresenceModel.findOne({ userEmail: effectiveEmail })
-            .select('lastSeen')
-            .lean() as any;
+        if (!isGuest && referredByCode && userPlan === 'none' && !Number.isNaN(prevLastSeenMs)) {
           const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
-          if (prevPresence?.lastSeen) {
-            const elapsed = Date.now() - new Date(prevPresence.lastSeen).getTime();
-            if (elapsed >= TWELVE_HOURS_MS) {
-              shouldNotifyAffiliateReturn = true;
-            }
+          if (nowMs - prevLastSeenMs >= TWELVE_HOURS_MS) {
+            shouldNotifyAffiliateReturn = true;
           }
         }
 
         await UserPresenceModel.findOneAndUpdate(
           { userEmail: effectiveEmail },
-          presenceData,
+          { ...basePresenceData, onlineSince },
           { upsert: true, new: true }
         );
 
@@ -254,9 +276,15 @@ export async function POST(req: NextRequest) {
     // Fallback em memória
     const idx = FALLBACK_PRESENCE.findIndex(p => p.userEmail === effectiveEmail);
     if (idx >= 0) {
-      FALLBACK_PRESENCE[idx] = presenceData;
+      const prev = FALLBACK_PRESENCE[idx];
+      const prevMs = prev?.lastSeen ? new Date(prev.lastSeen).getTime() : NaN;
+      const stillOnline = !Number.isNaN(prevMs) && nowMs - prevMs <= ONLINE_THRESHOLD_MS;
+      FALLBACK_PRESENCE[idx] = {
+        ...basePresenceData,
+        onlineSince: stillOnline && prev?.onlineSince ? prev.onlineSince : now,
+      };
     } else {
-      FALLBACK_PRESENCE.unshift(presenceData);
+      FALLBACK_PRESENCE.unshift({ ...basePresenceData, onlineSince: now });
     }
     if (FALLBACK_PRESENCE.length > 200) FALLBACK_PRESENCE = FALLBACK_PRESENCE.slice(0, 200);
 

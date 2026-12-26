@@ -368,8 +368,8 @@ export default function AdminPage() {
   const [academyTab, setAcademyTab] = useState<'orders' | 'enrollments' | 'certificates'>('orders');
 
   // Analytics State
-  const [onlineUsers, setOnlineUsers] = useState<Array<{ userEmail: string; userName: string; userAvatar?: string; role?: string; lastSeen: string; currentPage: string; isOnline: boolean; isGuest?: boolean }>>([]);
-  const [recentPresence, setRecentPresence] = useState<Array<{ userEmail: string; userName: string; userAvatar?: string; role?: string; lastSeen: string; currentPage: string; isOnline?: boolean; isGuest?: boolean }>>([]);
+  const [onlineUsers, setOnlineUsers] = useState<Array<{ userEmail: string; userName: string; userAvatar?: string; role?: string; lastSeen: string; onlineSince?: string; currentPage: string; isOnline: boolean; isGuest?: boolean }>>([]);
+  const [recentPresence, setRecentPresence] = useState<Array<{ userEmail: string; userName: string; userAvatar?: string; role?: string; lastSeen: string; onlineSince?: string; currentPage: string; isOnline?: boolean; isGuest?: boolean }>>([]);
   const [visitStats, setVisitStats] = useState<{ total: number; uniqueVisitors: number; topPages: Array<{ page: string; count: number }>; milestones?: any }>({ total: 0, uniqueVisitors: 0, topPages: [] });
   const [visitStatsPeriod, setVisitStatsPeriod] = useState<'today' | 'week' | 'month' | 'all'>('all');
 
@@ -2059,7 +2059,18 @@ return (
                     <p className="text-[10px] sm:text-sm">Nenhum utilizador online</p>
                   </div>
                 ) : (
-                  onlineUsers.map(u => (
+                  onlineUsers.map(u => {
+                    const startedAtMs = new Date(u.onlineSince || u.lastSeen).getTime();
+                    const elapsedMin = Number.isNaN(startedAtMs) ? 0 : Math.max(0, Math.floor((Date.now() - startedAtMs) / 60000));
+                    const onlineDurationLabel =
+                      elapsedMin < 1
+                        ? 'há <1m'
+                        : elapsedMin < 60
+                        ? `há ${elapsedMin}m`
+                        : elapsedMin % 60 === 0
+                        ? `há ${Math.floor(elapsedMin / 60)}h`
+                        : `há ${Math.floor(elapsedMin / 60)}h ${elapsedMin % 60}m`;
+                    return (
                     <div key={u.userEmail} className="flex items-center space-x-2 sm:space-x-3 px-3 sm:px-5 py-2 sm:py-3 hover:bg-gray-50 transition">
                       <div className="relative">
                         <div className={`w-7 h-7 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-white font-bold text-[10px] sm:text-sm flex-shrink-0 ${u.isGuest
@@ -2089,9 +2100,13 @@ return (
                         </div>
                         <p className="text-[10px] sm:text-xs text-gray-500 truncate font-mono">{u.currentPage}</p>
                       </div>
-                      <span className="text-[9px] sm:text-[10px] text-emerald-600 font-bold bg-emerald-50 px-1 sm:px-1.5 py-0.5 rounded-full whitespace-nowrap">ONLINE</span>
+                      <div className="flex flex-col items-end gap-0.5 flex-shrink-0">
+                        <span className="text-[9px] sm:text-[10px] text-emerald-600 font-bold bg-emerald-50 px-1.5 py-0.5 rounded-full whitespace-nowrap">ONLINE</span>
+                        <span className="text-[9px] sm:text-[10px] text-emerald-700/80 font-medium whitespace-nowrap">{onlineDurationLabel}</span>
+                      </div>
                     </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
 

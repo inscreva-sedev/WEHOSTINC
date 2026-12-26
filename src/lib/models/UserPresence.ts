@@ -6,6 +6,7 @@ export interface IUserPresence extends Document {
   userAvatar?: string;
   role?: string;
   lastSeen: string;
+  onlineSince?: string;
   currentPage: string;
   sessionId: string;
   isOnline: boolean;
@@ -18,6 +19,7 @@ const UserPresenceSchema = new Schema<IUserPresence>({
   userAvatar: { type: String, default: '' },
   role: { type: String, default: 'user' },
   lastSeen: { type: String, default: () => new Date().toISOString() },
+  onlineSince: { type: String, default: () => new Date().toISOString() },
   currentPage: { type: String, default: '/' },
   sessionId: { type: String, default: '' },
   isOnline: { type: Boolean, default: true },
