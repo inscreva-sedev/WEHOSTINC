@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 import { 
   ArrowLeft,
@@ -72,12 +72,35 @@ export default function EmailDomainsPage() {
   const [emailSearchTerm, setEmailSearchTerm] = useState('');
   const [loadingEmails, setLoadingEmails] = useState(true);
   const [users, setUsers] = useState<any[]>([]);
+  const autoInitAttemptedRef = useRef(false);
+
+  const safeParseJson = async (res: Response): Promise<any | null> => {
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) return null;
+    try {
+      return await res.json();
+    } catch {
+      return null;
+    }
+  };
+
+  const formatHttpError = (status: number, fallback: string, serverError?: string) => {
+    if (serverError) return serverError;
+    if (status === 429) {
+      return 'Servidor temporariamente sobrecarregado (429 - muitas requisições). Aguarde alguns segundos e tente novamente.';
+    }
+    if (status === 503 || status === 502 || status === 504) {
+      return 'Servidor temporariamente indisponível ou a reiniciar (503). Aguarde 1 minuto e recarregue.';
+    }
+    return fallback;
+  };
 
   const fetchUsers = async () => {
     try {
       const res = await fetch('/api/users');
-      const data = await res.json();
-      if (data.users && Array.isArray(data.users)) {
+      if (!res.ok) return;
+      const data = await safeParseJson(res);
+      if (data?.users && Array.isArray(data.users)) {
         setUsers(data.users);
       }
     } catch (e) {
@@ -86,33 +109,9 @@ export default function EmailDomainsPage() {
   };
 
   useEffect(() => {
-    fetchDomains();
+    fetchDomains({ allowAutoInit: true });
     fetchEmailAccounts();
     fetchUsers();
-    
-    // Auto-initialize wehosthere.com for admin if it doesn't exist
-    const autoInitialize = async () => {
-      const user = auth.getCurrentUser();
-      if (user && auth.isAdminUser(user)) {
-        // Check if wehosthere.com already exists
-        try {
-          const response = await fetch('/api/email-providers/migadu/domains');
-          const data = await response.json();
-          if (data.success && data.domains) {
-            const hasWehosthere = data.domains.some((d: any) => d.domainName === 'wehosthere.com');
-            if (!hasWehosthere) {
-              console.log('[Auto-init] wehosthere.com not found, initializing...');
-              await handleInitializeDefault();
-            }
-          }
-        } catch (error) {
-          console.error('[Auto-init] Error checking for wehosthere.com:', error);
-        }
-      }
-    };
-    
-    // Delay auto-init to avoid conflicts with initial fetch
-    setTimeout(autoInitialize, 2000);
 
     const interval = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
@@ -128,8 +127,8 @@ export default function EmailDomainsPage() {
     try {
       const res = await fetch('/api/emails');
       if (res.ok) {
-        const data = await res.json();
-        if (data.emails && Array.isArray(data.emails)) {
+        const data = await safeParseJson(res);
+        if (data?.emails && Array.isArray(data.emails)) {
           setEmailAccounts(data.emails);
         }
       }
@@ -172,16 +171,47 @@ export default function EmailDomainsPage() {
     setToast({ type: 'success', message: `Conta ${emailAcc.email} eliminada.` });
   };
 
-  const fetchDomains = async () => {
+  const fetchDomains = async (opts?: { allowAutoInit?: boolean }) => {
     try {
       const response = await fetch('/api/email-providers/migadu/domains');
-      const data = await response.json();
-      if (data.success) {
+      const data = await safeParseJson(response);
+
+      if (!response.ok || !data) {
+        setToast({
+          type: 'error',
+          message: formatHttpError(
+            response.status,
+            'Erro ao carregar domínios. Tente novamente em instantes.',
+            data?.error
+          ),
+        });
+        return;
+      }
+
+      if (data.success && Array.isArray(data.domains)) {
         setDomains(data.domains);
+
+        // Auto-initialize wehosthere.com once using the already-fetched response (no duplicate API call)
+        if (opts?.allowAutoInit && !autoInitAttemptedRef.current) {
+          const user = auth.getCurrentUser();
+          const hasWehosthere = data.domains.some((d: any) => d.domainName === 'wehosthere.com');
+          if (user && auth.isAdminUser(user) && !hasWehosthere) {
+            autoInitAttemptedRef.current = true;
+            await handleInitializeDefault();
+          }
+        }
+      } else {
+        setToast({
+          type: 'error',
+          message: data.error || 'Erro ao carregar domínios.',
+        });
       }
     } catch (error) {
       console.error('Failed to fetch domains:', error);
-      setToast({ type: 'error', message: 'Failed to load domains' });
+      setToast({
+        type: 'error',
+        message: 'Erro de comunicação ao carregar domínios. Verifique a rede e tente novamente.',
+      });
     } finally {
       setLoading(false);
     }
@@ -263,7 +293,14 @@ export default function EmailDomainsPage() {
     setIsSyncing(true);
     try {
       const res = await fetch('/api/email-providers/migadu/sync-all', { method: 'POST' });
-      const data = await res.json();
+      const data = await safeParseJson(res);
+      if (!res.ok || !data) {
+        setToast({
+          type: 'error',
+          message: formatHttpError(res.status, 'Erro ao sincronizar com a Migadu.', data?.error),
+        });
+        return;
+      }
       await fetchDomains();
       await fetchEmailAccounts();
       if (data.success) {
@@ -317,12 +354,19 @@ export default function EmailDomainsPage() {
         })
       });
 
-      const data = await response.json();
+      const data = await safeParseJson(response);
+      if (!response.ok || !data) {
+        setToast({
+          type: 'error',
+          message: formatHttpError(response.status, 'Erro ao inicializar domínio padrão.', data?.error),
+        });
+        return;
+      }
       
       if (data.success) {
         setToast({ 
           type: 'success', 
-          message: `Domínio wehosthere.com inicializado com sucesso! ${data.emails.length} emails criados.` 
+          message: `Domínio wehosthere.com inicializado com sucesso! ${(data.emails || []).length} emails criados.` 
         });
         fetchDomains();
       } else {
