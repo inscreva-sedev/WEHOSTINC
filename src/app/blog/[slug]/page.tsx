@@ -10,7 +10,7 @@ interface Props {
 
 async function fetchPostData(slug: string): Promise<{ post: any; relatedPosts: BlogPostData[] } | null> {
   const cleanSlug = decodeURIComponent(slug).trim();
-  const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'https://wehostinc.onrender.com';
+  const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'https://wehosthere-backend.onrender.com';
 
   // 1. Tentar buscar pelo backend (Render / API)
   try {
