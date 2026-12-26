@@ -310,15 +310,13 @@ function renderContent(content: string) {
   if (elements.length >= 4) {
     const midPoint = Math.floor(elements.length / 2);
     const inArticleAd = (
-      <div
+      <AdSenseBanner
         key="mid-story-adsense"
-        className="story-in-article-ad my-8 p-4 rounded-2xl bg-slate-50/80 border border-dashed border-slate-200/80 text-center"
-      >
-        <span className="text-[10px] uppercase font-bold tracking-widest text-slate-400 block mb-2 select-none">
-          Publicidade
-        </span>
-        <AdSenseBanner format="auto" responsive={true} />
-      </div>
+        format="auto"
+        responsive={true}
+        label="Publicidade"
+        wrapperClassName="story-in-article-ad my-8 p-4 rounded-2xl bg-slate-50/80 border border-dashed border-slate-200/80 text-center overflow-hidden"
+      />
     );
     elements.splice(midPoint, 0, inArticleAd);
   }
@@ -2488,12 +2486,12 @@ export default function RevistaStoryClient({ initialStory }: { initialStory?: St
           />
 
           {/* AdSense - Fim do Artigo */}
-          <div className="story-bottom-ad my-8 p-4 rounded-2xl bg-slate-50/80 border border-dashed border-slate-200/80 text-center">
-            <span className="text-[10px] uppercase font-bold tracking-widest text-slate-400 block mb-2 select-none">
-              Publicidade
-            </span>
-            <AdSenseBanner format="auto" responsive={true} />
-          </div>
+          <AdSenseBanner
+            format="auto"
+            responsive={true}
+            label="Publicidade"
+            wrapperClassName="story-bottom-ad my-8 p-4 rounded-2xl bg-slate-50/80 border border-dashed border-slate-200/80 text-center overflow-hidden"
+          />
 
           {/* Tags */}
           {story.tags?.length > 0 && (

@@ -633,8 +633,8 @@ export default function BlogPostClient({
           )}
         </div>
 
-        {/* AdSense Banner Responsivo */}
-        <AdSenseBanner className="my-8" />
+        {/* AdSense Banner Responsivo (não renderiza na pré-visualização admin) */}
+        {!isPreview && <AdSenseBanner className="my-8" />}
 
         {/* Resumo com Cores Fortes e Legíveis */}
         {post.excerpt && (
