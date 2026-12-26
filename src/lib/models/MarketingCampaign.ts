@@ -30,6 +30,16 @@ const MarketingCampaignSchema = new mongoose.Schema({
     default: '',
     trim: true,
   },
+  templateId: {
+    type: String,
+    default: '',
+    trim: true,
+  },
+  adKey: {
+    type: String,
+    default: '',
+    trim: true,
+  },
   targetFilter: {
     type: String,
     default: 'selected',
@@ -86,5 +96,7 @@ const MarketingCampaignSchema = new mongoose.Schema({
 
 MarketingCampaignSchema.index({ createdAt: -1 });
 MarketingCampaignSchema.index({ status: 1 });
+MarketingCampaignSchema.index({ adKey: 1 });
+MarketingCampaignSchema.index({ templateId: 1 });
 
 export default mongoose.models.MarketingCampaign || mongoose.model('MarketingCampaign', MarketingCampaignSchema);

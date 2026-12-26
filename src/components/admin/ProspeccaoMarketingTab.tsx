@@ -62,6 +62,8 @@ interface MarketingCampaignRecord {
   _id: string;
   name: string;
   subject: string;
+  templateId?: string;
+  adKey?: string;
   status: string;
   totalRecipients: number;
   sentCount: number;
@@ -74,6 +76,8 @@ interface MarketingCampaignRecord {
   sentAt?: string;
   createdAt?: string;
 }
+
+type AudienceMode = 'never_contacted' | 'not_received_ad' | 'force_resend';
 
 interface MarketingAttachmentItem {
   filename: string;
@@ -171,6 +175,10 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   const [statusFilter, setStatusFilter] = useState<'all' | LeadStatus>('all');
   const [onlyGmail, setOnlyGmail] = useState(false);
   const [onlyFollowupReady, setOnlyFollowupReady] = useState(false);
+  const [contactCountFilter, setContactCountFilter] = useState<'all' | '0' | '1' | '2plus'>('all');
+  const [minDaysSinceContact, setMinDaysSinceContact] = useState<number>(0);
+  const [receivedFilterMode, setReceivedFilterMode] = useState<'all' | 'received' | 'not_received'>('all');
+  const [receivedFilterTarget, setReceivedFilterTarget] = useState<string>('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [campaignBatchLimit, setCampaignBatchLimit] = useState<number | null>(null);
   const [retryingCampaignId, setRetryingCampaignId] = useState<string | null>(null);
@@ -212,7 +220,8 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   const [fromName, setFromName] = useState('WEHOSTHERE Comercial');
   const [replyTo, setReplyTo] = useState('info@wehosthere.com');
   const [delayMs, setDelayMs] = useState(800);
-  const [skipAlreadyContacted, setSkipAlreadyContacted] = useState(true);
+  const [audienceMode, setAudienceMode] = useState<AudienceMode>('never_contacted');
+  const [adKey, setAdKey] = useState(DEFAULT_PROSPECTION_TEMPLATES[0].id);
   const [includeVisualGallery, setIncludeVisualGallery] = useState(true);
   const [previewLeadId, setPreviewLeadId] = useState('');
   const [testEmail, setTestEmail] = useState('');
@@ -292,8 +301,131 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
     ).length;
   }, [leads]);
 
+  const emailCampaignHistory = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        campaignId: string;
+        name: string;
+        subject: string;
+        adKey: string;
+        templateId: string;
+        groupKey: string;
+        sentAt: string;
+      }[]
+    >();
+
+    for (const camp of campaigns) {
+      if (!Array.isArray(camp.sentLeadEmails) || camp.sentLeadEmails.length === 0) continue;
+      const campAdKey = (camp.adKey || '').trim().toLowerCase();
+      const campTemplateId = (camp.templateId || '').trim();
+      const campSubject = (camp.subject || '').trim();
+      const groupKey = campAdKey || campTemplateId.toLowerCase() || campSubject.toLowerCase();
+      const sentAt = camp.sentAt || camp.createdAt || '';
+
+      for (const rawEmail of camp.sentLeadEmails) {
+        const email = String(rawEmail || '').trim().toLowerCase();
+        if (!email) continue;
+        const list = map.get(email) || [];
+        list.push({
+          campaignId: camp._id,
+          name: camp.name,
+          subject: campSubject,
+          adKey: campAdKey,
+          templateId: campTemplateId,
+          groupKey,
+          sentAt,
+        });
+        map.set(email, list);
+      }
+    }
+
+    map.forEach((list) => {
+      list.sort((a, b) => new Date(b.sentAt || 0).getTime() - new Date(a.sentAt || 0).getTime());
+    });
+
+    return map;
+  }, [campaigns]);
+
+  const adFilterOptions = useMemo(() => {
+    const groups = new Map<
+      string,
+      { key: string; label: string; emails: Set<string>; campaignCount: number; latestAt: string }
+    >();
+
+    for (const camp of campaigns) {
+      if (!Array.isArray(camp.sentLeadEmails) || camp.sentLeadEmails.length === 0) continue;
+      const campAdKey = (camp.adKey || '').trim().toLowerCase();
+      const campTemplateId = (camp.templateId || '').trim();
+      const campSubject = (camp.subject || '').trim();
+      const key = campAdKey || campTemplateId.toLowerCase() || campSubject.toLowerCase();
+      if (!key) continue;
+
+      const label = camp.adKey
+        ? camp.adKey
+        : camp.templateId
+        ? camp.templateId
+        : camp.subject.length > 48
+        ? `${camp.subject.slice(0, 48)}…`
+        : camp.subject;
+      const existing = groups.get(key) || {
+        key,
+        label,
+        emails: new Set<string>(),
+        campaignCount: 0,
+        latestAt: camp.sentAt || camp.createdAt || '',
+      };
+      existing.campaignCount++;
+      for (const email of camp.sentLeadEmails) {
+        if (email) existing.emails.add(String(email).trim().toLowerCase());
+      }
+      groups.set(key, existing);
+    }
+
+    return Array.from(groups.values())
+      .map((g) => ({
+        key: g.key,
+        label: g.label,
+        uniqueRecipients: g.emails.size,
+        campaignCount: g.campaignCount,
+      }))
+      .sort((a, b) => b.uniqueRecipients - a.uniqueRecipients);
+  }, [campaigns]);
+
+  const receivedCurrentAdEmails = useMemo(() => {
+    const set = new Set<string>();
+    const normalizedAdKey = adKey.trim().toLowerCase();
+    const normalizedSubject = subject.trim().toLowerCase();
+
+    for (const camp of campaigns) {
+      if (!Array.isArray(camp.sentLeadEmails) || camp.sentLeadEmails.length === 0) continue;
+      if (retryingCampaignId && camp._id === retryingCampaignId) continue;
+
+      const campAdKey = (camp.adKey || '').trim().toLowerCase();
+      const campTemplateId = (camp.templateId || '').trim().toLowerCase();
+      const campSubject = (camp.subject || '').trim().toLowerCase();
+
+      const matchesAd =
+        (normalizedAdKey && (campAdKey === normalizedAdKey || campTemplateId === normalizedAdKey)) ||
+        (normalizedSubject && campSubject === normalizedSubject);
+
+      if (matchesAd) {
+        for (const email of camp.sentLeadEmails) {
+          if (email) set.add(String(email).trim().toLowerCase());
+        }
+      }
+    }
+    return set;
+  }, [campaigns, adKey, subject, retryingCampaignId]);
+
+  const hasExtraFilters =
+    contactCountFilter !== 'all' ||
+    minDaysSinceContact > 0 ||
+    (receivedFilterMode !== 'all' && Boolean(receivedFilterTarget));
+
   const filteredLeads = useMemo(() => {
-    const fiveDaysMs = 5 * 24 * 60 * 60 * 1000;
+    const dayMs = 24 * 60 * 60 * 1000;
+    const fiveDaysMs = 5 * dayMs;
     const now = Date.now();
     return leads.filter((lead) => {
       if (sectorFilter !== 'all' && lead.sector !== sectorFilter) return false;
@@ -303,6 +435,26 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       if (onlyFollowupReady) {
         if (lead.status !== 'contactado' || !lead.lastContactedAt) return false;
         if (now - new Date(lead.lastContactedAt).getTime() < fiveDaysMs) return false;
+      }
+      if (contactCountFilter !== 'all') {
+        const count = lead.contactCount || 0;
+        if (contactCountFilter === '0' && count !== 0) return false;
+        if (contactCountFilter === '1' && count !== 1) return false;
+        if (contactCountFilter === '2plus' && count < 2) return false;
+      }
+      if (minDaysSinceContact > 0) {
+        if (!lead.lastContactedAt) return false;
+        if (now - new Date(lead.lastContactedAt).getTime() < minDaysSinceContact * dayMs) {
+          return false;
+        }
+      }
+      if (receivedFilterMode !== 'all' && receivedFilterTarget) {
+        const history = emailCampaignHistory.get(lead.email.toLowerCase()) || [];
+        const matched = receivedFilterTarget.startsWith('ad:')
+          ? history.some((h) => h.groupKey === receivedFilterTarget.slice(3))
+          : history.some((h) => h.campaignId === receivedFilterTarget);
+        if (receivedFilterMode === 'received' && !matched) return false;
+        if (receivedFilterMode === 'not_received' && matched) return false;
       }
       if (search.trim()) {
         const q = search.toLowerCase();
@@ -315,7 +467,20 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       }
       return true;
     });
-  }, [leads, sectorFilter, priorityFilter, statusFilter, onlyGmail, onlyFollowupReady, search]);
+  }, [
+    leads,
+    sectorFilter,
+    priorityFilter,
+    statusFilter,
+    onlyGmail,
+    onlyFollowupReady,
+    contactCountFilter,
+    minDaysSinceContact,
+    receivedFilterMode,
+    receivedFilterTarget,
+    emailCampaignHistory,
+    search,
+  ]);
 
   const selectedLeads = useMemo(() => {
     const set = new Set(selectedIds);
@@ -327,14 +492,18 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
     return base.filter((l) => {
       if (l.status === 'opt_out') return false;
       if (
-        skipAlreadyContacted &&
+        audienceMode === 'never_contacted' &&
         (l.status === 'contactado' || l.status === 'respondeu' || l.status === 'convertido')
       ) {
         return false;
       }
+      if (audienceMode === 'not_received_ad') {
+        if (l.status === 'respondeu' || l.status === 'convertido') return false;
+        if (receivedCurrentAdEmails.has(l.email.toLowerCase())) return false;
+      }
       return true;
     });
-  }, [selectedLeads, filteredLeads, skipAlreadyContacted]);
+  }, [selectedLeads, filteredLeads, audienceMode, receivedCurrentAdEmails]);
 
   const eligibleForCampaign = useMemo(() => {
     if (campaignBatchLimit === null || campaignBatchLimit <= 0) {
@@ -354,31 +523,54 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   }, [eligibleForCampaign]);
 
   const selectableFilteredLeads = useMemo(() => {
-    const explicitlyFilteringContacted =
+    const explicitlyTargetingContacted =
       onlyFollowupReady ||
+      contactCountFilter === '1' ||
+      contactCountFilter === '2plus' ||
+      minDaysSinceContact > 0 ||
+      (receivedFilterMode !== 'all' && Boolean(receivedFilterTarget)) ||
       statusFilter === 'contactado' ||
       statusFilter === 'respondeu' ||
       statusFilter === 'convertido';
 
     return filteredLeads.filter((l) => {
       if (l.status === 'opt_out') return false;
+      if (statusFilter !== 'convertido' && l.status === 'convertido') return false;
       if (
-        !explicitlyFilteringContacted &&
+        !explicitlyTargetingContacted &&
         (l.status === 'contactado' || l.status === 'respondeu' || l.status === 'convertido')
       ) {
         return false;
       }
       return true;
     });
-  }, [filteredLeads, onlyFollowupReady, statusFilter]);
+  }, [
+    filteredLeads,
+    onlyFollowupReady,
+    contactCountFilter,
+    minDaysSinceContact,
+    receivedFilterMode,
+    receivedFilterTarget,
+    statusFilter,
+  ]);
 
   const skippedBecauseAlreadyContactedCount = useMemo(() => {
-    if (!skipAlreadyContacted) return 0;
     const base = selectedLeads.length > 0 ? selectedLeads : filteredLeads;
     return base.filter(
       (l) => l.status === 'contactado' || l.status === 'respondeu' || l.status === 'convertido'
     ).length;
-  }, [selectedLeads, filteredLeads, skipAlreadyContacted]);
+  }, [selectedLeads, filteredLeads]);
+
+  const skippedBecauseAlreadyReceivedAdCount = useMemo(() => {
+    const base = selectedLeads.length > 0 ? selectedLeads : filteredLeads;
+    return base.filter(
+      (l) =>
+        l.status !== 'opt_out' &&
+        l.status !== 'respondeu' &&
+        l.status !== 'convertido' &&
+        receivedCurrentAdEmails.has(l.email.toLowerCase())
+    ).length;
+  }, [selectedLeads, filteredLeads, receivedCurrentAdEmails]);
 
   const previewLead = useMemo(() => {
     if (sendMode === 'direct') {
@@ -697,6 +889,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
 
   const handleSelectTemplate = (templateId: string) => {
     setSelectedTemplateId(templateId);
+    setAdKey(templateId);
     const found = DEFAULT_PROSPECTION_TEMPLATES.find((t) => t.id === templateId);
     if (found) {
       setSubject(found.subject);
@@ -712,7 +905,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
         setFromName('WEHOSTHERE Comercial');
       }
       if (templateId === 'followup_7dias') {
-        setSkipAlreadyContacted(false);
+        setAudienceMode('not_received_ad');
       }
     }
   };
@@ -816,7 +1009,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       (l) => l.status === 'contactado' || l.status === 'respondeu' || l.status === 'convertido'
     );
     if (!hasUncontacted && hasAlreadyContacted) {
-      setSkipAlreadyContacted(false);
+      setAudienceMode('not_received_ad');
     }
     if (selectedLeads.length > 0) {
       setCampaignBatchLimit(null);
@@ -907,7 +1100,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
     setSendMode('campaign');
     setEmailProvider((prev) => (prev === 'resend' ? 'auto' : prev));
     setSelectedIds(matchingIds);
-    setSkipAlreadyContacted(false);
+    setAudienceMode('force_resend');
     setCampaignName(camp.name);
     setSubView('campaign');
     onToast({
@@ -955,7 +1148,10 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
             fromName,
             replyTo,
             delayMs,
-            skipAlreadyContacted,
+            skipAlreadyContacted: audienceMode === 'never_contacted',
+            audienceMode,
+            templateId: selectedTemplateId,
+            adKey: adKey.trim().toLowerCase() || selectedTemplateId,
             attachmentFilenames: selectedAttachments,
             includeVisualGallery,
             layout: emailLayout,
@@ -1391,6 +1587,97 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
               </select>
             </div>
 
+            {/* Filtros de histórico / próximo anúncio */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-gray-100">
+              <select
+                value={contactCountFilter}
+                onChange={(e) => setContactCountFilter(e.target.value as 'all' | '0' | '1' | '2plus')}
+                className="bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-700"
+                title="Filtrar pela quantidade de anúncios/e-mails já recebidos"
+              >
+                <option value="all">Envios: Todos</option>
+                <option value="0">Nunca receberam (0)</option>
+                <option value="1">Receberam 1 anúncio</option>
+                <option value="2plus">Receberam 2+ anúncios</option>
+              </select>
+
+              <select
+                value={minDaysSinceContact}
+                onChange={(e) => setMinDaysSinceContact(Number(e.target.value))}
+                className="bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-700"
+                title="Filtrar empresas cujo último contacto foi há pelo menos X dias"
+              >
+                <option value={0}>Último contacto: Qualquer data</option>
+                <option value={3}>Último contacto: há +3 dias</option>
+                <option value={5}>Último contacto: há +5 dias</option>
+                <option value={7}>Último contacto: há +7 dias</option>
+                <option value={14}>Último contacto: há +14 dias</option>
+                <option value={30}>Último contacto: há +30 dias</option>
+              </select>
+
+              <select
+                value={receivedFilterMode}
+                onChange={(e) => {
+                  const next = e.target.value as 'all' | 'received' | 'not_received';
+                  setReceivedFilterMode(next);
+                  if (next === 'all') setReceivedFilterTarget('');
+                }}
+                className="bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-700"
+                title="Filtrar empresas que já receberam ou ainda não receberam uma campanha/anúncio específico"
+              >
+                <option value="all">Histórico: Qualquer anúncio</option>
+                <option value="received">Já recebeu o anúncio/campanha...</option>
+                <option value="not_received">Ainda NÃO recebeu...</option>
+              </select>
+
+              {receivedFilterMode !== 'all' ? (
+                <select
+                  value={receivedFilterTarget}
+                  onChange={(e) => setReceivedFilterTarget(e.target.value)}
+                  className="bg-blue-50/70 border border-blue-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-800"
+                >
+                  <option value="">-- Escolha o anúncio ou campanha --</option>
+                  {adFilterOptions.length > 0 && (
+                    <optgroup label="Por Anúncio / Grupo">
+                      {adFilterOptions.map((opt) => (
+                        <option key={opt.key} value={`ad:${opt.key}`}>
+                          {opt.label} ({opt.uniqueRecipients} empresas · {opt.campaignCount} lote{opt.campaignCount > 1 ? 's' : ''})
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {campaigns.filter((c) => (c.sentLeadEmails || []).length > 0).length > 0 && (
+                    <optgroup label="Por Campanha Específica">
+                      {campaigns
+                        .filter((c) => (c.sentLeadEmails || []).length > 0)
+                        .map((c) => (
+                          <option key={c._id} value={c._id}>
+                            {c.name} ({c.sentLeadEmails?.length || 0})
+                          </option>
+                        ))}
+                    </optgroup>
+                  )}
+                </select>
+              ) : hasExtraFilters ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContactCountFilter('all');
+                    setMinDaysSinceContact(0);
+                    setReceivedFilterMode('all');
+                    setReceivedFilterTarget('');
+                  }}
+                  className="px-3 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-xs font-bold text-gray-700 cursor-pointer"
+                >
+                  Limpar filtros de histórico
+                </button>
+              ) : (
+                <div className="hidden lg:flex items-center text-[11px] text-gray-400 px-2">
+                  Ex.: 1 anúncio + há +7 dias + lote 50
+                </div>
+              )}
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-gray-100">
               <div className="flex flex-wrap items-center gap-3">
                 <label className="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
@@ -1658,14 +1945,36 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                               <option value="convertido">Convertido</option>
                               <option value="opt_out">Opt-out</option>
                             </select>
-                            {(lead.contactCount || 0) > 0 && (
-                              <div className="text-[10px] text-gray-400 mt-1">
-                                {lead.contactCount}x enviado
-                                {lead.lastContactedAt
-                                  ? ` · ${new Date(lead.lastContactedAt).toLocaleDateString('pt-PT')}`
-                                  : ''}
-                              </div>
-                            )}
+                            {(lead.contactCount || 0) > 0 && (() => {
+                              const leadHistory = emailCampaignHistory.get(lead.email.toLowerCase()) || [];
+                              const latest = leadHistory[0];
+                              const tooltipLines = leadHistory
+                                .map((h) => {
+                                  const dt = h.sentAt
+                                    ? new Date(h.sentAt).toLocaleDateString('pt-PT')
+                                    : '';
+                                  return `• ${h.adKey || h.templateId || h.name}${dt ? ` (${dt})` : ''}`;
+                                })
+                                .join('\n');
+                              return (
+                                <div className="mt-1 space-y-0.5">
+                                  <div className="text-[10px] text-gray-400">
+                                    {lead.contactCount}x enviado
+                                    {lead.lastContactedAt
+                                      ? ` · ${new Date(lead.lastContactedAt).toLocaleDateString('pt-PT')}`
+                                      : ''}
+                                  </div>
+                                  {latest && (
+                                    <div
+                                      title={tooltipLines}
+                                      className="inline-block max-w-[170px] truncate text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200"
+                                    >
+                                      Último: {latest.adKey || latest.templateId || latest.name}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })()}
                           </td>
                           <td className="py-3 px-2 text-right">
                             <div className="inline-flex items-center gap-1">
@@ -1751,6 +2060,10 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                     <p className="text-[11px] text-gray-600 mt-0.5">
                       {selectedLeads.length > 0
                         ? `A partir de ${selectedLeads.length} lead(s) selecionado(s) manualmente · prioridade alta primeiro`
+                        : audienceMode === 'not_received_ad'
+                        ? `Inclui já contactados que ainda NÃO receberam "${adKey || selectedTemplateId}" · prioridade alta primeiro`
+                        : audienceMode === 'force_resend'
+                        ? 'Todos os leads elegíveis (inclui reenvio, exceto opt-out) · prioridade alta primeiro'
                         : 'Seleciona automaticamente os primeiros leads ainda por contactar (prioridade alta primeiro)'}
                     </p>
                   </div>
@@ -1883,7 +2196,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">Nome da Campanha</label>
                 <input
@@ -1906,6 +2219,19 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                     </option>
                   ))}
                 </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">
+                  Código do Anúncio (Rastreio)
+                </label>
+                <input
+                  type="text"
+                  value={adKey}
+                  onChange={(e) => setAdKey(e.target.value)}
+                  placeholder="ex: anuncio-websites-jan2027"
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs font-mono text-gray-900"
+                  title="Usa o mesmo código para não repetir este anúncio em vários lotes; muda para um código novo quando for um anúncio diferente."
+                />
               </div>
             </div>
 
@@ -2002,27 +2328,52 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
               />
             </div>
 
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={skipAlreadyContacted}
-                    onChange={(e) => setSkipAlreadyContacted(e.target.checked)}
-                    className="rounded border-gray-300 text-blue-600"
-                  />
-                  Ignorar empresas já contactadas, que responderam ou convertidas (evita duplicação)
-                </label>
-                {skipAlreadyContacted && skippedBecauseAlreadyContactedCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setSkipAlreadyContacted(false)}
-                    className="text-[11px] font-semibold text-[#3e6ae1] hover:underline cursor-pointer"
-                  >
-                    Incluir {skippedBecauseAlreadyContactedCount} já contactada(s) (Novo envio / Follow-up)
-                  </button>
-                )}
-              </div>
+            <div className="space-y-3">
+              {sendMode === 'campaign' && (
+                <div className="bg-gray-50 border border-gray-200 rounded-xl p-3.5 space-y-2">
+                  <div className="text-xs font-bold text-gray-800">
+                    Regra de público e proteção contra repetição:
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="flex items-start gap-2 text-xs text-gray-700 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="audienceMode"
+                        checked={audienceMode === 'never_contacted'}
+                        onChange={() => setAudienceMode('never_contacted')}
+                        className="mt-0.5 text-[#3e6ae1]"
+                      />
+                      <span>
+                        <strong className="text-gray-900">Apenas nunca contactados</strong> — ideal para primeiro contacto (ignora {skippedBecauseAlreadyContactedCount} já contactada(s)).
+                      </span>
+                    </label>
+                    <label className="flex items-start gap-2 text-xs text-gray-700 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="audienceMode"
+                        checked={audienceMode === 'not_received_ad'}
+                        onChange={() => setAudienceMode('not_received_ad')}
+                        className="mt-0.5 text-[#3e6ae1]"
+                      />
+                      <span>
+                        <strong className="text-gray-900">Próximo anúncio (ainda NÃO recebeu este)</strong> — inclui empresas já contactadas de outros anúncios, mas ignora quem já recebeu <code className="bg-white border border-gray-200 px-1 rounded">{adKey || selectedTemplateId}</code> ou o mesmo assunto ({skippedBecauseAlreadyReceivedAdCount} ignorada(s)).
+                      </span>
+                    </label>
+                    <label className="flex items-start gap-2 text-xs text-gray-700 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="audienceMode"
+                        checked={audienceMode === 'force_resend'}
+                        onChange={() => setAudienceMode('force_resend')}
+                        className="mt-0.5 text-[#3e6ae1]"
+                      />
+                      <span>
+                        <strong className="text-gray-900">Forçar reenvio aos selecionados</strong> — ignora histórico anterior (mantém sempre proteção de opt-out).
+                      </span>
+                    </label>
+                  </div>
+                </div>
+              )}
 
               <label className="flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
                 <input
@@ -2398,7 +2749,14 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h4 className="font-bold text-gray-900 text-sm">{camp.name}</h4>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h4 className="font-bold text-gray-900 text-sm">{camp.name}</h4>
+                        {(camp.adKey || camp.templateId) && (
+                          <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                            {camp.adKey || camp.templateId}
+                          </span>
+                        )}
+                      </div>
                       <p className="text-xs text-gray-500 mt-0.5">{camp.subject}</p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 text-xs">

@@ -179,11 +179,27 @@ export async function POST(req: Request) {
         replyTo,
         delayMs = 700,
         skipAlreadyContacted = true,
+        audienceMode: rawAudienceMode,
+        templateId = '',
+        adKey = '',
         attachmentFilenames = [],
         includeVisualGallery = false,
         layout = 'marketing',
         emailProvider = 'auto',
       } = body;
+
+      const audienceMode: 'never_contacted' | 'not_received_ad' | 'force_resend' =
+        rawAudienceMode === 'never_contacted' ||
+        rawAudienceMode === 'not_received_ad' ||
+        rawAudienceMode === 'force_resend'
+          ? rawAudienceMode
+          : skipAlreadyContacted
+          ? 'never_contacted'
+          : 'force_resend';
+
+      const cleanTemplateId = String(templateId || '').trim();
+      const cleanAdKey = String(adKey || cleanTemplateId || '').trim().toLowerCase();
+      const trimmedSubject = subject.trim();
 
       if (!subject?.trim() || !rawBody?.trim()) {
         return NextResponse.json(
@@ -205,6 +221,40 @@ export async function POST(req: Request) {
         _id: { $in: leadIds },
       }).lean();
 
+      const targetExistingId = campaignId || retryCampaignId;
+      const receivedAdEmailsSet = new Set<string>();
+
+      if (audienceMode === 'not_received_ad') {
+        const matchOr: Record<string, any>[] = [];
+        if (cleanAdKey) {
+          matchOr.push({ adKey: cleanAdKey });
+          matchOr.push({ templateId: cleanAdKey });
+        }
+        if (cleanTemplateId && cleanTemplateId !== cleanAdKey) {
+          matchOr.push({ templateId: cleanTemplateId });
+        }
+        if (trimmedSubject) {
+          matchOr.push({ subject: trimmedSubject });
+        }
+
+        if (matchOr.length > 0) {
+          const matchingCampaigns = await MarketingCampaign.find({
+            $or: matchOr,
+            ...(targetExistingId ? { _id: { $ne: targetExistingId } } : {}),
+          })
+            .select('sentLeadEmails')
+            .lean() as any[];
+
+          for (const mc of matchingCampaigns) {
+            if (Array.isArray(mc.sentLeadEmails)) {
+              for (const email of mc.sentLeadEmails) {
+                if (email) receivedAdEmailsSet.add(String(email).trim().toLowerCase());
+              }
+            }
+          }
+        }
+      }
+
       const eligibleLeads: any[] = [];
       let skippedCount = 0;
 
@@ -213,9 +263,23 @@ export async function POST(req: Request) {
           skippedCount++;
           continue;
         }
-        if (skipAlreadyContacted && (lead.status === 'contactado' || lead.status === 'respondeu' || lead.status === 'convertido')) {
+        if (
+          audienceMode === 'never_contacted' &&
+          (lead.status === 'contactado' || lead.status === 'respondeu' || lead.status === 'convertido')
+        ) {
           skippedCount++;
           continue;
+        }
+        if (audienceMode === 'not_received_ad') {
+          if (lead.status === 'respondeu' || lead.status === 'convertido') {
+            skippedCount++;
+            continue;
+          }
+          const lowerEmail = String(lead.email || '').trim().toLowerCase();
+          if (lowerEmail && receivedAdEmailsSet.has(lowerEmail)) {
+            skippedCount++;
+            continue;
+          }
         }
         eligibleLeads.push(lead);
       }
@@ -256,7 +320,6 @@ export async function POST(req: Request) {
       const loadedAttachments = await loadPdfAttachments(attachmentFilenames);
 
       let campaign: any;
-      const targetExistingId = campaignId || retryCampaignId;
       if (targetExistingId) {
         campaign = await MarketingCampaign.findById(targetExistingId);
       }
@@ -264,11 +327,13 @@ export async function POST(req: Request) {
       if (!campaign) {
         campaign = await MarketingCampaign.create({
           name: campaignName,
-          subject: subject.trim(),
+          subject: trimmedSubject,
           body: rawBody,
           fromEmail: effectiveFromEmail,
           fromName: effectiveFromName,
           replyTo: effectiveReplyTo,
+          templateId: cleanTemplateId,
+          adKey: cleanAdKey,
           status: 'sending',
           totalRecipients: Number(totalCampaignRecipients) || eligibleLeads.length,
           skippedCount: 0,
