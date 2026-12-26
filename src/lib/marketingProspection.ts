@@ -437,7 +437,7 @@ https://www.wehosthere.com`,
   },
   {
     id: 'janeiro_arranque_email',
-    name: 'Janeiro 2027 · 1 — Arranque de Ano (E-mail Corporativo & Domínio)',
+    name: 'Janeiro 2027 · 1 - Arranque de Ano (E-mail Corporativo & Domínio)',
     badge: 'Jan 2027 · 1',
     layout: 'marketing',
     includeVisualGallery: true,
@@ -463,7 +463,7 @@ https://www.wehosthere.com`,
   },
   {
     id: 'janeiro_website_presenca',
-    name: 'Janeiro 2027 · 2 — Website Profissional & Presença Digital',
+    name: 'Janeiro 2027 · 2 - Website Profissional & Presença Digital',
     badge: 'Jan 2027 · 2',
     layout: 'marketing',
     includeVisualGallery: true,
@@ -474,7 +474,7 @@ Esperamos que o arranque de {{ano_proximo}} esteja a correr da melhor forma!
 
 Hoje, antes de fechar negócio ou adjudicar um serviço, a maioria dos clientes e parceiros procura a empresa no Google. Quando não encontram um website profissional, muitos acabam por avançar com a concorrência.
 
-Na WEHOSTHERE, concebemos websites institucionais e plataformas digitais rápidas, modernas e adaptadas ao telemóvel — já com domínio próprio ({{sugestao_dominio}}), certificado de segurança SSL e integração direta com WhatsApp para gerar contactos reais.
+Na WEHOSTHERE, concebemos websites institucionais e plataformas digitais rápidas, modernas e adaptadas ao telemóvel - já com domínio próprio ({{sugestao_dominio}}), certificado de segurança SSL e integração direta com WhatsApp para gerar contactos reais.
 
 Podem ver alguns dos nossos projetos em produção em:
 {{link_portfolio}}
@@ -487,7 +487,7 @@ https://www.wehosthere.com`,
   },
   {
     id: 'janeiro_curto_direto',
-    name: 'Janeiro 2027 · 3 — Abordagem Curta (Alta Taxa de Resposta)',
+    name: 'Janeiro 2027 · 3 - Abordagem Curta (Alta Taxa de Resposta)',
     badge: 'Jan 2027 · 3',
     layout: 'marketing',
     includeVisualGallery: false,
@@ -496,7 +496,7 @@ https://www.wehosthere.com`,
 
 Bom ano!
 
-Uma pergunta rápida: nos planos de {{ano_proximo}}, já têm previsto passar de {{email_atual}} para um e-mail corporativo como {{sugestao_email}} — ou lançar/renovar o vosso website?
+Uma pergunta rápida: nos planos de {{ano_proximo}}, já têm previsto passar de {{email_atual}} para um e-mail corporativo como {{sugestao_email}} - ou lançar/renovar o vosso website?
 
 Na WEHOSTHERE tratamos de tudo de ponta a ponta com suporte local em Maputo e preços acessíveis para empresas moçambicanas.
 
@@ -508,7 +508,7 @@ https://www.wehosthere.com`,
   },
   {
     id: 'janeiro_pacote_completo',
-    name: 'Janeiro 2027 · 4 — Pacote Completo (Domínio + E-mail + Website)',
+    name: 'Janeiro 2027 · 4 - Pacote Completo (Domínio + E-mail + Website)',
     badge: 'Jan 2027 · 4',
     layout: 'marketing',
     includeVisualGallery: true,
@@ -522,7 +522,7 @@ Para simplificar a digitalização das empresas em {{ano_proximo}}, reunimos num
 3. Website institucional responsivo com botão de WhatsApp e SSL incluído
 4. Hospedagem segura, rápida e acompanhamento técnico em Moçambique
 
-Com este pacote, a vossa equipa não perde tempo a lidar com vários fornecedores técnicos — nós entregamos tudo pronto a funcionar e com facilidades de pagamento locais (M-Pesa, e-Mola ou transferência bancária).
+Com este pacote, a vossa equipa não perde tempo a lidar com vários fornecedores técnicos - nós entregamos tudo pronto a funcionar e com facilidades de pagamento locais (M-Pesa, e-Mola ou transferência bancária).
 
 Gostariam de receber os detalhes e valores do Pacote Digital {{ano_proximo}}? Basta responder a este e-mail ou clicar no botão do WhatsApp abaixo ({{numero_whatsapp}}).
 
@@ -532,7 +532,7 @@ https://www.wehosthere.com`,
   },
   {
     id: 'janeiro_followup_2027',
-    name: 'Janeiro 2027 · 5 — Retoma de Contacto / Follow-up de Janeiro',
+    name: 'Janeiro 2027 · 5 - Retoma de Contacto / Follow-up de Janeiro',
     badge: 'Jan 2027 · 5',
     layout: 'marketing',
     includeVisualGallery: false,
