@@ -140,6 +140,8 @@ const VARIABLE_CHIPS = [
   '{{ano_proximo}}',
 ];
 
+const BATCH_SIZE_OPTIONS = [20, 50, 100, 150, 200] as const;
+
 export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Props) {
   const [subView, setSubView] = useState<'leads' | 'campaign' | 'history'>('leads');
   const [loading, setLoading] = useState(true);
@@ -170,6 +172,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   const [onlyGmail, setOnlyGmail] = useState(false);
   const [onlyFollowupReady, setOnlyFollowupReady] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [campaignBatchLimit, setCampaignBatchLimit] = useState<number | null>(null);
   const [retryingCampaignId, setRetryingCampaignId] = useState<string | null>(null);
   const [editingDomainLeadId, setEditingDomainLeadId] = useState<string | null>(null);
   const [domainDraft, setDomainDraft] = useState('');
@@ -319,7 +322,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
     return leads.filter((l) => set.has(l._id));
   }, [leads, selectedIds]);
 
-  const eligibleForCampaign = useMemo(() => {
+  const eligibleLeadsPool = useMemo(() => {
     const base = selectedLeads.length > 0 ? selectedLeads : filteredLeads;
     return base.filter((l) => {
       if (l.status === 'opt_out') return false;
@@ -332,6 +335,42 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       return true;
     });
   }, [selectedLeads, filteredLeads, skipAlreadyContacted]);
+
+  const eligibleForCampaign = useMemo(() => {
+    if (campaignBatchLimit === null || campaignBatchLimit <= 0) {
+      return eligibleLeadsPool;
+    }
+    return eligibleLeadsPool.slice(0, campaignBatchLimit);
+  }, [eligibleLeadsPool, campaignBatchLimit]);
+
+  const campaignPriorityBreakdown = useMemo(() => {
+    const counts = { alta: 0, media: 0, baixa: 0 };
+    for (const lead of eligibleForCampaign) {
+      if (lead.priority === 'alta') counts.alta++;
+      else if (lead.priority === 'baixa') counts.baixa++;
+      else counts.media++;
+    }
+    return counts;
+  }, [eligibleForCampaign]);
+
+  const selectableFilteredLeads = useMemo(() => {
+    const explicitlyFilteringContacted =
+      onlyFollowupReady ||
+      statusFilter === 'contactado' ||
+      statusFilter === 'respondeu' ||
+      statusFilter === 'convertido';
+
+    return filteredLeads.filter((l) => {
+      if (l.status === 'opt_out') return false;
+      if (
+        !explicitlyFilteringContacted &&
+        (l.status === 'contactado' || l.status === 'respondeu' || l.status === 'convertido')
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [filteredLeads, onlyFollowupReady, statusFilter]);
 
   const skippedBecauseAlreadyContactedCount = useMemo(() => {
     if (!skipAlreadyContacted) return 0;
@@ -623,7 +662,37 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       setSelectedIds((prev) => prev.filter((id) => !filteredIds.includes(id)));
     } else {
       setSelectedIds(Array.from(new Set([...selectedIds, ...filteredIds])));
+      setCampaignBatchLimit(null);
     }
+  };
+
+  const handleSelectBatch = (size: number | 'all') => {
+    if (selectableFilteredLeads.length === 0) {
+      onToast({
+        message: 'Nenhum lead elegível (não contactado e sem opt-out) nos filtros atuais.',
+        type: 'error',
+      });
+      return;
+    }
+
+    const chosen =
+      size === 'all' ? selectableFilteredLeads : selectableFilteredLeads.slice(0, size);
+    const ids = chosen.map((l) => l._id);
+    setSelectedIds(ids);
+    setCampaignBatchLimit(null);
+
+    onToast({
+      message:
+        size === 'all'
+          ? `${ids.length} lead(s) elegível(is) selecionado(s) (ordenados por prioridade).`
+          : `Lote de ${ids.length} lead(s) elegível(is) selecionado(s) (prioridade alta primeiro).`,
+      type: 'success',
+    });
+  };
+
+  const handleClearSelection = () => {
+    setSelectedIds([]);
+    setCampaignBatchLimit(null);
   };
 
   const handleSelectTemplate = (templateId: string) => {
@@ -748,6 +817,9 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
     );
     if (!hasUncontacted && hasAlreadyContacted) {
       setSkipAlreadyContacted(false);
+    }
+    if (selectedLeads.length > 0) {
+      setCampaignBatchLimit(null);
     }
     setSubView('campaign');
   };
@@ -918,6 +990,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
         type: totalFailed > 0 && totalSent === 0 ? 'error' : 'success',
       });
       setSelectedIds([]);
+      setCampaignBatchLimit(null);
       setRetryingCampaignId(null);
       await loadAll();
       onRefreshParent?.();
@@ -985,7 +1058,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       <ConfirmModal
         isOpen={isConfirmOpen}
         title="Confirmar Disparo de Campanha B2B"
-        message={`Vai enviar e-mails personalizados para ${eligibleForCampaign.length} empresa(s) com ${selectedAttachments.length} anexo(s) PDF e intervalo seguro de ${delayMs}ms entre cada envio. Leads com opt-out são ignorados automaticamente. Deseja continuar?`}
+        message={`Vai enviar e-mails personalizados para ${eligibleForCampaign.length} empresa(s) com ${selectedAttachments.length} anexo(s) PDF e intervalo seguro de ${delayMs}ms entre cada envio.${eligibleForCampaign.length > 100 ? ' Nota: acima de 100 e-mails pode atingir o limite diário da Resend e ativar o fallback Migadu SMTP.' : ''} Leads com opt-out são ignorados automaticamente. Deseja continuar?`}
         confirmText="Sim, Iniciar Disparo"
         cancelText="Cancelar"
         onConfirm={handleSendCampaign}
@@ -1343,11 +1416,65 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                 </span>
               </div>
 
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-bold text-gray-500">Selecionar lote:</span>
+                {BATCH_SIZE_OPTIONS.map((size) => {
+                  const available = selectableFilteredLeads.length;
+                  const disabled = available === 0 || size > available;
+                  const isActive =
+                    selectedIds.length === size &&
+                    selectableFilteredLeads.slice(0, size).every((l) => selectedIds.includes(l._id));
+                  return (
+                    <button
+                      key={size}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => handleSelectBatch(size)}
+                      title={
+                        available === 0
+                          ? 'Sem leads elegíveis nos filtros atuais'
+                          : size > available
+                          ? `Apenas ${available} lead(s) elegível(is) disponíveis`
+                          : `Selecionar os primeiros ${size} leads elegíveis (prioridade alta primeiro)`
+                      }
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                        isActive
+                          ? 'bg-[#3e6ae1] text-white border-[#3e6ae1]'
+                          : 'bg-gray-50 hover:bg-blue-50 text-gray-700 hover:text-[#3e6ae1] border-gray-200 hover:border-blue-200'
+                      }`}
+                    >
+                      {size}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  disabled={selectableFilteredLeads.length === 0}
+                  onClick={() => handleSelectBatch('all')}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                    selectableFilteredLeads.length > 0 &&
+                    selectedIds.length === selectableFilteredLeads.length &&
+                    selectableFilteredLeads.every((l) => selectedIds.includes(l._id))
+                      ? 'bg-[#171a20] text-white border-[#171a20]'
+                      : 'bg-gray-50 hover:bg-gray-100 text-gray-700 border-gray-200'
+                  }`}
+                >
+                  Todos ({selectableFilteredLeads.length})
+                </button>
+              </div>
+
               {selectedIds.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-bold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg">
                     {selectedIds.length} selecionadas
                   </span>
+                  <button
+                    type="button"
+                    onClick={handleClearSelection}
+                    className="px-2.5 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold cursor-pointer"
+                  >
+                    Limpar
+                  </button>
                   <button
                     onClick={() => handleBulkStatusUpdate('validado')}
                     className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold flex items-center gap-1 cursor-pointer"
@@ -1613,6 +1740,104 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                 </button>
               </div>
             </div>
+
+            {sendMode === 'campaign' && (
+              <div className="bg-blue-50/50 border border-blue-200/80 rounded-xl p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-bold text-gray-900">
+                      Tamanho do lote de envio
+                    </div>
+                    <p className="text-[11px] text-gray-600 mt-0.5">
+                      {selectedLeads.length > 0
+                        ? `A partir de ${selectedLeads.length} lead(s) selecionado(s) manualmente · prioridade alta primeiro`
+                        : 'Seleciona automaticamente os primeiros leads ainda por contactar (prioridade alta primeiro)'}
+                    </p>
+                  </div>
+                  <div className="text-xs font-semibold text-[#3e6ae1] tabular-nums">
+                    {eligibleForCampaign.length} de {eligibleLeadsPool.length} elegíveis
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {BATCH_SIZE_OPTIONS.map((size) => {
+                    const available = eligibleLeadsPool.length;
+                    const disabled = available === 0 || size > available;
+                    const isActive = campaignBatchLimit === size && !disabled;
+                    return (
+                      <button
+                        key={size}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => setCampaignBatchLimit(size)}
+                        title={
+                          available === 0
+                            ? 'Nenhum lead elegível disponível'
+                            : size > available
+                            ? `Apenas ${available} lead(s) elegível(is) disponíveis`
+                            : `Enviar lote de ${size} leads`
+                        }
+                        className={`px-3.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                          isActive
+                            ? 'bg-[#3e6ae1] text-white border-[#3e6ae1] shadow-2xs'
+                            : 'bg-white hover:bg-blue-50 text-gray-700 hover:text-[#3e6ae1] border-gray-200 hover:border-blue-300'
+                        }`}
+                      >
+                        {size}
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    disabled={eligibleLeadsPool.length === 0}
+                    onClick={() => setCampaignBatchLimit(null)}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                      campaignBatchLimit === null
+                        ? 'bg-[#171a20] text-white border-[#171a20] shadow-2xs'
+                        : 'bg-white hover:bg-gray-100 text-gray-700 border-gray-200'
+                    }`}
+                  >
+                    Todos ({eligibleLeadsPool.length})
+                  </button>
+                  {selectedLeads.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleClearSelection}
+                      className="ml-auto text-[11px] font-semibold text-gray-600 hover:text-gray-900 underline cursor-pointer"
+                    >
+                      Limpar seleção manual
+                    </button>
+                  )}
+                </div>
+
+                {eligibleForCampaign.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-gray-600 pt-1 border-t border-blue-200/60">
+                    <span className="font-semibold text-gray-700">Resumo do lote:</span>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="w-2 h-2 rounded-full bg-rose-500" />
+                      {campaignPriorityBreakdown.alta} alta
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="w-2 h-2 rounded-full bg-slate-400" />
+                      {campaignPriorityBreakdown.media} média
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="w-2 h-2 rounded-full bg-gray-300" />
+                      {campaignPriorityBreakdown.baixa} baixa
+                    </span>
+                  </div>
+                )}
+
+                {eligibleForCampaign.length > 100 && (
+                  <div className="flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-900">
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                    <span>
+                      <strong>Lote grande ({eligibleForCampaign.length}):</strong> acima de 100 e-mails pode atingir o limite diário da Resend (ativando fallback Migadu SMTP) e levar alguns minutos com o separador aberto. Considere usar intervalo de <strong>1.5s</strong>.
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
 
             {sendMode === 'direct' && (
               <div className="bg-emerald-50/60 border border-emerald-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">

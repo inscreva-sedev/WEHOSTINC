@@ -56,7 +56,7 @@ export async function GET(req: Request) {
     await connectDB();
     const campaigns = await MarketingCampaign.find({})
       .sort({ createdAt: -1 })
-      .limit(50)
+      .limit(200)
       .lean();
 
     return NextResponse.json({ success: true, campaigns });
