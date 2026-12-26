@@ -154,9 +154,7 @@ export default function EditBlogPostPage() {
     }
   };
 
-  const handlePreview = () => {
-    alert('Funcionalidade de preview em desenvolvimento');
-  };
+  const isStepComplete = (step: number) => currentStep > step;
 
   const isStepValid = () => {
     switch (currentStep) {
@@ -185,32 +183,33 @@ export default function EditBlogPostPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gray-50 overflow-x-hidden">
       {/* Header */}
       <div className="bg-white border-b">
-        <div className="container mx-auto px-4 py-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
+        <div className="container mx-auto px-4 py-4 sm:py-5">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-center gap-3 min-w-0">
               <Link 
                 href="/admin/blog" 
-                className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors text-gray-700 hover:text-gray-900"
+                className="inline-flex items-center gap-1.5 px-3 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors text-gray-700 hover:text-gray-900 text-sm font-medium shrink-0"
               >
-                <ArrowLeft size={20} />
-                <span className="font-medium">Voltar</span>
+                <ArrowLeft size={18} />
+                <span>Voltar</span>
               </Link>
-              <div>
-                <h1 className="text-2xl font-bold text-gray-900">Editar Post</h1>
-                <p className="text-gray-600">Editar post existente do blog</p>
+              <div className="min-w-0">
+                <h1 className="text-lg sm:text-2xl font-bold text-gray-900 truncate">Editar Post</h1>
+                <p className="text-xs sm:text-sm text-gray-600 truncate">Editar post existente do blog</p>
               </div>
             </div>
-            <div className="flex items-center gap-4">
+
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
               {/* Status Quick Change */}
               <div className="flex items-center gap-2">
-                <label className="text-sm font-medium text-gray-700">Status:</label>
+                <label className="text-xs sm:text-sm font-medium text-gray-700 shrink-0">Status:</label>
                 <select
                   value={formData.status}
                   onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                  className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+                  className="flex-1 sm:flex-none px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm bg-white text-gray-900"
                 >
                   <option value="draft">Rascunho</option>
                   <option value="published">Publicado</option>
@@ -218,21 +217,23 @@ export default function EditBlogPostPage() {
                 </select>
               </div>
               
-              <div className="flex gap-2">
-                <button
-                  onClick={handlePreview}
-                  className="flex items-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors"
+              <div className="grid grid-cols-2 sm:flex gap-2">
+                <Link
+                  href={`/admin/blog/preview/${postId}`}
+                  target="_blank"
+                  className="inline-flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors text-sm font-medium whitespace-nowrap"
                 >
-                  <Eye size={20} />
-                  Preview
-                </button>
+                  <Eye size={18} />
+                  <span>Preview</span>
+                </Link>
                 <button
+                  type="button"
                   onClick={handleSubmit}
                   disabled={loading || !isStepValid()}
-                  className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 text-sm font-medium whitespace-nowrap"
                 >
-                  <Save size={20} />
-                  {loading ? 'Salvando...' : 'Atualizar'}
+                  <Save size={18} />
+                  <span>{loading ? 'Salvando...' : 'Atualizar'}</span>
                 </button>
               </div>
             </div>
@@ -241,17 +242,21 @@ export default function EditBlogPostPage() {
       </div>
 
       {/* Progress Steps */}
-      <div className="container mx-auto px-4 py-6">
-        <div className="flex items-center justify-between max-w-3xl mx-auto mb-8">
+      <div className="container mx-auto px-4 py-5 sm:py-6">
+        <div className="flex items-center max-w-3xl mx-auto mb-5 sm:mb-8 px-1">
           {[1, 2, 3, 4].map((step) => (
-            <div key={step} className="flex items-center flex-1">
-              <div className={`flex items-center justify-center w-8 h-8 rounded-full ${
-                currentStep >= step ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-600'
-              } font-medium text-sm`}>
+            <div key={step} className={`flex items-center ${step < 4 ? 'flex-1' : ''}`}>
+              <button
+                type="button"
+                onClick={() => setCurrentStep(step)}
+                className={`flex items-center justify-center w-8 h-8 rounded-full shrink-0 transition-colors ${
+                  currentStep >= step ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-600'
+                } font-medium text-sm`}
+              >
                 {currentStep > step ? '✓' : step}
-              </div>
+              </button>
               {step < 4 && (
-                <div className={`flex-1 h-1 mx-2 ${
+                <div className={`flex-1 h-1 mx-2 rounded-full ${
                   currentStep > step ? 'bg-blue-600' : 'bg-gray-200'
                 }`} />
               )}
@@ -259,86 +264,56 @@ export default function EditBlogPostPage() {
           ))}
         </div>
 
-        <div className="max-w-5xl mx-auto flex gap-6">
+        <div className="max-w-5xl mx-auto flex flex-col lg:flex-row gap-4 sm:gap-6">
           {/* Sidebar Navigation */}
-          <div className="w-64 flex-shrink-0">
-            <div className="bg-white rounded-lg shadow-sm p-4 sticky top-24">
-              <h3 className="font-bold text-gray-900 mb-4">Passos</h3>
-              <nav className="space-y-2">
-                <button
-                  onClick={() => setCurrentStep(1)}
-                  className={`w-full text-left px-4 py-3 rounded-lg transition-colors ${
-                    currentStep === 1
-                      ? 'bg-blue-600 text-white'
-                      : currentStep > 1
-                      ? 'bg-green-100 text-green-700'
-                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="w-6 h-6 rounded-full bg-current text-white flex items-center justify-center text-xs font-bold">
-                      {currentStep > 1 ? '✓' : '1'}
-                    </span>
-                    <span className="font-medium">Informações Básicas</span>
-                  </div>
-                </button>
-
-                <button
-                  onClick={() => setCurrentStep(2)}
-                  className={`w-full text-left px-4 py-3 rounded-lg transition-colors ${
-                    currentStep === 2
-                      ? 'bg-blue-600 text-white'
-                      : currentStep > 2
-                      ? 'bg-green-100 text-green-700'
-                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="w-6 h-6 rounded-full bg-current text-white flex items-center justify-center text-xs font-bold">
-                      {currentStep > 2 ? '✓' : '2'}
-                    </span>
-                    <span className="font-medium">Imagem de Capa</span>
-                  </div>
-                </button>
-
-                <button
-                  onClick={() => setCurrentStep(3)}
-                  className={`w-full text-left px-4 py-3 rounded-lg transition-colors ${
-                    currentStep === 3
-                      ? 'bg-blue-600 text-white'
-                      : currentStep > 3
-                      ? 'bg-green-100 text-green-700'
-                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="w-6 h-6 rounded-full bg-current text-white flex items-center justify-center text-xs font-bold">
-                      {currentStep > 3 ? '✓' : '3'}
-                    </span>
-                    <span className="font-medium">Conteúdo</span>
-                  </div>
-                </button>
-
-                <button
-                  onClick={() => setCurrentStep(4)}
-                  className={`w-full text-left px-4 py-3 rounded-lg transition-colors ${
-                    currentStep === 4
-                      ? 'bg-blue-600 text-white'
-                      : currentStep > 4
-                      ? 'bg-green-100 text-green-700'
-                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="w-6 h-6 rounded-full bg-current text-white flex items-center justify-center text-xs font-bold">
-                      {currentStep > 4 ? '✓' : '4'}
-                    </span>
-                    <span className="font-medium">SEO e Publicação</span>
-                  </div>
-                </button>
+          <div className="w-full lg:w-64 flex-shrink-0">
+            <div className="bg-white rounded-xl shadow-sm p-3 sm:p-4 lg:sticky lg:top-24 border border-gray-100">
+              <div className="flex items-center justify-between mb-3 lg:mb-4">
+                <h3 className="font-bold text-gray-900 text-sm sm:text-base">Passos</h3>
+                <span className="text-xs font-medium text-gray-500 lg:hidden">{currentStep}/4</span>
+              </div>
+              <nav className="grid grid-cols-2 gap-2 lg:flex lg:flex-col lg:space-y-2 lg:gap-0">
+                {[
+                  { step: 1, label: 'Informações Básicas' },
+                  { step: 2, label: 'Imagem de Capa' },
+                  { step: 3, label: 'Conteúdo' },
+                  { step: 4, label: 'SEO e Publicação' },
+                ].map(({ step, label }) => {
+                  const active = currentStep === step;
+                  const done = isStepComplete(step);
+                  return (
+                    <button
+                      key={step}
+                      type="button"
+                      onClick={() => setCurrentStep(step)}
+                      className={`w-full text-left px-3 py-2.5 lg:px-4 lg:py-3 rounded-lg transition-colors ${
+                        active
+                          ? 'bg-blue-600 text-white'
+                          : done
+                          ? 'bg-green-100 text-green-800 hover:bg-green-200'
+                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 lg:gap-3">
+                        <span
+                          className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-xs font-bold ${
+                            active
+                              ? 'bg-white text-blue-600'
+                              : done
+                              ? 'bg-green-600 text-white'
+                              : 'bg-gray-300 text-gray-700'
+                          }`}
+                        >
+                          {done ? '✓' : step}
+                        </span>
+                        <span className="font-medium text-xs sm:text-sm leading-tight">{label}</span>
+                      </div>
+                    </button>
+                  );
+                })}
               </nav>
 
-              <div className="mt-6 pt-6 border-t">
+              <div className="hidden lg:block mt-6 pt-6 border-t">
                 <div className="text-sm text-gray-600">
                   <p className="font-medium mb-2">Progresso</p>
                   <div className="w-full bg-gray-200 rounded-full h-2">
@@ -354,8 +329,8 @@ export default function EditBlogPostPage() {
           </div>
 
           {/* Main Content */}
-          <div className="flex-1">
-            <div className="bg-white rounded-lg shadow-sm p-6">
+          <div className="flex-1 min-w-0">
+            <div className="bg-white rounded-xl shadow-sm p-4 sm:p-6 border border-gray-100">
             {/* Step 1: Informações Básicas */}
             {currentStep === 1 && (
               <div className="space-y-6">
@@ -602,33 +577,36 @@ export default function EditBlogPostPage() {
             )}
 
             {/* Navigation Buttons */}
-            <div className="flex justify-between mt-8 pt-6 border-t">
+            <div className="flex items-center justify-between gap-3 mt-6 sm:mt-8 pt-5 sm:pt-6 border-t">
               <button
+                type="button"
                 onClick={handlePrevious}
                 disabled={currentStep === 1}
-                className="flex items-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-2.5 sm:py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors disabled:opacity-50 text-sm font-medium"
               >
-                <ChevronLeft size={20} />
-                Anterior
+                <ChevronLeft size={18} />
+                <span>Anterior</span>
               </button>
               
               {currentStep < 4 ? (
                 <button
+                  type="button"
                   onClick={handleNext}
                   disabled={!isStepValid()}
-                  className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-5 py-2.5 sm:py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 text-sm font-medium"
                 >
-                  Próximo
-                  <ChevronRight size={20} />
+                  <span>Próximo</span>
+                  <ChevronRight size={18} />
                 </button>
               ) : (
                 <button
+                  type="button"
                   onClick={handleSubmit}
                   disabled={loading || !isStepValid()}
-                  className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-5 py-2.5 sm:py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 text-sm font-medium"
                 >
-                  <Save size={20} />
-                  {loading ? 'Salvando...' : 'Atualizar Post'}
+                  <Save size={18} />
+                  <span>{loading ? 'Salvando...' : 'Atualizar Post'}</span>
                 </button>
               )}
             </div>
