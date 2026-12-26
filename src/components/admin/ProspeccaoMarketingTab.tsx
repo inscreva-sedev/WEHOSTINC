@@ -31,6 +31,8 @@ import {
   Globe,
   PauseCircle,
   PlayCircle,
+  Save,
+  Plus,
 } from 'lucide-react';
 import ConfirmModal from '@/components/ConfirmModal';
 import {
@@ -40,9 +42,18 @@ import {
   LeadPriority,
   LeadStatus,
   parseLeadsText,
+  ProspectionTemplate,
   renderMarketingTemplate,
   WHATSAPP_NUMBER,
 } from '@/lib/marketingProspection';
+
+interface MarketingTemplateRecord extends ProspectionTemplate {
+  _id?: string;
+  templateId?: string;
+  adKey?: string;
+  includeVisualGallery?: boolean;
+  isSystem?: boolean;
+}
 
 interface MarketingLeadRecord {
   _id: string;
@@ -248,7 +259,22 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   const [isUploadingPdf, setIsUploadingPdf] = useState(false);
   const [isSendingDirect, setIsSendingDirect] = useState(false);
   const [campaignName, setCampaignName] = useState('Campanha Dezembro - E-mail Corporativo & Domínios');
+  const [templates, setTemplates] = useState<MarketingTemplateRecord[]>(DEFAULT_PROSPECTION_TEMPLATES);
   const [selectedTemplateId, setSelectedTemplateId] = useState(DEFAULT_PROSPECTION_TEMPLATES[0].id);
+  const [isSavingTemplate, setIsSavingTemplate] = useState(false);
+  const [templateModal, setTemplateModal] = useState<{
+    mode: 'create' | 'edit';
+    _id?: string;
+    templateId?: string;
+    name: string;
+    badge: string;
+    adKey: string;
+    layout: 'marketing' | 'formal';
+    includeVisualGallery: boolean;
+    subject: string;
+    body: string;
+    isSystem?: boolean;
+  } | null>(null);
   const [subject, setSubject] = useState(DEFAULT_PROSPECTION_TEMPLATES[0].subject);
   const [body, setBody] = useState(DEFAULT_PROSPECTION_TEMPLATES[0].body);
   const [fromEmail, setFromEmail] = useState('info@wehosthere.com');
@@ -278,12 +304,20 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   const loadAll = async () => {
     setLoading(true);
     try {
-      const [leadsRes, campRes, attRes, settingsRes] = await Promise.all([
+      const [leadsRes, campRes, attRes, settingsRes, tplRes] = await Promise.all([
         fetch('/api/admin/marketing/leads'),
         fetch('/api/admin/marketing/campaigns'),
         fetch('/api/admin/marketing/attachments'),
         fetch('/api/admin/marketing/settings'),
+        fetch('/api/admin/marketing/templates'),
       ]);
+
+      if (tplRes.ok) {
+        const tData = await tplRes.json();
+        if (tData.success && Array.isArray(tData.templates) && tData.templates.length > 0) {
+          setTemplates(tData.templates);
+        }
+      }
 
       if (settingsRes.ok) {
         const sData = await settingsRes.json();
@@ -1051,14 +1085,23 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
     setCampaignBatchLimit(null);
   };
 
+  const selectedTemplate = useMemo(
+    () => templates.find((t) => t.id === selectedTemplateId) || templates[0] || null,
+    [templates, selectedTemplateId]
+  );
+
   const handleSelectTemplate = (templateId: string) => {
     setSelectedTemplateId(templateId);
-    setAdKey(templateId);
-    const found = DEFAULT_PROSPECTION_TEMPLATES.find((t) => t.id === templateId);
+    const found = templates.find((t) => t.id === templateId);
     if (found) {
+      setAdKey(found.adKey || found.id);
       setSubject(found.subject);
       setBody(found.body);
-      setIncludeVisualGallery(templateId === 'dezembro_completo' || templateId === 'visual_3_imagens');
+      setIncludeVisualGallery(
+        found.includeVisualGallery !== undefined
+          ? Boolean(found.includeVisualGallery)
+          : templateId === 'dezembro_completo' || templateId === 'visual_3_imagens'
+      );
       setEmailLayout(found.layout === 'formal' ? 'formal' : 'marketing');
       setSendMode(found.layout === 'formal' ? 'direct' : 'campaign');
       if (templateId === 'proposta_consultor_individual') {
@@ -1069,6 +1112,128 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       if (templateId === 'followup_7dias') {
         setAudienceMode('not_received_ad');
       }
+    }
+  };
+
+  const handleQuickSaveTemplate = async () => {
+    if (!selectedTemplate) return;
+    if (!subject.trim() || !body.trim()) {
+      onToast({ message: 'Assunto e mensagem não podem estar vazios.', type: 'error' });
+      return;
+    }
+    setIsSavingTemplate(true);
+    try {
+      const res = await fetch('/api/admin/marketing/templates', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          _id: selectedTemplate._id,
+          templateId: selectedTemplate.id,
+          adKey: adKey.trim().toLowerCase() || selectedTemplate.id,
+          layout: emailLayout,
+          includeVisualGallery,
+          subject,
+          body,
+        }),
+      });
+      const data = await res.json();
+      if (data.success && data.template) {
+        setTemplates((prev) =>
+          prev.map((t) => (t.id === data.template.id ? data.template : t))
+        );
+        onToast({
+          message: `Alterações guardadas no modelo "${data.template.name}".`,
+          type: 'success',
+        });
+      } else {
+        onToast({ message: data.error || 'Erro ao guardar modelo.', type: 'error' });
+      }
+    } catch {
+      onToast({ message: 'Erro de rede ao guardar modelo.', type: 'error' });
+    } finally {
+      setIsSavingTemplate(false);
+    }
+  };
+
+  const handleSaveTemplateModal = async () => {
+    if (!templateModal) return;
+    if (!templateModal.name.trim() || !templateModal.subject.trim() || !templateModal.body.trim()) {
+      onToast({ message: 'Preencha nome, assunto e mensagem do modelo.', type: 'error' });
+      return;
+    }
+    setIsSavingTemplate(true);
+    try {
+      const isEdit = templateModal.mode === 'edit';
+      const res = await fetch('/api/admin/marketing/templates', {
+        method: isEdit ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...(isEdit ? { _id: templateModal._id, templateId: templateModal.templateId } : {}),
+          name: templateModal.name.trim(),
+          badge: templateModal.badge.trim() || 'Personalizado',
+          adKey: templateModal.adKey.trim().toLowerCase(),
+          layout: templateModal.layout,
+          includeVisualGallery: templateModal.includeVisualGallery,
+          subject: templateModal.subject,
+          body: templateModal.body,
+        }),
+      });
+      const data = await res.json();
+      if (data.success && data.template) {
+        const saved: MarketingTemplateRecord = data.template;
+        if (isEdit) {
+          setTemplates((prev) => prev.map((t) => (t.id === saved.id ? saved : t)));
+        } else {
+          setTemplates((prev) => [...prev, saved]);
+          setSelectedTemplateId(saved.id);
+        }
+        setAdKey(saved.adKey || saved.id);
+        setSubject(saved.subject);
+        setBody(saved.body);
+        setEmailLayout(saved.layout === 'formal' ? 'formal' : 'marketing');
+        setIncludeVisualGallery(Boolean(saved.includeVisualGallery));
+        setTemplateModal(null);
+        onToast({
+          message: isEdit
+            ? `Modelo "${saved.name}" atualizado na base de dados.`
+            : `Novo modelo "${saved.name}" guardado na base de dados!`,
+          type: 'success',
+        });
+      } else {
+        onToast({ message: data.error || 'Erro ao guardar modelo.', type: 'error' });
+      }
+    } catch {
+      onToast({ message: 'Erro de rede ao guardar modelo.', type: 'error' });
+    } finally {
+      setIsSavingTemplate(false);
+    }
+  };
+
+  const handleDeleteTemplate = async (tpl: MarketingTemplateRecord) => {
+    if (!tpl._id || tpl.isSystem) return;
+    if (!window.confirm(`Tem a certeza de que deseja eliminar o modelo "${tpl.name}"?`)) {
+      return;
+    }
+    setIsSavingTemplate(true);
+    try {
+      const res = await fetch(`/api/admin/marketing/templates?id=${encodeURIComponent(tpl._id)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (data.success) {
+        const remaining = templates.filter((t) => t._id !== tpl._id);
+        setTemplates(remaining);
+        if (selectedTemplateId === tpl.id && remaining[0]) {
+          handleSelectTemplate(remaining[0].id);
+        }
+        onToast({ message: `Modelo "${tpl.name}" eliminado.`, type: 'success' });
+      } else {
+        onToast({ message: data.error || 'Erro ao eliminar modelo.', type: 'error' });
+      }
+    } catch {
+      onToast({ message: 'Erro de rede ao eliminar modelo.', type: 'error' });
+    } finally {
+      setIsSavingTemplate(false);
     }
   };
 
@@ -1465,6 +1630,156 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
 
   return (
     <div className="space-y-6">
+      {/* Modal Criar / Editar Modelo de Prospeção */}
+      {templateModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white border border-gray-200 rounded-xl max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
+                  <Save className="w-4 h-4 text-[#3e6ae1]" />
+                  {templateModal.mode === 'edit'
+                    ? 'Editar Modelo / Anúncio'
+                    : 'Guardar Novo Modelo / Anúncio'}
+                </h3>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Guardado diretamente no MongoDB para reutilizares em futuras campanhas.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTemplateModal(null)}
+                className="text-gray-400 hover:text-gray-600 p-1 rounded-full hover:bg-gray-100 cursor-pointer"
+              >
+                <XCircle className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-gray-700 mb-1">Nome do Modelo *</label>
+                <input
+                  type="text"
+                  value={templateModal.name}
+                  onChange={(e) =>
+                    setTemplateModal((prev) => (prev ? { ...prev, name: e.target.value } : prev))
+                  }
+                  placeholder="ex: Campanha Janeiro — Websites Corporativos"
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-900"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Etiqueta (Badge)</label>
+                <input
+                  type="text"
+                  value={templateModal.badge}
+                  onChange={(e) =>
+                    setTemplateModal((prev) => (prev ? { ...prev, badge: e.target.value } : prev))
+                  }
+                  placeholder="ex: Promo Jan"
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-900"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">
+                  Código do Anúncio (adKey)
+                </label>
+                <input
+                  type="text"
+                  value={templateModal.adKey}
+                  onChange={(e) =>
+                    setTemplateModal((prev) => (prev ? { ...prev, adKey: e.target.value } : prev))
+                  }
+                  placeholder="ex: websites-jan2027"
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-mono text-gray-900"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Layout</label>
+                <select
+                  value={templateModal.layout}
+                  onChange={(e) =>
+                    setTemplateModal((prev) =>
+                      prev
+                        ? { ...prev, layout: e.target.value === 'formal' ? 'formal' : 'marketing' }
+                        : prev
+                    )
+                  }
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-900"
+                >
+                  <option value="marketing">Campanha Comercial (Banner + Opt-out)</option>
+                  <option value="formal">Formal (Proposta / Consultoria)</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1">Assunto *</label>
+              <input
+                type="text"
+                value={templateModal.subject}
+                onChange={(e) =>
+                  setTemplateModal((prev) => (prev ? { ...prev, subject: e.target.value } : prev))
+                }
+                className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1">Corpo da Mensagem *</label>
+              <textarea
+                rows={8}
+                value={templateModal.body}
+                onChange={(e) =>
+                  setTemplateModal((prev) => (prev ? { ...prev, body: e.target.value } : prev))
+                }
+                className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 text-xs text-gray-900 leading-relaxed"
+              />
+            </div>
+
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={templateModal.includeVisualGallery}
+                onChange={(e) =>
+                  setTemplateModal((prev) =>
+                    prev ? { ...prev, includeVisualGallery: e.target.checked } : prev
+                  )
+                }
+                className="rounded border-gray-300 text-[#3e6ae1]"
+              />
+              Incluir galeria visual (Wehosthere-1, 2 e 3) por padrão
+            </label>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+              <button
+                type="button"
+                onClick={() => setTemplateModal(null)}
+                className="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={isSavingTemplate}
+                onClick={handleSaveTemplateModal}
+                className="px-4 py-2 rounded-md bg-[#3e6ae1] hover:bg-[#3457c0] disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Save className="w-3.5 h-3.5" />
+                {isSavingTemplate
+                  ? 'A guardar...'
+                  : templateModal.mode === 'edit'
+                  ? 'Guardar Alterações'
+                  : 'Guardar Modelo'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Modal de Observação / Resposta do Lead */}
       {editingNoteLead && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
@@ -2619,12 +2934,81 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                   onChange={(e) => handleSelectTemplate(e.target.value)}
                   className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-gray-900"
                 >
-                  {DEFAULT_PROSPECTION_TEMPLATES.map((tpl) => (
+                  {templates.map((tpl) => (
                     <option key={tpl.id} value={tpl.id}>
                       [{tpl.badge}] {tpl.name}
                     </option>
                   ))}
                 </select>
+                <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                  <button
+                    type="button"
+                    disabled={isSavingTemplate || !selectedTemplate}
+                    onClick={handleQuickSaveTemplate}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-blue-50 hover:bg-blue-100 text-[#3e6ae1] text-[10px] font-bold border border-blue-200 disabled:opacity-45 cursor-pointer"
+                    title="Atualizar este modelo na base de dados com o assunto, texto e código atuais"
+                  >
+                    <Save className="w-3 h-3" />
+                    Guardar alterações
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setTemplateModal({
+                        mode: 'create',
+                        name: '',
+                        badge: 'Personalizado',
+                        adKey: '',
+                        layout: emailLayout,
+                        includeVisualGallery,
+                        subject,
+                        body,
+                      })
+                    }
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-gray-100 hover:bg-gray-200 text-gray-800 text-[10px] font-bold border border-gray-200 cursor-pointer"
+                    title="Criar um novo anúncio/modelo guardado no MongoDB a partir do texto atual"
+                  >
+                    <Plus className="w-3 h-3" />
+                    Novo modelo
+                  </button>
+                  {selectedTemplate && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setTemplateModal({
+                          mode: 'edit',
+                          _id: selectedTemplate._id,
+                          templateId: selectedTemplate.id,
+                          name: selectedTemplate.name,
+                          badge: selectedTemplate.badge,
+                          adKey: selectedTemplate.adKey || selectedTemplate.id,
+                          layout: selectedTemplate.layout === 'formal' ? 'formal' : 'marketing',
+                          includeVisualGallery: Boolean(selectedTemplate.includeVisualGallery),
+                          subject,
+                          body,
+                          isSystem: selectedTemplate.isSystem,
+                        })
+                      }
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white hover:bg-gray-100 text-gray-600 text-[10px] font-bold border border-gray-200 cursor-pointer"
+                      title="Editar nome, etiqueta e opções deste modelo"
+                    >
+                      <Edit2 className="w-3 h-3" />
+                      Editar info
+                    </button>
+                  )}
+                  {selectedTemplate && !selectedTemplate.isSystem && selectedTemplate._id && (
+                    <button
+                      type="button"
+                      disabled={isSavingTemplate}
+                      onClick={() => handleDeleteTemplate(selectedTemplate)}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold border border-rose-200 disabled:opacity-45 cursor-pointer"
+                      title="Eliminar este modelo personalizado"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      Eliminar
+                    </button>
+                  )}
+                </div>
               </div>
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">
