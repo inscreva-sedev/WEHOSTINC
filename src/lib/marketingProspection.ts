@@ -24,6 +24,7 @@ export interface ProspectionTemplate {
   name: string;
   badge: string;
   layout?: 'marketing' | 'formal';
+  includeVisualGallery?: boolean;
   subject: string;
   body: string;
 }
@@ -432,6 +433,120 @@ Caso desejem agendar uma breve reunião de alinhamento (presencial em Maputo ou 
 Com os melhores cumprimentos,
 Equipa Comercial & Engenharia – WEHOSTHERE
 Maputo, Moçambique | +258 84 787 7405
+https://www.wehosthere.com`,
+  },
+  {
+    id: 'janeiro_arranque_email',
+    name: 'Janeiro 2027 · 1 — Arranque de Ano (E-mail Corporativo & Domínio)',
+    badge: 'Jan 2027 · 1',
+    layout: 'marketing',
+    includeVisualGallery: true,
+    subject: '{{nome_empresa}}: novo ano, nova imagem profissional ({{sugestao_email}})',
+    body: `Olá equipa da {{nome_empresa}},
+
+Desejamos-vos um excelente arranque de {{ano_proximo}}!
+
+O início de ano é o melhor momento para reforçar a credibilidade da {{nome_empresa}} perante clientes, parceiros e concursos. Notámos que ainda utilizam um endereço gratuito ({{email_atual}}), quando um e-mail corporativo como {{sugestao_email}} transmite muito mais confiança em cada proposta enviada.
+
+Na WEHOSTHERE, tratamos de toda a configuração por vós em poucos dias:
+
+• Domínio próprio ({{sugestao_dominio}} ou .com) registado em nome da vossa empresa
+• Contas de e-mail corporativo (geral@, comercial@, financeiro@) com webmail rápido e seguro
+• Migração e configuração assistida no telemóvel e computador
+• Suporte local em Moçambique
+
+Querem começar {{ano_proximo}} com este passo feito sem complicações técnicas? Respondam a este e-mail com "INTERESSADO" ou cliquem no botão do WhatsApp abaixo ({{numero_whatsapp}}) e enviamos uma proposta simples e sem compromisso.
+
+Com os melhores cumprimentos,
+Equipa Comercial - WEHOSTHERE
+https://www.wehosthere.com`,
+  },
+  {
+    id: 'janeiro_website_presenca',
+    name: 'Janeiro 2027 · 2 — Website Profissional & Presença Digital',
+    badge: 'Jan 2027 · 2',
+    layout: 'marketing',
+    includeVisualGallery: true,
+    subject: '{{nome_empresa}}: um website profissional para atrair mais clientes em {{ano_proximo}}',
+    body: `Olá equipa da {{nome_empresa}},
+
+Esperamos que o arranque de {{ano_proximo}} esteja a correr da melhor forma!
+
+Hoje, antes de fechar negócio ou adjudicar um serviço, a maioria dos clientes e parceiros procura a empresa no Google. Quando não encontram um website profissional, muitos acabam por avançar com a concorrência.
+
+Na WEHOSTHERE, concebemos websites institucionais e plataformas digitais rápidas, modernas e adaptadas ao telemóvel — já com domínio próprio ({{sugestao_dominio}}), certificado de segurança SSL e integração direta com WhatsApp para gerar contactos reais.
+
+Podem ver alguns dos nossos projetos em produção em:
+{{link_portfolio}}
+
+Se um website atualizado faz parte dos vossos planos para {{ano_proximo}}, respondam a este e-mail ou falem connosco pelo WhatsApp abaixo ({{numero_whatsapp}}) para vos enviarmos opções e prazos adequados à {{nome_empresa}}.
+
+Com os melhores cumprimentos,
+Equipa Comercial & Engenharia - WEHOSTHERE
+https://www.wehosthere.com`,
+  },
+  {
+    id: 'janeiro_curto_direto',
+    name: 'Janeiro 2027 · 3 — Abordagem Curta (Alta Taxa de Resposta)',
+    badge: 'Jan 2027 · 3',
+    layout: 'marketing',
+    includeVisualGallery: false,
+    subject: 'Pergunta rápida para a {{nome_empresa}} ({{sugestao_dominio}})',
+    body: `Olá equipa da {{nome_empresa}},
+
+Bom ano!
+
+Uma pergunta rápida: nos planos de {{ano_proximo}}, já têm previsto passar de {{email_atual}} para um e-mail corporativo como {{sugestao_email}} — ou lançar/renovar o vosso website?
+
+Na WEHOSTHERE tratamos de tudo de ponta a ponta com suporte local em Maputo e preços acessíveis para empresas moçambicanas.
+
+Se fizer sentido ver uma simulação rápida, respondam com "SIM" ou cliquem no botão do WhatsApp abaixo ({{numero_whatsapp}}).
+
+Abraço,
+Equipa WEHOSTHERE
+https://www.wehosthere.com`,
+  },
+  {
+    id: 'janeiro_pacote_completo',
+    name: 'Janeiro 2027 · 4 — Pacote Completo (Domínio + E-mail + Website)',
+    badge: 'Jan 2027 · 4',
+    layout: 'marketing',
+    includeVisualGallery: true,
+    subject: 'Pacote Digital {{ano_proximo}} para a {{nome_empresa}} (Domínio + E-mail + Site)',
+    body: `Olá equipa da {{nome_empresa}},
+
+Para simplificar a digitalização das empresas em {{ano_proximo}}, reunimos numa única solução tudo o que a {{nome_empresa}} precisa para ter uma presença online profissional e credível:
+
+1. Registo de domínio próprio ({{sugestao_dominio}} ou .com)
+2. E-mails corporativos profissionais ({{sugestao_email}}, comercial@, financeiro@)
+3. Website institucional responsivo com botão de WhatsApp e SSL incluído
+4. Hospedagem segura, rápida e acompanhamento técnico em Moçambique
+
+Com este pacote, a vossa equipa não perde tempo a lidar com vários fornecedores técnicos — nós entregamos tudo pronto a funcionar e com facilidades de pagamento locais (M-Pesa, e-Mola ou transferência bancária).
+
+Gostariam de receber os detalhes e valores do Pacote Digital {{ano_proximo}}? Basta responder a este e-mail ou clicar no botão do WhatsApp abaixo ({{numero_whatsapp}}).
+
+Com os melhores cumprimentos,
+Equipa Comercial - WEHOSTHERE
+https://www.wehosthere.com`,
+  },
+  {
+    id: 'janeiro_followup_2027',
+    name: 'Janeiro 2027 · 5 — Retoma de Contacto / Follow-up de Janeiro',
+    badge: 'Jan 2027 · 5',
+    layout: 'marketing',
+    includeVisualGallery: false,
+    subject: 'Re: Presença digital e e-mail corporativo da {{nome_empresa}} em {{ano_proximo}}',
+    body: `Olá novamente, equipa da {{nome_empresa}},
+
+Em dezembro deixámos uma mensagem sobre a possibilidade de configurarmos o domínio {{sugestao_dominio}}, e-mails corporativos ({{sugestao_email}}) e/ou website profissional para a {{nome_empresa}}.
+
+Como sabemos que o fim de ano é sempre agitado, estamos a retomar o contacto agora em janeiro para confirmar se este é um bom momento para vos enviarmos uma proposta rápida e sem compromisso.
+
+Podem responder a este e-mail (ou indicar se preferem falar noutro mês) ou clicar no botão do WhatsApp abaixo ({{numero_whatsapp}}).
+
+Com os melhores cumprimentos,
+Equipa Comercial - WEHOSTHERE
 https://www.wehosthere.com`,
   },
 ];

@@ -87,7 +87,9 @@ export async function ensureDefaultMarketingTemplates(): Promise<void> {
           adKey: tpl.id,
           layout: tpl.layout === 'formal' ? 'formal' : 'marketing',
           includeVisualGallery:
-            tpl.id === 'dezembro_completo' || tpl.id === 'visual_3_imagens',
+            tpl.includeVisualGallery !== undefined
+              ? Boolean(tpl.includeVisualGallery)
+              : tpl.id === 'dezembro_completo' || tpl.id === 'visual_3_imagens',
           subject: tpl.subject,
           body: tpl.body,
           isSystem: true,

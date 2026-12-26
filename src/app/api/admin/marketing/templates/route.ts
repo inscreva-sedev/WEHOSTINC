@@ -87,7 +87,9 @@ export async function POST(req: Request) {
             adKey: def.id,
             layout: def.layout === 'formal' ? 'formal' : 'marketing',
             includeVisualGallery:
-              def.id === 'dezembro_completo' || def.id === 'visual_3_imagens',
+              def.includeVisualGallery !== undefined
+                ? Boolean(def.includeVisualGallery)
+                : def.id === 'dezembro_completo' || def.id === 'visual_3_imagens',
             subject: def.subject,
             body: def.body,
             isSystem: true,

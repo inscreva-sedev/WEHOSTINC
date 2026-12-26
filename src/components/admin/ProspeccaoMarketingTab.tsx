@@ -1109,7 +1109,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       } else if (found.layout !== 'formal') {
         setFromName('WEHOSTHERE Comercial');
       }
-      if (templateId === 'followup_7dias') {
+      if (templateId === 'followup_7dias' || templateId === 'janeiro_followup_2027') {
         setAudienceMode('not_received_ad');
       }
     }
