@@ -5,6 +5,7 @@ import { requireAdmin } from '@/lib/serverAuth';
 import { connectDB } from '@/lib/mongodb';
 import MarketingLead from '@/lib/models/MarketingLead';
 import MarketingCampaign from '@/lib/models/MarketingCampaign';
+import { getMarketingSettings } from '@/lib/models/MarketingSettings';
 import CommunicationLog from '@/lib/models/CommunicationLog';
 import { DEFAULT_FROM, sendEmail } from '@/lib/sendgrid';
 import { SITE_URL } from '@/lib/siteConfig';
@@ -14,6 +15,7 @@ import {
   DEFAULT_MARKETING_FROM,
   detectEmailProvider,
   renderMarketingTemplate,
+  sanitizeWhatsAppNumber,
   suggestCorporateDomain,
   suggestCorporateEmail,
 } from '@/lib/marketingProspection';
@@ -57,9 +59,42 @@ export async function GET(req: Request) {
     const campaigns = await MarketingCampaign.find({})
       .sort({ createdAt: -1 })
       .limit(200)
-      .lean();
+      .lean() as any[];
 
-    return NextResponse.json({ success: true, campaigns });
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+
+    const todayStats = {
+      totalSent: 0,
+      resend: 0,
+      migadu: 0,
+      mixed: 0,
+      unknown: 0,
+      campaignsToday: 0,
+    };
+
+    for (const camp of campaigns) {
+      const refDate = camp.sentAt || camp.createdAt;
+      if (!refDate || new Date(refDate) < startOfToday) continue;
+      const count = Number(camp.sentCount) || 0;
+      if (count <= 0) continue;
+
+      todayStats.campaignsToday++;
+      todayStats.totalSent += count;
+
+      const providers: string[] = Array.isArray(camp.providersUsed) ? camp.providersUsed : [];
+      if (providers.includes('resend') && providers.includes('migadu')) {
+        todayStats.mixed += count;
+      } else if (providers.includes('resend')) {
+        todayStats.resend += count;
+      } else if (providers.includes('migadu')) {
+        todayStats.migadu += count;
+      } else {
+        todayStats.unknown += count;
+      }
+    }
+
+    return NextResponse.json({ success: true, campaigns, todayStats });
   } catch (err: any) {
     console.error('[Marketing Campaigns GET] Erro:', err);
     return NextResponse.json(
@@ -91,6 +126,8 @@ export async function POST(req: Request) {
         includeVisualGallery = false,
         layout = 'marketing',
         emailProvider = 'auto',
+        whatsappNumber: rawWhatsappNumber,
+        includeWhatsAppButton,
       } = body;
 
       if (!testEmail || !String(testEmail).includes('@')) {
@@ -106,24 +143,41 @@ export async function POST(req: Request) {
         );
       }
 
+      await connectDB();
+      const mktSettings = await getMarketingSettings();
+      const effectiveWhatsappNumber = sanitizeWhatsAppNumber(
+        rawWhatsappNumber || mktSettings.whatsappNumber
+      );
+      const showWhatsApp =
+        includeWhatsAppButton !== undefined
+          ? Boolean(includeWhatsAppButton)
+          : mktSettings.whatsappButtonEnabled;
+
       const loadedAttachments = await loadPdfAttachments(attachmentFilenames);
 
-      const demoLead = sampleLead || {
-        companyName: 'Empresa Exemplo, Lda',
-        email: 'empresa.exemplo@gmail.com',
-        sector: 'Tecnologia',
-        suggestedDomain: 'empresaexemplo.co.mz',
-        suggestedEmail: 'geral@empresaexemplo.co.mz',
+      const demoLead = {
+        ...(sampleLead || {
+          companyName: 'Empresa Exemplo, Lda',
+          email: 'empresa.exemplo@gmail.com',
+          sector: 'Tecnologia',
+          suggestedDomain: 'empresaexemplo.co.mz',
+          suggestedEmail: 'geral@empresaexemplo.co.mz',
+        }),
+        whatsappNumber: effectiveWhatsappNumber,
       };
 
       const renderedSubject = `[TESTE] ${renderMarketingTemplate(subject, demoLead)}`;
       const renderedBody = renderMarketingTemplate(rawBody, demoLead);
       const unsubscribeUrl = `${SITE_URL}/api/marketing/unsubscribe?email=${encodeURIComponent(testEmail)}`;
+      const whatsappUrl = showWhatsApp
+        ? buildWhatsAppLink(demoLead.companyName, effectiveWhatsappNumber)
+        : undefined;
       const html = buildMarketingEmailHtml({
         bodyText: renderedBody,
         unsubscribeUrl,
         siteUrl: SITE_URL,
-        whatsappUrl: buildWhatsAppLink(demoLead.companyName),
+        whatsappUrl,
+        whatsappNumber: effectiveWhatsappNumber,
         includeVisualGallery: Boolean(includeVisualGallery),
         layout: layout === 'formal' ? 'formal' : 'marketing',
       });
@@ -135,7 +189,7 @@ export async function POST(req: Request) {
         fromName: fromName?.trim() || 'WEHOSTHERE Comercial',
         replyTo: replyTo?.trim() || effectiveTestFrom,
         subject: renderedSubject,
-        text: `${renderedBody}\n\n---\nPara não receber mais contactos: ${unsubscribeUrl}`,
+        text: `${renderedBody}${whatsappUrl ? `\n\nWhatsApp: ${whatsappUrl}` : ''}\n\n---\nPara não receber mais contactos: ${unsubscribeUrl}`,
         html,
         attachments: loadedAttachments,
         preferredProvider: emailProvider === 'migadu' || emailProvider === 'resend' ? emailProvider : 'auto',
@@ -187,6 +241,8 @@ export async function POST(req: Request) {
         includeVisualGallery = false,
         layout = 'marketing',
         emailProvider = 'auto',
+        whatsappNumber: rawWhatsappNumber,
+        includeWhatsAppButton,
       } = body;
 
       const audienceMode: 'never_contacted' | 'not_received_ad' | 'force_resend' =
@@ -348,6 +404,14 @@ export async function POST(req: Request) {
       }
 
       const safeDelay = Math.max(450, Math.min(Number(delayMs) || 700, 3000));
+      const mktSettings = await getMarketingSettings();
+      const effectiveWhatsappNumber = sanitizeWhatsAppNumber(
+        rawWhatsappNumber || mktSettings.whatsappNumber
+      );
+      const showWhatsApp =
+        includeWhatsAppButton !== undefined
+          ? Boolean(includeWhatsAppButton)
+          : mktSettings.whatsappButtonEnabled;
       let sentCount = 0;
       let failedCount = 0;
       const sentLeadEmails: string[] = [];
@@ -356,14 +420,19 @@ export async function POST(req: Request) {
 
       for (let i = 0; i < eligibleLeads.length; i++) {
         const lead = eligibleLeads[i];
-        const renderedSubject = renderMarketingTemplate(subject, lead);
-        const renderedBody = renderMarketingTemplate(rawBody, lead);
+        const leadWithWa = { ...lead, whatsappNumber: effectiveWhatsappNumber };
+        const renderedSubject = renderMarketingTemplate(subject, leadWithWa);
+        const renderedBody = renderMarketingTemplate(rawBody, leadWithWa);
         const unsubscribeUrl = `${SITE_URL}/api/marketing/unsubscribe?email=${encodeURIComponent(lead.email)}`;
+        const whatsappUrl = showWhatsApp
+          ? buildWhatsAppLink(lead.companyName, effectiveWhatsappNumber)
+          : undefined;
         const html = buildMarketingEmailHtml({
           bodyText: renderedBody,
           unsubscribeUrl,
           siteUrl: SITE_URL,
-          whatsappUrl: buildWhatsAppLink(lead.companyName),
+          whatsappUrl,
+          whatsappNumber: effectiveWhatsappNumber,
           includeVisualGallery: Boolean(includeVisualGallery),
           layout: layout === 'formal' ? 'formal' : 'marketing',
         });
@@ -374,7 +443,7 @@ export async function POST(req: Request) {
           fromName: effectiveFromName,
           replyTo: effectiveReplyTo,
           subject: renderedSubject,
-          text: `${renderedBody}\n\n---\nPara não receber mais contactos comerciais: ${unsubscribeUrl}`,
+          text: `${renderedBody}${whatsappUrl ? `\n\nWhatsApp: ${whatsappUrl}` : ''}\n\n---\nPara não receber mais contactos comerciais: ${unsubscribeUrl}`,
           html,
           attachments: loadedAttachments,
           preferredProvider: emailProvider === 'migadu' || emailProvider === 'resend' ? emailProvider : 'auto',
@@ -573,6 +642,16 @@ export async function POST(req: Request) {
       const suggestedDomain = suggestCorporateDomain(cleanCompany);
       const suggestedEmail = suggestCorporateEmail(cleanCompany, suggestedDomain);
 
+      await connectDB();
+      const mktSettings = await getMarketingSettings();
+      const effectiveWhatsappNumber = sanitizeWhatsAppNumber(
+        body.whatsappNumber || mktSettings.whatsappNumber
+      );
+      const showWhatsApp =
+        body.includeWhatsAppButton !== undefined
+          ? Boolean(body.includeWhatsAppButton)
+          : mktSettings.whatsappButtonEnabled;
+
       const leadData = {
         companyName: cleanCompany,
         email: cleanEmail,
@@ -580,18 +659,23 @@ export async function POST(req: Request) {
         reference: String(reference || '').trim(),
         suggestedDomain,
         suggestedEmail,
+        whatsappNumber: effectiveWhatsappNumber,
       };
 
       const renderedSubject = renderMarketingTemplate(subject, leadData);
       const renderedBody = renderMarketingTemplate(rawBody, leadData);
       const unsubscribeUrl = `${SITE_URL}/api/marketing/unsubscribe?email=${encodeURIComponent(cleanEmail)}`;
+      const whatsappUrl = showWhatsApp
+        ? buildWhatsAppLink(cleanCompany, effectiveWhatsappNumber)
+        : undefined;
       const isFormal = layout === 'formal';
 
       const html = buildMarketingEmailHtml({
         bodyText: renderedBody,
         unsubscribeUrl,
         siteUrl: SITE_URL,
-        whatsappUrl: buildWhatsAppLink(cleanCompany),
+        whatsappUrl,
+        whatsappNumber: effectiveWhatsappNumber,
         includeVisualGallery: Boolean(includeVisualGallery),
         layout: isFormal ? 'formal' : 'marketing',
       });
@@ -608,8 +692,8 @@ export async function POST(req: Request) {
         replyTo: effectiveReplyTo,
         subject: renderedSubject,
         text: isFormal
-          ? renderedBody
-          : `${renderedBody}\n\n---\nPara não receber mais contactos comerciais: ${unsubscribeUrl}`,
+          ? `${renderedBody}${whatsappUrl ? `\n\nWhatsApp: ${whatsappUrl}` : ''}`
+          : `${renderedBody}${whatsappUrl ? `\n\nWhatsApp: ${whatsappUrl}` : ''}\n\n---\nPara não receber mais contactos comerciais: ${unsubscribeUrl}`,
         html,
         attachments: loadedAttachments,
         preferredProvider: emailProvider === 'migadu' || emailProvider === 'resend' ? emailProvider : 'auto',

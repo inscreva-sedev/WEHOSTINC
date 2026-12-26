@@ -208,12 +208,26 @@ export function parseLeadsText(rawText: string): {
 export const DEFAULT_MARKETING_FROM = 'info@wehosthere.com';
 export const WHATSAPP_NUMBER = '258847877405';
 
-export function buildWhatsAppLink(companyName?: string): string {
+export function sanitizeWhatsAppNumber(input?: string): string {
+  const digits = String(input || '').replace(/\D+/g, '');
+  return digits.length >= 9 && digits.length <= 15 ? digits : WHATSAPP_NUMBER;
+}
+
+export function formatWhatsAppDisplay(input?: string): string {
+  const digits = sanitizeWhatsAppNumber(input);
+  if (digits.startsWith('258') && digits.length === 12) {
+    return `+258 ${digits.slice(3, 5)} ${digits.slice(5, 8)} ${digits.slice(8)}`;
+  }
+  return `+${digits}`;
+}
+
+export function buildWhatsAppLink(companyName?: string, whatsappNumber?: string): string {
+  const targetNumber = sanitizeWhatsAppNumber(whatsappNumber);
   const company = (companyName || '').trim();
   const message = company
     ? `Olá WEHOSTHERE, recebi o vosso e-mail para a ${company} e gostaria de saber mais sobre os serviços de e-mail corporativo, domínio e desenvolvimento de plataformas.`
     : 'Olá WEHOSTHERE, recebi o vosso e-mail e gostaria de saber mais sobre os serviços de e-mail corporativo, domínio e desenvolvimento de plataformas.';
-  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+  return `https://wa.me/${targetNumber}?text=${encodeURIComponent(message)}`;
 }
 
 const UNKNOWN_SECTORS = new Set(['geral', 'outro', 'outros', 'n/a', 'na', 'desconhecido', 'o seu sector', '-']);
@@ -233,6 +247,7 @@ export function renderMarketingTemplate(
     suggestedEmail?: string;
     contactName?: string;
     reference?: string;
+    whatsappNumber?: string;
   }
 ): string {
   const domain = lead.suggestedDomain || suggestCorporateDomain(lead.companyName);
@@ -256,7 +271,8 @@ export function renderMarketingTemplate(
     '{{sugestao_email}}': corpEmail,
     '{{nome_contacto}}': lead.contactName || `Equipa ${lead.companyName}`,
     '{{ano_proximo}}': nextYear,
-    '{{link_whatsapp}}': buildWhatsAppLink(lead.companyName),
+    '{{link_whatsapp}}': buildWhatsAppLink(lead.companyName, lead.whatsappNumber),
+    '{{numero_whatsapp}}': formatWhatsAppDisplay(lead.whatsappNumber),
     '{{referencia}}': (lead.reference || '').trim() || 'N/A',
     '{{link_portfolio}}': 'https://www.wehosthere.com/#portfolio',
   };
@@ -436,6 +452,7 @@ export function buildMarketingEmailHtml(opts: {
   unsubscribeUrl: string;
   siteUrl?: string;
   whatsappUrl?: string;
+  whatsappNumber?: string;
   includeVisualGallery?: boolean;
   layout?: 'marketing' | 'formal';
 }): string {
@@ -471,9 +488,10 @@ export function buildMarketingEmailHtml(opts: {
       </table>`
     : '';
 
+  const formattedWhatsapp = formatWhatsAppDisplay(opts.whatsappNumber);
   const whatsappBlock = opts.whatsappUrl
     ? `<div style="margin:22px 0 8px 0;">
-        <a href="${opts.whatsappUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:11px 20px;background-color:#16a34a;color:#ffffff;text-decoration:none;border-radius:6px;font-size:13px;font-weight:600;">Falar no WhatsApp: +258 84 787 7405</a>
+        <a href="${opts.whatsappUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:11px 20px;background-color:#16a34a;color:#ffffff;text-decoration:none;border-radius:6px;font-size:13px;font-weight:600;">Falar no WhatsApp: ${escapeHtml(formattedWhatsapp)}</a>
       </div>`
     : '';
 
@@ -489,7 +507,7 @@ export function buildMarketingEmailHtml(opts: {
   const footerBlock = isFormal
     ? `<div style="margin-top:24px;padding-top:16px;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;line-height:1.5;">
         <p style="margin:0 0 4px 0;"><strong style="color:#1f2937;">WEHOSTHERE</strong> · Maputo, Moçambique</p>
-        <p style="margin:0;">Website: <a href="${siteUrl}" style="color:#2563eb;text-decoration:none;">${siteUrl}</a> · Portfólio: <a href="${siteUrl}/#portfolio" style="color:#2563eb;text-decoration:none;">${siteUrl}/#portfolio</a> · Tel/WhatsApp: +258 84 787 7405</p>
+        <p style="margin:0;">Website: <a href="${siteUrl}" style="color:#2563eb;text-decoration:none;">${siteUrl}</a> · Portfólio: <a href="${siteUrl}/#portfolio" style="color:#2563eb;text-decoration:none;">${siteUrl}/#portfolio</a> · Tel/WhatsApp: ${escapeHtml(formattedWhatsapp)}</p>
       </div>`
     : `<div style="margin-top:24px;padding-top:16px;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;line-height:1.5;">
         <p style="margin:0 0 6px 0;">Enviado pela equipa comercial da <a href="${siteUrl}" style="color:#2563eb;text-decoration:none;">WEHOSTHERE</a> (info@wehosthere.com).</p>

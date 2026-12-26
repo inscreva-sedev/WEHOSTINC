@@ -34,11 +34,14 @@ import {
 } from 'lucide-react';
 import ConfirmModal from '@/components/ConfirmModal';
 import {
+  buildWhatsAppLink,
   DEFAULT_PROSPECTION_TEMPLATES,
+  formatWhatsAppDisplay,
   LeadPriority,
   LeadStatus,
   parseLeadsText,
   renderMarketingTemplate,
+  WHATSAPP_NUMBER,
 } from '@/lib/marketingProspection';
 
 interface MarketingLeadRecord {
@@ -144,6 +147,7 @@ const VARIABLE_CHIPS = [
   '{{referencia}}',
   '{{link_portfolio}}',
   '{{link_whatsapp}}',
+  '{{numero_whatsapp}}',
   '{{ano_proximo}}',
 ];
 
@@ -167,6 +171,34 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
     opt_out: 0,
   });
   const [campaigns, setCampaigns] = useState<MarketingCampaignRecord[]>([]);
+  const [todayStats, setTodayStats] = useState<{
+    totalSent: number;
+    resend: number;
+    migadu: number;
+    mixed: number;
+    unknown: number;
+    campaignsToday: number;
+  }>({
+    totalSent: 0,
+    resend: 0,
+    migadu: 0,
+    mixed: 0,
+    unknown: 0,
+    campaignsToday: 0,
+  });
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
+  const pauseRequestedRef = useRef(false);
+  const [isPauseRequested, setIsPauseRequested] = useState(false);
+  const [pausedBatch, setPausedBatch] = useState<{
+    campaignId?: string;
+    remainingLeads: MarketingLeadRecord[];
+    total: number;
+    processed: number;
+    sent: number;
+    failed: number;
+    skipped: number;
+  } | null>(null);
   const [availableAttachments, setAvailableAttachments] = useState<MarketingAttachmentItem[]>([]);
   const [selectedAttachments, setSelectedAttachments] = useState<string[]>([]);
   const hasInitializedAttachmentsRef = useRef(false);
@@ -222,6 +254,11 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   const [fromEmail, setFromEmail] = useState('info@wehosthere.com');
   const [fromName, setFromName] = useState('WEHOSTHERE Comercial');
   const [replyTo, setReplyTo] = useState('info@wehosthere.com');
+  const [whatsappNumber, setWhatsappNumber] = useState(WHATSAPP_NUMBER);
+  const [savedWhatsappNumber, setSavedWhatsappNumber] = useState(WHATSAPP_NUMBER);
+  const [includeWhatsAppButton, setIncludeWhatsAppButton] = useState(true);
+  const [savedIncludeWhatsAppButton, setSavedIncludeWhatsAppButton] = useState(true);
+  const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [delayMs, setDelayMs] = useState(800);
   const [audienceMode, setAudienceMode] = useState<AudienceMode>('never_contacted');
   const [excludeResponded, setExcludeResponded] = useState(true);
@@ -241,11 +278,24 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   const loadAll = async () => {
     setLoading(true);
     try {
-      const [leadsRes, campRes, attRes] = await Promise.all([
+      const [leadsRes, campRes, attRes, settingsRes] = await Promise.all([
         fetch('/api/admin/marketing/leads'),
         fetch('/api/admin/marketing/campaigns'),
         fetch('/api/admin/marketing/attachments'),
+        fetch('/api/admin/marketing/settings'),
       ]);
+
+      if (settingsRes.ok) {
+        const sData = await settingsRes.json();
+        if (sData.success && sData.settings) {
+          const num = sData.settings.whatsappNumber || WHATSAPP_NUMBER;
+          const enabled = sData.settings.whatsappButtonEnabled !== false;
+          setWhatsappNumber(num);
+          setSavedWhatsappNumber(num);
+          setIncludeWhatsAppButton(enabled);
+          setSavedIncludeWhatsAppButton(enabled);
+        }
+      }
 
       if (leadsRes.ok) {
         const data = await leadsRes.json();
@@ -259,6 +309,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
         const cData = await campRes.json();
         if (cData.success) {
           setCampaigns(cData.campaigns || []);
+          if (cData.todayStats) setTodayStats(cData.todayStats);
         }
       }
       if (attRes.ok) {
@@ -427,6 +478,73 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
     minDaysSinceContact > 0 ||
     (receivedFilterMode !== 'all' && Boolean(receivedFilterTarget));
 
+  const adPerformanceStats = useMemo(() => {
+    const respondedEmails = new Set(
+      leads
+        .filter((l) => l.status === 'respondeu' || l.status === 'convertido')
+        .map((l) => l.email.toLowerCase())
+    );
+    const groups = new Map<
+      string,
+      {
+        key: string;
+        label: string;
+        sentEmails: Set<string>;
+        repliedEmails: Set<string>;
+        campaignCount: number;
+      }
+    >();
+
+    for (const camp of campaigns) {
+      if (!Array.isArray(camp.sentLeadEmails) || camp.sentLeadEmails.length === 0) continue;
+      const campAdKey = (camp.adKey || '').trim().toLowerCase();
+      const campTemplateId = (camp.templateId || '').trim();
+      const campSubject = (camp.subject || '').trim();
+      const key = campAdKey || campTemplateId.toLowerCase() || campSubject.toLowerCase();
+      if (!key) continue;
+
+      const label = camp.adKey
+        ? camp.adKey
+        : camp.templateId
+        ? camp.templateId
+        : camp.subject.length > 44
+        ? `${camp.subject.slice(0, 44)}…`
+        : camp.subject;
+
+      const entry = groups.get(key) || {
+        key,
+        label,
+        sentEmails: new Set<string>(),
+        repliedEmails: new Set<string>(),
+        campaignCount: 0,
+      };
+      entry.campaignCount++;
+      for (const rawEmail of camp.sentLeadEmails) {
+        const email = String(rawEmail || '').trim().toLowerCase();
+        if (!email) continue;
+        entry.sentEmails.add(email);
+        if (respondedEmails.has(email)) entry.repliedEmails.add(email);
+      }
+      groups.set(key, entry);
+    }
+
+    return Array.from(groups.values())
+      .map((g) => {
+        const sent = g.sentEmails.size;
+        const replied = g.repliedEmails.size;
+        const rate = sent > 0 ? (replied / sent) * 100 : 0;
+        return {
+          key: g.key,
+          label: g.label,
+          campaignCount: g.campaignCount,
+          sent,
+          replied,
+          rate,
+        };
+      })
+      .sort((a, b) => b.sent - a.sent);
+  }, [campaigns, leads]);
+
   const filteredLeads = useMemo(() => {
     const dayMs = 24 * 60 * 60 * 1000;
     const fiveDaysMs = 5 * dayMs;
@@ -484,6 +602,30 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
     receivedFilterTarget,
     emailCampaignHistory,
     search,
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredLeads.length / pageSize));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const pageStartIndex = (safeCurrentPage - 1) * pageSize;
+  const paginatedLeads = useMemo(
+    () => filteredLeads.slice(pageStartIndex, pageStartIndex + pageSize),
+    [filteredLeads, pageStartIndex, pageSize]
+  );
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [
+    search,
+    sectorFilter,
+    priorityFilter,
+    statusFilter,
+    onlyGmail,
+    onlyFollowupReady,
+    contactCountFilter,
+    minDaysSinceContact,
+    receivedFilterMode,
+    receivedFilterTarget,
+    pageSize,
   ]);
 
   const selectedLeads = useMemo(() => {
@@ -918,9 +1060,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       setBody(found.body);
       setIncludeVisualGallery(templateId === 'dezembro_completo' || templateId === 'visual_3_imagens');
       setEmailLayout(found.layout === 'formal' ? 'formal' : 'marketing');
-      if (found.layout === 'formal') {
-        setSendMode('direct');
-      }
+      setSendMode(found.layout === 'formal' ? 'direct' : 'campaign');
       if (templateId === 'proposta_consultor_individual') {
         setFromName('Afonso Domingos');
       } else if (found.layout !== 'formal') {
@@ -967,6 +1107,45 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
     }
   };
 
+  const handleSaveWhatsAppSettings = async () => {
+    const digits = whatsappNumber.replace(/\D+/g, '');
+    if (digits.length < 9 || digits.length > 15) {
+      onToast({
+        message: 'Número inválido. Indique entre 9 e 15 dígitos (ex.: 258847877405).',
+        type: 'error',
+      });
+      return;
+    }
+    setIsSavingSettings(true);
+    try {
+      const res = await fetch('/api/admin/marketing/settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          whatsappNumber: digits,
+          whatsappButtonEnabled: includeWhatsAppButton,
+        }),
+      });
+      const data = await res.json();
+      if (data.success && data.settings) {
+        setWhatsappNumber(data.settings.whatsappNumber);
+        setSavedWhatsappNumber(data.settings.whatsappNumber);
+        setIncludeWhatsAppButton(data.settings.whatsappButtonEnabled);
+        setSavedIncludeWhatsAppButton(data.settings.whatsappButtonEnabled);
+        onToast({
+          message: `WhatsApp padrão guardado: ${formatWhatsAppDisplay(data.settings.whatsappNumber)}.`,
+          type: 'success',
+        });
+      } else {
+        onToast({ message: data.error || 'Erro ao guardar número de WhatsApp.', type: 'error' });
+      }
+    } catch {
+      onToast({ message: 'Erro de rede ao guardar número de WhatsApp.', type: 'error' });
+    } finally {
+      setIsSavingSettings(false);
+    }
+  };
+
   const handleSendDirect = async () => {
     if (!directEmail.trim() || !directEmail.includes('@')) {
       onToast({ message: 'Informe o e-mail de destino da empresa/cliente.', type: 'error' });
@@ -995,6 +1174,8 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
           includeVisualGallery,
           layout: emailLayout,
           emailProvider,
+          whatsappNumber,
+          includeWhatsAppButton,
         }),
       });
       const data = await res.json();
@@ -1062,6 +1243,8 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
           includeVisualGallery,
           layout: emailLayout,
           emailProvider,
+          whatsappNumber,
+          includeWhatsAppButton,
         }),
       });
       const data = await res.json();
@@ -1131,27 +1314,42 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
     });
   };
 
-  const handleSendCampaign = async () => {
+  const handleSendCampaign = async (resume?: {
+    campaignId?: string;
+    remainingLeads: MarketingLeadRecord[];
+    total: number;
+    processed: number;
+    sent: number;
+    failed: number;
+    skipped: number;
+  }) => {
     setIsConfirmOpen(false);
-    if (eligibleForCampaign.length === 0) {
+    const queue = resume ? resume.remainingLeads : eligibleForCampaign;
+    if (queue.length === 0) {
       onToast({ message: 'Não há leads elegíveis para esta campanha.', type: 'error' });
       return;
     }
 
     const BATCH_SIZE = 5;
-    const total = eligibleForCampaign.length;
-    setIsSendingCampaign(true);
-    setSendProgress({ processed: 0, total, sent: 0, failed: 0 });
+    const total = resume ? resume.total : queue.length;
+    const initialProcessed = resume ? resume.processed : 0;
+    let activeCampaignId = resume?.campaignId;
+    let totalSent = resume?.sent || 0;
+    let totalFailed = resume?.failed || 0;
+    let totalSkipped = resume?.skipped || 0;
 
-    let activeCampaignId: string | undefined;
-    let totalSent = 0;
-    let totalFailed = 0;
-    let totalSkipped = 0;
+    pauseRequestedRef.current = false;
+    setIsPauseRequested(false);
+    setPausedBatch(null);
+    setIsSendingCampaign(true);
+    setSendProgress({ processed: initialProcessed, total, sent: totalSent, failed: totalFailed });
 
     try {
-      for (let start = 0; start < total; start += BATCH_SIZE) {
-        const batch = eligibleForCampaign.slice(start, start + BATCH_SIZE);
-        const isFinalBatch = start + BATCH_SIZE >= total;
+      let pausedMidRun = false;
+
+      for (let start = 0; start < queue.length; start += BATCH_SIZE) {
+        const batch = queue.slice(start, start + BATCH_SIZE);
+        const isFinalBatch = start + BATCH_SIZE >= queue.length;
 
         const res = await fetch('/api/admin/marketing/campaigns', {
           method: 'POST',
@@ -1179,6 +1377,8 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
             includeVisualGallery,
             layout: emailLayout,
             emailProvider,
+            whatsappNumber,
+            includeWhatsAppButton,
           }),
         });
         const data = await res.json();
@@ -1195,31 +1395,72 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
         totalSent += s.sent || 0;
         totalFailed += s.failed || 0;
         totalSkipped += s.skipped || 0;
+        const processedNow = Math.min(initialProcessed + start + batch.length, total);
 
         setSendProgress({
-          processed: Math.min(start + batch.length, total),
+          processed: processedNow,
           total,
           sent: totalSent,
           failed: totalFailed,
         });
+
+        if (pauseRequestedRef.current && !isFinalBatch) {
+          pausedMidRun = true;
+          const remainingLeads = queue.slice(start + batch.length);
+          setPausedBatch({
+            campaignId: activeCampaignId,
+            remainingLeads,
+            total,
+            processed: processedNow,
+            sent: totalSent,
+            failed: totalFailed,
+            skipped: totalSkipped,
+          });
+          onToast({
+            message: `Disparo pausado (${processedNow}/${total}). Pode retomar quando quiser.`,
+            type: 'success',
+          });
+          break;
+        }
       }
 
-      onToast({
-        message: `Campanha concluída: ${totalSent} enviados, ${totalFailed} falhas, ${totalSkipped} ignorados.`,
-        type: totalFailed > 0 && totalSent === 0 ? 'error' : 'success',
-      });
-      setSelectedIds([]);
-      setCampaignBatchLimit(null);
-      setRetryingCampaignId(null);
-      await loadAll();
-      onRefreshParent?.();
-      setSubView('history');
+      if (!pausedMidRun) {
+        onToast({
+          message: `Campanha concluída: ${totalSent} enviados, ${totalFailed} falhas, ${totalSkipped} ignorados.`,
+          type: totalFailed > 0 && totalSent === 0 ? 'error' : 'success',
+        });
+        setSelectedIds([]);
+        setCampaignBatchLimit(null);
+        setRetryingCampaignId(null);
+        setPausedBatch(null);
+        await loadAll();
+        onRefreshParent?.();
+        setSubView('history');
+      } else {
+        await loadAll();
+      }
     } catch {
       onToast({ message: 'Erro de ligação durante o disparo da campanha.', type: 'error' });
     } finally {
       setIsSendingCampaign(false);
+      setIsPauseRequested(false);
+      pauseRequestedRef.current = false;
       setSendProgress(null);
     }
+  };
+
+  const handleFinishPausedCampaign = async () => {
+    setPausedBatch(null);
+    setSelectedIds([]);
+    setCampaignBatchLimit(null);
+    setRetryingCampaignId(null);
+    await loadAll();
+    onRefreshParent?.();
+    onToast({
+      message: 'Campanha encerrada com o progresso atual guardado no histórico.',
+      type: 'success',
+    });
+    setSubView('history');
   };
 
   return (
@@ -1280,7 +1521,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
         message={`Vai enviar e-mails personalizados para ${eligibleForCampaign.length} empresa(s) com ${selectedAttachments.length} anexo(s) PDF e intervalo seguro de ${delayMs}ms entre cada envio.${eligibleForCampaign.length > 100 ? ' Nota: acima de 100 e-mails pode atingir o limite diário da Resend e ativar o fallback Migadu SMTP.' : ''} Leads com opt-out são ignorados automaticamente. Deseja continuar?`}
         confirmText="Sim, Iniciar Disparo"
         cancelText="Cancelar"
-        onConfirm={handleSendCampaign}
+        onConfirm={() => handleSendCampaign()}
         onCancel={() => setIsConfirmOpen(false)}
       />
 
@@ -1863,7 +2104,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                       </td>
                     </tr>
                   ) : (
-                    filteredLeads.map((lead) => {
+                    paginatedLeads.map((lead) => {
                       const isChecked = selectedIds.includes(lead._id);
                       return (
                         <tr key={lead._id} className="hover:bg-gray-50/70 transition">
@@ -2082,6 +2323,70 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                 </tbody>
               </table>
             </div>
+
+            {/* Paginação da tabela */}
+            {filteredLeads.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-gray-100 text-xs text-gray-600">
+                <div className="flex items-center gap-2">
+                  <span>
+                    A mostrar{' '}
+                    <strong className="text-gray-900">
+                      {pageStartIndex + 1}–{Math.min(pageStartIndex + pageSize, filteredLeads.length)}
+                    </strong>{' '}
+                    de <strong className="text-gray-900">{filteredLeads.length}</strong> empresas
+                  </span>
+                  <select
+                    value={pageSize}
+                    onChange={(e) => setPageSize(Number(e.target.value))}
+                    className="bg-gray-50 border border-gray-200 rounded-lg px-2 py-1 text-[11px] font-semibold text-gray-700"
+                  >
+                    <option value={25}>25 / pág.</option>
+                    <option value={50}>50 / pág.</option>
+                    <option value={100}>100 / pág.</option>
+                  </select>
+                </div>
+
+                {totalPages > 1 && (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={safeCurrentPage <= 1}
+                      onClick={() => setCurrentPage(1)}
+                      className="px-2 py-1 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed text-[11px] font-semibold cursor-pointer"
+                    >
+                      «
+                    </button>
+                    <button
+                      type="button"
+                      disabled={safeCurrentPage <= 1}
+                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                      className="px-2.5 py-1 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed text-[11px] font-semibold cursor-pointer"
+                    >
+                      Anterior
+                    </button>
+                    <span className="px-2 text-[11px] font-semibold text-gray-700 tabular-nums">
+                      Página {safeCurrentPage} de {totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={safeCurrentPage >= totalPages}
+                      onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                      className="px-2.5 py-1 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed text-[11px] font-semibold cursor-pointer"
+                    >
+                      Seguinte
+                    </button>
+                    <button
+                      type="button"
+                      disabled={safeCurrentPage >= totalPages}
+                      onClick={() => setCurrentPage(totalPages)}
+                      className="px-2 py-1 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed text-[11px] font-semibold cursor-pointer"
+                    >
+                      »
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -2121,6 +2426,33 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                 >
                   Lote ({eligibleForCampaign.length})
                 </button>
+              </div>
+            </div>
+
+            {/* Contador de envios hoje (Resend vs Migadu) */}
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs">
+              <div className="flex items-center gap-2 font-semibold text-slate-800">
+                <Clock className="w-3.5 h-3.5 text-[#3e6ae1]" />
+                <span>Enviados hoje:</span>
+                <span className="tabular-nums font-bold text-[#171a20]">{todayStats.totalSent}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold tabular-nums">
+                  Resend: {todayStats.resend}
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200 font-semibold tabular-nums">
+                  Migadu: {todayStats.migadu}
+                </span>
+                {todayStats.mixed > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-semibold tabular-nums">
+                    Misto: {todayStats.mixed}
+                  </span>
+                )}
+                {todayStats.unknown > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 font-semibold tabular-nums">
+                    S/ registo: {todayStats.unknown}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -2365,6 +2697,51 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                   <option value={800}>0.8s (Recomendado)</option>
                   <option value={1500}>1.5s (Conservador)</option>
                 </select>
+              </div>
+            </div>
+
+            {/* Configuração do número do WhatsApp */}
+            <div className="bg-emerald-50/50 border border-emerald-200/80 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div className="flex-1 space-y-1">
+                <label className="block text-xs font-bold text-gray-800">
+                  Número do WhatsApp (Botão &amp; Rodapé)
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    value={whatsappNumber}
+                    onChange={(e) => setWhatsappNumber(e.target.value)}
+                    placeholder="258847877405"
+                    className="w-44 bg-white border border-emerald-300 rounded-lg px-3 py-1.5 text-xs font-mono text-gray-900"
+                  />
+                  <span className="text-[11px] text-emerald-800 font-semibold">
+                    Exibido como: {formatWhatsAppDisplay(whatsappNumber)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={includeWhatsAppButton}
+                    onChange={(e) => setIncludeWhatsAppButton(e.target.checked)}
+                    className="rounded border-emerald-300 text-emerald-600"
+                  />
+                  Mostrar botão
+                </label>
+                <button
+                  type="button"
+                  disabled={
+                    isSavingSettings ||
+                    (whatsappNumber.replace(/\D+/g, '') === savedWhatsappNumber &&
+                      includeWhatsAppButton === savedIncludeWhatsAppButton)
+                  }
+                  onClick={handleSaveWhatsAppSettings}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-bold cursor-pointer transition"
+                >
+                  {isSavingSettings ? 'A guardar...' : 'Guardar como padrão'}
+                </button>
               </div>
             </div>
 
@@ -2630,13 +3007,27 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
 
             {sendProgress && (
               <div className="bg-[#f4f4f4] border border-gray-200 rounded-lg p-3.5 space-y-2">
-                <div className="flex items-center justify-between text-xs font-medium text-[#171a20]">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-[#171a20]">
                   <span>
                     A enviar lote seguro: {sendProgress.processed} de {sendProgress.total} empresas...
                   </span>
-                  <span className="tabular-nums text-[#3e6ae1] font-semibold">
-                    {Math.round((sendProgress.processed / Math.max(sendProgress.total, 1)) * 100)}%
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="tabular-nums text-[#3e6ae1] font-semibold">
+                      {Math.round((sendProgress.processed / Math.max(sendProgress.total, 1)) * 100)}%
+                    </span>
+                    <button
+                      type="button"
+                      disabled={isPauseRequested}
+                      onClick={() => {
+                        pauseRequestedRef.current = true;
+                        setIsPauseRequested(true);
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-gray-300 hover:bg-amber-50 hover:border-amber-300 text-[11px] font-bold text-gray-800 disabled:opacity-60 cursor-pointer"
+                    >
+                      <PauseCircle className="w-3.5 h-3.5 text-amber-600" />
+                      {isPauseRequested ? 'A pausar...' : 'Pausar'}
+                    </button>
+                  </div>
                 </div>
                 <div className="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
                   <div
@@ -2648,6 +3039,38 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                 </div>
                 <div className="text-[11px] text-gray-500">
                   Enviados: {sendProgress.sent} · Falhas: {sendProgress.failed}
+                </div>
+              </div>
+            )}
+
+            {pausedBatch && !isSendingCampaign && (
+              <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-900">
+                <div className="space-y-0.5">
+                  <div className="font-bold flex items-center gap-1.5">
+                    <PauseCircle className="w-4 h-4 text-amber-600" />
+                    Campanha pausada ({pausedBatch.processed}/{pausedBatch.total})
+                  </div>
+                  <div className="text-amber-800">
+                    Enviados: {pausedBatch.sent} · Falhas: {pausedBatch.failed} · Faltam{' '}
+                    <strong>{pausedBatch.remainingLeads.length}</strong> empresa(s).
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleSendCampaign(pausedBatch)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#3e6ae1] hover:bg-[#3457c0] text-white font-bold cursor-pointer"
+                  >
+                    <PlayCircle className="w-4 h-4" />
+                    Retomar ({pausedBatch.remainingLeads.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleFinishPausedCampaign}
+                    className="px-3 py-2 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 font-bold cursor-pointer"
+                  >
+                    Concluir agora
+                  </button>
                 </div>
               </div>
             )}
@@ -2755,12 +3178,12 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                   <div>
                     <span className="text-gray-400 font-semibold">Assunto:</span>{' '}
                     <span className="font-bold text-gray-900">
-                      {renderMarketingTemplate(subject, previewLead)}
+                      {renderMarketingTemplate(subject, { ...previewLead, whatsappNumber })}
                     </span>
                   </div>
                 </div>
                 <div className="whitespace-pre-line text-gray-700 leading-relaxed max-h-[380px] overflow-y-auto">
-                  {renderMarketingTemplate(body, previewLead)}
+                  {renderMarketingTemplate(body, { ...previewLead, whatsappNumber })}
                 </div>
                 {includeVisualGallery && (
                   <div className="pt-3 border-t border-gray-200 space-y-1.5">
@@ -2805,8 +3228,30 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                     </div>
                   </div>
                 )}
+                <div className="pt-3 border-t border-gray-200 space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="text-gray-500 font-semibold">
+                      {includeWhatsAppButton ? 'Botão incluído no e-mail real:' : 'Botão WhatsApp desativado'}
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-slate-200/70 text-slate-700 font-semibold">
+                      Layout: {emailLayout === 'formal' ? 'Formal' : 'Comercial'}
+                    </span>
+                  </div>
+                  {includeWhatsAppButton && (
+                    <a
+                      href={buildWhatsAppLink(previewLead.companyName, whatsappNumber)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-block px-4 py-2 rounded-md bg-[#16a34a] hover:bg-[#15803d] text-white text-xs font-semibold transition"
+                    >
+                      Falar no WhatsApp: {formatWhatsAppDisplay(whatsappNumber)}
+                    </a>
+                  )}
+                </div>
                 <div className="pt-3 border-t border-gray-200 text-[11px] text-gray-400">
-                  Rodapé automático incluído: link de cancelamento (Opt-out) + cabeçalho List-Unsubscribe.
+                  {emailLayout === 'formal'
+                    ? 'Rodapé formal incluído (sem link de cancelamento de marketing).'
+                    : 'Rodapé automático incluído: link de cancelamento (Opt-out) + cabeçalho List-Unsubscribe.'}
                 </div>
               </div>
             </div>
@@ -2834,6 +3279,42 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
             <History className="w-5 h-5 text-[#3e6ae1]" />
             Histórico de Campanhas de Prospeção
           </h3>
+
+          {adPerformanceStats.length > 0 && (
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-xs font-bold text-slate-900">
+                  Desempenho por Anúncio (Taxa de Resposta / Fecho)
+                </h4>
+                <span className="text-[11px] text-slate-500">
+                  Baseado em e-mails únicos enviados vs estado Respondeu / Convertido
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {adPerformanceStats.slice(0, 6).map((stat) => (
+                  <div
+                    key={stat.key}
+                    className="bg-white border border-slate-200 rounded-lg p-3 space-y-1"
+                  >
+                    <div
+                      className="text-xs font-mono font-bold text-slate-900 truncate"
+                      title={stat.label}
+                    >
+                      {stat.label}
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-slate-600 tabular-nums">
+                      <span>
+                        {stat.sent} enviados · {stat.campaignCount} lote{stat.campaignCount > 1 ? 's' : ''}
+                      </span>
+                      <span className="font-bold text-emerald-700">
+                        {stat.replied} resp. ({stat.rate.toFixed(1)}%)
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {campaigns.length === 0 ? (
             <div className="py-12 text-center text-gray-400 text-sm">
