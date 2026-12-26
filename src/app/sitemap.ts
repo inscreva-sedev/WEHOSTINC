@@ -253,7 +253,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     await connectDB();
     const BlogPost = (await import('@/lib/models/BlogPost')).default;
-    const posts = await BlogPost.find({ status: 'published' })
+    const posts = await BlogPost.find({
+      status: 'published',
+      $or: [{ publishedAt: null }, { publishedAt: { $lte: now } }],
+    })
       .select('slug updatedAt publishedAt')
       .lean();
 

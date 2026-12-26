@@ -1,16 +1,21 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
-import { requireAdmin } from '@/lib/serverAuth';
+import { requireAdmin, getSessionUser, isAdminRole } from '@/lib/serverAuth';
 
-// GET - Listar posts (público apenas para publicados; rascunhos/todos exigem admin)
+// GET - Listar posts (público apenas para publicados já ativos; rascunhos/todos/agendados exigem admin)
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const status = searchParams.get('status') || 'published';
+    let isAdmin = false;
 
     if (status !== 'published') {
       const auth = await requireAdmin(req);
       if (auth.error) return auth.error;
+      isAdmin = true;
+    } else {
+      const sessionUser = await getSessionUser(req);
+      isAdmin = Boolean(sessionUser && isAdminRole(sessionUser.role));
     }
 
     await connectDB();
@@ -26,6 +31,9 @@ export async function GET(req: Request) {
     const filter: any = {};
     if (status !== 'all') {
       filter.status = status;
+    }
+    if (status === 'published' && !isAdmin) {
+      filter.$or = [{ publishedAt: null }, { publishedAt: { $lte: new Date() } }];
     }
     if (category) {
       filter.category = category;
@@ -171,10 +179,17 @@ export async function POST(req: Request) {
       }
     }
     
-    const parsedPublishedAt = publishedAt ? new Date(publishedAt) : null;
-    const isFutureScheduled = Boolean(
-      parsedPublishedAt && !isNaN(parsedPublishedAt.getTime()) && parsedPublishedAt > new Date()
-    );
+    let parsedPublishedAt: Date | null = null;
+    if (publishedAt !== undefined && publishedAt !== null && publishedAt !== '') {
+      parsedPublishedAt = new Date(publishedAt);
+      if (isNaN(parsedPublishedAt.getTime())) {
+        return NextResponse.json(
+          { success: false, error: 'Data de publicação (publishedAt) inválida.' },
+          { status: 400 }
+        );
+      }
+    }
+    const isFutureScheduled = Boolean(parsedPublishedAt && parsedPublishedAt > new Date());
 
     const post = await BlogPost.create({
       title,
@@ -186,7 +201,7 @@ export async function POST(req: Request) {
       category: category || 'news',
       tags: tags || [],
       status: status || 'draft',
-      publishedAt: parsedPublishedAt && !isNaN(parsedPublishedAt.getTime()) ? parsedPublishedAt : null,
+      publishedAt: parsedPublishedAt,
       featured: featured || false,
       seo: seo || {}
     });

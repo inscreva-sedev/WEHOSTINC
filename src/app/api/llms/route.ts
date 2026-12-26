@@ -18,7 +18,10 @@ export async function GET() {
 
   try {
     await connectDB();
-    const rawPosts = await BlogPostModel.find({ status: 'published' })
+    const rawPosts = await BlogPostModel.find({
+      status: 'published',
+      $or: [{ publishedAt: null }, { publishedAt: { $lte: new Date() } }],
+    })
       .sort({ publishedAt: -1 })
       .limit(10)
       .select('title slug excerpt publishedAt')

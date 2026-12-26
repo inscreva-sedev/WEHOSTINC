@@ -121,7 +121,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = post.seo?.metaTitle || `${post.title} | WEHOSTHERE Blog`;
   const description = post.seo?.metaDescription || post.excerpt;
   const url = `https://www.wehosthere.com/blog/${post.slug}`;
-  const ogImage = post.coverImage || 'https://www.wehosthere.com/servidores-banner.png';
+  const rawCover = post.coverImage;
+  const ogImage = rawCover
+    ? rawCover.startsWith('http')
+      ? rawCover
+      : `https://www.wehosthere.com${rawCover.startsWith('/') ? '' : '/'}${rawCover}`
+    : 'https://www.wehosthere.com/servidores-banner.png';
 
   return {
     title,
@@ -168,13 +173,20 @@ export default async function BlogPostPage({ params }: Props) {
 
   const { post, relatedPosts } = data;
 
+  const rawCover = post.coverImage;
+  const articleImage = rawCover
+    ? rawCover.startsWith('http')
+      ? rawCover
+      : `https://www.wehosthere.com${rawCover.startsWith('/') ? '' : '/'}${rawCover}`
+    : 'https://www.wehosthere.com/servidores-banner.png';
+
   // Schema.org BlogPosting estruturado
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'BlogPosting',
     headline: post.title,
     description: post.excerpt,
-    image: post.coverImage || 'https://www.wehosthere.com/servidores-banner.png',
+    image: articleImage,
     datePublished: post.publishedAt ? new Date(post.publishedAt).toISOString() : undefined,
     dateModified: post.updatedAt ? new Date(post.updatedAt).toISOString() : undefined,
     author: {

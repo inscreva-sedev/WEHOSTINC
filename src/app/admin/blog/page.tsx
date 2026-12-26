@@ -144,6 +144,9 @@ export default function AdminBlogPage() {
     return labels[category] || category;
   };
 
+  const isScheduledPost = (post: BlogPost) =>
+    post.status === 'published' && Boolean(post.publishedAt) && new Date(post.publishedAt) > new Date();
+
   const filteredPosts = posts.filter(post =>
     post.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
     post.excerpt.toLowerCase().includes(searchTerm.toLowerCase())
@@ -310,12 +313,12 @@ export default function AdminBlogPage() {
                           <button
                             onClick={() => setStatusDropdown(statusDropdown === post.id ? null : post.id)}
                             className={`px-2 py-1 rounded-full text-xs font-medium ${
-                              post.status === 'published' && post.publishedAt && new Date(post.publishedAt) > new Date()
+                              isScheduledPost(post)
                                 ? 'bg-amber-100 text-amber-800'
                                 : getStatusColor(post.status)
                             } hover:opacity-80 transition-opacity flex items-center gap-1`}
                           >
-                            {post.status === 'published' && post.publishedAt && new Date(post.publishedAt) > new Date()
+                            {isScheduledPost(post)
                               ? 'Agendado'
                               : getStatusLabel(post.status)}
                             <ChevronDown size={12} />
@@ -365,10 +368,18 @@ export default function AdminBlogPage() {
                       <td className="px-4 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-right text-xs sm:text-sm font-medium">
                         <div className="flex items-center justify-end gap-2">
                           <Link
-                            href={`/blog/${post.slug}`}
+                            href={
+                              post.status !== 'published' || isScheduledPost(post)
+                                ? `/admin/blog/preview/${post.id}`
+                                : `/blog/${post.slug}`
+                            }
                             target="_blank"
                             className="text-gray-600 hover:text-gray-900"
-                            title="Visualizar"
+                            title={
+                              post.status !== 'published' || isScheduledPost(post)
+                                ? 'Pré-visualizar (Admin)'
+                                : 'Visualizar'
+                            }
                           >
                             <Eye size={16} />
                           </Link>

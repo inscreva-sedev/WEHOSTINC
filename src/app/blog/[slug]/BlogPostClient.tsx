@@ -97,9 +97,20 @@ export interface BlogPostData {
 interface BlogPostClientProps {
   initialPost: BlogPostData;
   initialRelatedPosts?: BlogPostData[];
+  isPreview?: boolean;
+  previewStatus?: string;
+  previewBackHref?: string;
+  previewEditHref?: string;
 }
 
-export default function BlogPostClient({ initialPost, initialRelatedPosts = [] }: BlogPostClientProps) {
+export default function BlogPostClient({
+  initialPost,
+  initialRelatedPosts = [],
+  isPreview = false,
+  previewStatus,
+  previewBackHref,
+  previewEditHref,
+}: BlogPostClientProps) {
   const [post] = useState<BlogPostData>(initialPost);
   const [scrollRevealEnabled, setScrollRevealEnabled] = useState(false);
   const [relatedPosts] = useState<BlogPostData[]>(initialRelatedPosts);
@@ -111,11 +122,11 @@ export default function BlogPostClient({ initialPost, initialRelatedPosts = [] }
   const { contentRef, visibleSections } = useScrollReveal(scrollRevealEnabled);
 
   useEffect(() => {
-    if (initialPost?.slug) {
-      // Incrementar views quando o post é carregado
+    if (initialPost?.slug && !isPreview) {
+      // Incrementar views apenas na visualização pública
       fetch(`/api/blog/${initialPost.slug}/view`, { method: 'POST' }).catch(() => {});
     }
-  }, [initialPost?.slug]);
+  }, [initialPost?.slug, isPreview]);
 
   const incrementClick = (slug: string) => {
     fetch(`/api/blog/${slug}/click`, { method: 'POST' }).catch(() => {});
@@ -403,15 +414,62 @@ export default function BlogPostClient({ initialPost, initialRelatedPosts = [] }
         }
       `}</style>
 
+      {/* Banner de Pré-visualização (Admin) */}
+      {isPreview && (() => {
+        const parsedDate = post.publishedAt ? new Date(post.publishedAt) : null;
+        const isValidDate = parsedDate && !isNaN(parsedDate.getTime());
+        const isFuture = Boolean(isValidDate && parsedDate > new Date());
+        const formattedDate = isValidDate
+          ? parsedDate.toLocaleString('pt-MZ', {
+              day: '2-digit',
+              month: '2-digit',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+              timeZone: 'Africa/Maputo',
+            })
+          : null;
+
+        let statusText = 'Modo de pré-visualização (Admin)';
+        if (previewStatus === 'published' && isFuture && formattedDate) {
+          statusText = `Pré-visualização — Agendado para ${formattedDate} (Maputo)`;
+        } else if (previewStatus === 'draft') {
+          statusText = 'Pré-visualização — Rascunho (não visível ao público)';
+        } else if (previewStatus === 'archived') {
+          statusText = 'Pré-visualização — Arquivado (não visível ao público)';
+        } else if (previewStatus === 'published') {
+          statusText = 'Pré-visualização — Publicado (visualizações não contabilizadas)';
+        }
+
+        return (
+          <div className="bg-amber-100 border-b border-amber-300 text-amber-950">
+            <div className="container mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-semibold">
+              <div className="flex items-center gap-2">
+                <Eye size={16} className="text-amber-700 shrink-0" />
+                <span>{statusText}</span>
+              </div>
+              {previewEditHref && (
+                <Link
+                  href={previewEditHref}
+                  className="px-3 py-1 bg-amber-900 hover:bg-amber-950 text-white rounded-lg text-xs font-bold transition-colors"
+                >
+                  Editar artigo
+                </Link>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Header Sticky com contraste nítido */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-neutral-200 shadow-sm">
         <div className="container mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between">
           <Link 
-            href="/blog" 
+            href={previewBackHref || '/blog'} 
             className="text-blue-600 hover:text-blue-800 font-bold flex items-center gap-2 text-sm sm:text-base transition-colors"
           >
             <ArrowLeft size={18} />
-            Voltar para o blog
+            {isPreview ? 'Voltar ao painel do blog' : 'Voltar para o blog'}
           </Link>
           <Link 
             href="/" 
@@ -462,11 +520,13 @@ export default function BlogPostClient({ initialPost, initialRelatedPosts = [] }
             </span>
             <span className="flex items-center gap-1.5 text-neutral-700">
               <Calendar size={16} className="text-neutral-600" />
-              {new Date(post.publishedAt).toLocaleDateString('pt-MZ', {
-                day: '2-digit',
-                month: 'long',
-                year: 'numeric'
-              })}
+              {post.publishedAt && !isNaN(new Date(post.publishedAt).getTime())
+                ? new Date(post.publishedAt).toLocaleDateString('pt-MZ', {
+                    day: '2-digit',
+                    month: 'long',
+                    year: 'numeric'
+                  })
+                : 'Sem data definida'}
             </span>
             <span className="flex items-center gap-1.5 text-neutral-800">
               <Eye size={16} className="text-neutral-600" />
