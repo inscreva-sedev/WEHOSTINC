@@ -256,7 +256,6 @@ export async function POST(req: Request) {
 
       const cleanTemplateId = String(templateId || '').trim();
       const cleanAdKey = String(adKey || cleanTemplateId || '').trim().toLowerCase();
-      const trimmedSubject = subject.trim();
 
       if (!subject?.trim() || !rawBody?.trim()) {
         return NextResponse.json(
@@ -264,6 +263,7 @@ export async function POST(req: Request) {
           { status: 400 }
         );
       }
+      const trimmedSubject = String(subject).trim();
 
       if (!Array.isArray(leadIds) || leadIds.length === 0) {
         return NextResponse.json(

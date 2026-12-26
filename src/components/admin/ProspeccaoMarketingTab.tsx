@@ -1511,6 +1511,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
 
     try {
       let pausedMidRun = false;
+      let abortedWithError = false;
 
       for (let start = 0; start < queue.length; start += BATCH_SIZE) {
         const batch = queue.slice(start, start + BATCH_SIZE);
@@ -1546,9 +1547,22 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
             includeWhatsAppButton,
           }),
         });
-        const data = await res.json();
-        if (!data.success) {
-          onToast({ message: data.error || 'Erro ao disparar lote da campanha.', type: 'error' });
+        const contentType = res.headers.get('content-type') || '';
+        const data = contentType.includes('application/json')
+          ? await res.json().catch(() => null)
+          : null;
+        if (!res.ok || !data?.success) {
+          abortedWithError = true;
+          const baseError =
+            data?.error ||
+            `Erro HTTP ${res.status} ao disparar lote da campanha.`;
+          onToast({
+            message:
+              totalSent > 0
+                ? `${baseError} (${totalSent} já enviados antes da falha.)`
+                : baseError,
+            type: 'error',
+          });
           break;
         }
 
@@ -1589,7 +1603,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
         }
       }
 
-      if (!pausedMidRun) {
+      if (!pausedMidRun && !abortedWithError) {
         onToast({
           message: `Campanha concluída: ${totalSent} enviados, ${totalFailed} falhas, ${totalSkipped} ignorados.`,
           type: totalFailed > 0 && totalSent === 0 ? 'error' : 'success',
