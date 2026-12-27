@@ -1335,7 +1335,7 @@ export async function dispatchMessage(payload: SendMessagePayload): Promise<{ su
   }
 }
 
-// Função para enviar notificações de novo post do blog para todos os usuários
+// Função para enviar notificações de novo post do blog para utilizadores ativos e inscritos da newsletter
 export async function notifyAllUsersAboutNewPost(post: {
   title: string;
   slug: string;
@@ -1345,34 +1345,63 @@ export async function notifyAllUsersAboutNewPost(post: {
 }): Promise<{ success: number; failed: number }> {
   try {
     const User = (await import('@/lib/models/User')).default;
-    
-    // Buscar todos os usuários ativos
-    const users = await User.find({ 
-      status: 'active',
-      email: { $exists: true, $ne: null, $nin: ['', null] }
-    }).select('name email').lean();
+    const Newsletter = (await import('@/lib/models/Newsletter')).default;
 
+    // Buscar utilizadores ativos e inscritos ativos da newsletter (deduplicados por e-mail)
+    const [users, subscribers] = await Promise.all([
+      User.find({
+        status: 'active',
+        email: { $exists: true, $ne: null, $nin: ['', null] }
+      }).select('name email').lean(),
+      Newsletter.find({
+        status: 'active',
+        email: { $exists: true, $ne: null, $nin: ['', null] }
+      }).select('name email').lean(),
+    ]);
+
+    const recipientMap = new Map<string, { email: string; name: string }>();
+    for (const u of users as any[]) {
+      const email = String(u.email || '').trim().toLowerCase();
+      if (email && email.includes('@')) {
+        recipientMap.set(email, { email, name: u.name || 'Cliente' });
+      }
+    }
+    for (const sub of subscribers as any[]) {
+      const email = String(sub.email || '').trim().toLowerCase();
+      if (email && email.includes('@') && !recipientMap.has(email)) {
+        recipientMap.set(email, { email, name: sub.name || 'Inscrito' });
+      }
+    }
+
+    const recipients = Array.from(recipientMap.values());
     let successCount = 0;
     let failedCount = 0;
 
-    const postUrl = `${process.env.NEXT_PUBLIC_SITE_URL || 'https://wehosthere.com'}/blog/${post.slug}`;
+    const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.wehosthere.com').replace(/\/$/, '');
+    const postUrl = `${baseUrl}/blog/${post.slug}`;
     const publishDate = post.publishedAt.toLocaleDateString('pt-MZ', {
       day: '2-digit',
       month: 'long',
       year: 'numeric'
     });
 
-    // Criar HTML da imagem da capa se existir
-    const coverImageHtml = post.coverImage 
-      ? `<img src="${post.coverImage}" alt="${post.title}" style="max-width: 100%; height: auto; border-radius: 8px; margin: 16px 0;">`
+    // Garantir URL absoluta para a imagem de capa em clientes de e-mail
+    const rawCover = post.coverImage?.trim();
+    const absoluteCover = rawCover
+      ? rawCover.startsWith('http')
+        ? rawCover
+        : `${baseUrl}${rawCover.startsWith('/') ? '' : '/'}${rawCover}`
+      : '';
+    const coverImageHtml = absoluteCover
+      ? `<img src="${absoluteCover}" alt="${post.title}" style="max-width: 100%; height: auto; border-radius: 8px; margin: 16px 0;">`
       : '';
 
-    // Enviar email para cada usuário
-    for (const user of users) {
+    // Enviar email para cada destinatário único
+    for (const recipient of recipients) {
       try {
         await dispatchMessage({
-          recipientEmail: user.email,
-          recipientName: user.name || 'Cliente',
+          recipientEmail: recipient.email,
+          recipientName: recipient.name,
           templateId: 'new-blog-post',
           variables: {
             titulo_post: post.title,
@@ -1387,15 +1416,15 @@ export async function notifyAllUsersAboutNewPost(post: {
         });
         successCount++;
       } catch (error) {
-        console.error(`[Blog Notification] Erro ao enviar email para ${user.email}:`, error);
+        console.error(`[Blog Notification] Erro ao enviar email para ${recipient.email}:`, error);
         failedCount++;
       }
     }
 
-    console.log(`[Blog Notification] Enviados: ${successCount}, Falhados: ${failedCount}`);
+    console.log(`[Blog Notification] Enviados: ${successCount}, Falhados: ${failedCount} (Total únicos: ${recipients.length})`);
     return { success: successCount, failed: failedCount };
   } catch (error) {
-    console.error('[Blog Notification] Erro ao buscar usuários:', error);
+    console.error('[Blog Notification] Erro ao buscar destinatários:', error);
     return { success: 0, failed: 0 };
   }
 }

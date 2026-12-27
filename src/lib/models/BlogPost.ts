@@ -54,6 +54,10 @@ const BlogPostSchema = new mongoose.Schema({
     type: Date,
     default: null
   },
+  notifiedAt: {
+    type: Date,
+    default: null
+  },
   views: {
     type: Number,
     default: 0

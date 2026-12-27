@@ -223,7 +223,7 @@ export async function POST(req: Request) {
           }
         });
 
-        // Enviar emails para todos os usuários ativos
+        // Enviar emails para todos os usuários ativos e inscritos da newsletter
         const notificationResult = await notifyAllUsersAboutNewPost({
           title: post.title,
           slug: post.slug,
@@ -232,6 +232,7 @@ export async function POST(req: Request) {
           publishedAt: post.publishedAt || new Date()
         });
 
+        await BlogPost.updateOne({ _id: post._id }, { $set: { notifiedAt: new Date() } });
         console.log('[Blog] Notificações enviadas:', notificationResult);
       } catch (error) {
         console.error('[Blog] Erro ao criar notificação ou enviar emails:', error);
