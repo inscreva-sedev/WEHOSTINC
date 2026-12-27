@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search, CheckCircle2, XCircle, Globe, ArrowRight, Sparkles, Loader2, Rocket, Flame, WifiOff, Wifi, AlertTriangle, X, ShoppingCart, ChevronDown } from 'lucide-react';
+import { Search, CheckCircle2, XCircle, Globe, ArrowRight, Sparkles, Loader2, Rocket, Flame, WifiOff, Wifi, AlertTriangle, X, ShoppingCart, ChevronDown, Mic, Square } from 'lucide-react';
 import { DOMAIN_PRICES, checkDomainRealAsync, DomainCheckResult } from '@/lib/domains';
 import { hostingPlans } from '@/lib/data';
 import { soundEffects } from '@/lib/soundEffects';
@@ -16,9 +16,49 @@ interface DomainSearchProps {
   onFocusChange?: (isFocused: boolean) => void;
 }
 
+function parseSpokenDomain(
+  transcript: string
+): { domainQuery: string; detectedTld?: string } {
+  const normalized = transcript
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\b(ponto|dot)\b/g, '.')
+    .replace(/\s*\.\s*/g, '.')
+    .trim();
+
+  const supportedTlds = DOMAIN_PRICES.map((d) => d.extension).sort(
+    (a, b) => b.length - a.length
+  );
+
+  let detectedTld: string | undefined;
+  let sldRaw = normalized;
+
+  for (const tld of supportedTlds) {
+    if (normalized.endsWith(tld)) {
+      detectedTld = tld;
+      sldRaw = normalized.slice(0, -tld.length);
+      break;
+    }
+  }
+
+  const cleanSld = sldRaw
+    .replace(/[^a-z0-9-]/g, '')
+    .replace(/^-+|-+$/g, '');
+
+  if (!cleanSld) {
+    return { domainQuery: '' };
+  }
+
+  return {
+    domainQuery: detectedTld ? `${cleanSld}${detectedTld}` : cleanSld,
+    detectedTld,
+  };
+}
+
 export default function DomainSearch({ onFocusChange }: DomainSearchProps = {}) {
   const router = useRouter();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [query, setQuery] = useState('');
   const [selectedTld, setSelectedTld] = useState('.co.mz');
   const [isSearching, setIsSearching] = useState(false);
@@ -27,6 +67,13 @@ export default function DomainSearch({ onFocusChange }: DomainSearchProps = {}) 
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [selectedHostingPlan, setSelectedHostingPlan] = useState<'basic' | 'pro' | 'enterprise'>('basic');
   const [hostingCycle, setHostingCycle] = useState<'annual' | 'monthly'>('monthly');
+
+  // Pesquisa por voz
+  const [voiceSupported, setVoiceSupported] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const recognitionRef = useRef<any>(null);
+  const executeSearchRef = useRef<((rawQuery: string, tldOverride?: string) => Promise<void>) | null>(null);
 
   // Estados de conexão
   const [isOffline, setIsOffline] = useState(false);
@@ -167,9 +214,9 @@ export default function DomainSearch({ onFocusChange }: DomainSearchProps = {}) 
   const currentHostingPlan = hostingPlans.find(p => p.id === selectedHostingPlan) || hostingPlans[0];
   const hostingPrice = hostingCycle === 'annual' ? currentHostingPlan.priceAnnual : currentHostingPlan.price;
 
-  const handleSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!query.trim()) return;
+  const executeSearch = async (rawQuery: string, tldOverride?: string) => {
+    const trimmed = rawQuery.trim();
+    if (!trimmed) return;
 
     soundEffects.playClickSound();
 
@@ -181,6 +228,7 @@ export default function DomainSearch({ onFocusChange }: DomainSearchProps = {}) 
       return;
     }
 
+    const activeTld = tldOverride || selectedTld;
     setIsOffline(false);
     setIsSlowConnection(false);
     setNetworkError(null);
@@ -189,15 +237,15 @@ export default function DomainSearch({ onFocusChange }: DomainSearchProps = {}) 
     setShowFullOptions(false);
     setResult(null);
 
-    let fullQuery = query.trim();
+    let fullQuery = trimmed;
     if (!fullQuery.includes('.')) {
-      fullQuery = fullQuery + selectedTld;
+      fullQuery = fullQuery + activeTld;
     }
 
     // Rastrear pesquisa de domínio para afiliados (anonimizado: apenas extensão/TLD)
     try {
       const tldMatch = fullQuery.toLowerCase().match(/(\.[a-z]{2,}(?:\.[a-z]{2})?)$/);
-      const searchedTld = tldMatch ? tldMatch[1] : selectedTld;
+      const searchedTld = tldMatch ? tldMatch[1] : activeTld;
       trackAffiliateEvent('domain_search', {
         page: typeof window !== 'undefined' ? window.location.pathname : '/',
         productName: `Domínio ${searchedTld}`,
@@ -247,6 +295,104 @@ export default function DomainSearch({ onFocusChange }: DomainSearchProps = {}) 
       setIsSlowConnection(false);
       setIsSearching(false);
     }
+  };
+
+  executeSearchRef.current = executeSearch;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) return;
+
+    setVoiceSupported(true);
+    const recognition = new SpeechRecognition();
+    recognition.continuous = false;
+    recognition.interimResults = false;
+
+    recognition.onresult = (event: any) => {
+      const transcript = event.results?.[0]?.[0]?.transcript || '';
+      setIsListening(false);
+      setVoiceError(null);
+      const { domainQuery, detectedTld } = parseSpokenDomain(transcript);
+      if (!domainQuery) {
+        setVoiceError(
+          language === 'en'
+            ? 'Could not recognize a valid domain name. Please try again.'
+            : 'Não foi possível reconhecer um nome de domínio válido. Tente novamente.'
+        );
+        return;
+      }
+      setHasUserInteracted(true);
+      if (detectedTld) {
+        setSelectedTld(detectedTld);
+      }
+      setQuery(domainQuery);
+      executeSearchRef.current?.(domainQuery, detectedTld);
+    };
+
+    recognition.onerror = (event: any) => {
+      setIsListening(false);
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        setVoiceError(
+          language === 'en'
+            ? 'Microphone permission denied. Enable access in your browser.'
+            : 'Permissão do microfone negada. Ative o acesso no navegador.'
+        );
+      } else if (event.error === 'no-speech') {
+        setVoiceError(
+          language === 'en'
+            ? 'No speech detected. Please try again.'
+            : 'Nenhuma fala detetada. Tente novamente.'
+        );
+      }
+    };
+
+    recognition.onend = () => {
+      setIsListening(false);
+    };
+
+    recognitionRef.current = recognition;
+    return () => {
+      try {
+        recognition.abort();
+      } catch (_) {}
+    };
+  }, [language]);
+
+  useEffect(() => {
+    if (!voiceError) return;
+    const timer = setTimeout(() => setVoiceError(null), 4000);
+    return () => clearTimeout(timer);
+  }, [voiceError]);
+
+  const toggleVoiceSearch = () => {
+    if (!recognitionRef.current) return;
+    soundEffects.playClickSound();
+    setHasUserInteracted(true);
+    setVoiceError(null);
+
+    if (isListening) {
+      try {
+        recognitionRef.current.stop();
+      } catch (_) {}
+      setIsListening(false);
+      return;
+    }
+
+    try {
+      recognitionRef.current.lang = language === 'en' ? 'en-US' : 'pt-PT';
+      recognitionRef.current.start();
+      setIsListening(true);
+    } catch (err) {
+      console.warn('[DomainSearch] Erro ao iniciar microfone:', err);
+      setIsListening(false);
+    }
+  };
+
+  const handleSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await executeSearch(query);
   };
 
   const handleRegisterOnly = (domain: string, price: number) => {
@@ -333,23 +479,53 @@ export default function DomainSearch({ onFocusChange }: DomainSearchProps = {}) 
               }}
               onFocus={handleContainerFocus}
               placeholder={
-                isTypingActive
+                isListening
+                  ? (language === 'en' ? 'Listening... speak the domain name' : 'A ouvir... fale o nome do domínio')
+                  : isTypingActive
                   ? (animatedPlaceholder || ' ')
                   : t('hero.search_placeholder')
               }
-              className="w-full pl-9 sm:pl-10 pr-8 sm:pr-9 py-2.5 sm:py-3.5 bg-gray-50 dark:bg-slate-800/90 border border-gray-200 dark:border-slate-700 rounded-xl sm:rounded-2xl outline-none focus:ring-2 focus:ring-primary-500 font-medium text-gray-900 dark:text-white text-xs sm:text-sm md:text-base placeholder-gray-400 dark:placeholder-slate-400"
+              className={`w-full pl-9 sm:pl-10 ${
+                voiceSupported && (query || result)
+                  ? 'pr-16 sm:pr-20'
+                  : voiceSupported || query || result
+                  ? 'pr-10 sm:pr-11'
+                  : 'pr-3'
+              } py-2.5 sm:py-3.5 bg-gray-50 dark:bg-slate-800/90 border border-gray-200 dark:border-slate-700 rounded-xl sm:rounded-2xl outline-none focus:ring-2 focus:ring-primary-500 font-medium text-gray-900 dark:text-white text-xs sm:text-sm md:text-base placeholder-gray-400 dark:placeholder-slate-400`}
               required
             />
-            {(query || result) && (
-              <button
-                type="button"
-                onClick={handleClearSearch}
-                className="absolute right-2 sm:right-2.5 top-1/2 transform -translate-y-1/2 p-1 text-gray-400 hover:text-gray-700 dark:hover:text-slate-200 hover:bg-gray-200/70 dark:hover:bg-slate-700 rounded-full transition cursor-pointer"
-                title="Limpar pesquisa"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
+            <div className="absolute right-2 sm:right-2.5 top-1/2 transform -translate-y-1/2 flex items-center gap-1">
+              {(query || result) && (
+                <button
+                  type="button"
+                  onClick={handleClearSearch}
+                  className="p-1 text-gray-400 hover:text-gray-700 dark:hover:text-slate-200 hover:bg-gray-200/70 dark:hover:bg-slate-700 rounded-full transition cursor-pointer"
+                  title="Limpar pesquisa"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+              {voiceSupported && (
+                <button
+                  type="button"
+                  onClick={toggleVoiceSearch}
+                  disabled={isSearching}
+                  aria-label={isListening ? 'Parar gravação de voz' : 'Pesquisar domínio por voz'}
+                  title={
+                    isListening
+                      ? (language === 'en' ? 'Stop listening' : 'Parar gravação')
+                      : (language === 'en' ? 'Search domain by voice' : 'Pesquisar domínio por voz')
+                  }
+                  className={`p-1.5 rounded-full transition cursor-pointer ${
+                    isListening
+                      ? 'bg-red-500 text-white animate-pulse shadow-sm'
+                      : 'text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  {isListening ? <Square className="h-3.5 w-3.5 fill-current" /> : <Mic className="h-4 w-4" />}
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Seletor de Extensão TLD + Botão Pesquisar */}
@@ -388,6 +564,12 @@ export default function DomainSearch({ onFocusChange }: DomainSearchProps = {}) 
             </button>
           </div>
         </form>
+
+        {voiceError && (
+          <p className="mt-2 text-xs text-red-600 dark:text-red-400 font-medium text-left px-1">
+            {voiceError}
+          </p>
+        )}
 
         {/* Tabela/Badges de Preços de Domínio */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 mt-3 sm:mt-4 pt-2.5 sm:pt-3 border-t border-gray-100 dark:border-slate-800">
