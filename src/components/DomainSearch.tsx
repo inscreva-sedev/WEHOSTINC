@@ -68,12 +68,18 @@ export default function DomainSearch({ onFocusChange }: DomainSearchProps = {}) 
   const [selectedHostingPlan, setSelectedHostingPlan] = useState<'basic' | 'pro' | 'enterprise'>('basic');
   const [hostingCycle, setHostingCycle] = useState<'annual' | 'monthly'>('monthly');
 
-  // Pesquisa por voz
-  const [voiceSupported, setVoiceSupported] = useState(false);
+  // Pesquisa por voz (SpeechRecognition nativo + fallback MediaRecorder para iOS/Firefox/webviews)
+  const [voiceMode, setVoiceMode] = useState<'none' | 'speech' | 'recorder'>('none');
   const [isListening, setIsListening] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const recognitionRef = useRef<any>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const recorderTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const executeSearchRef = useRef<((rawQuery: string, tldOverride?: string) => Promise<void>) | null>(null);
+  const voiceSupported = voiceMode !== 'none';
 
   // Estados de conexão
   const [isOffline, setIsOffline] = useState(false);
@@ -299,64 +305,95 @@ export default function DomainSearch({ onFocusChange }: DomainSearchProps = {}) 
 
   executeSearchRef.current = executeSearch;
 
+  const applySpokenTranscript = (transcript: string) => {
+    const { domainQuery, detectedTld } = parseSpokenDomain(transcript);
+    if (!domainQuery) {
+      setVoiceError(
+        language === 'en'
+          ? 'Could not recognize a valid domain name. Please try again.'
+          : 'Não foi possível reconhecer um nome de domínio válido. Tente novamente.'
+      );
+      return;
+    }
+    setHasUserInteracted(true);
+    if (detectedTld) {
+      setSelectedTld(detectedTld);
+    }
+    setQuery(domainQuery);
+    executeSearchRef.current?.(domainQuery, detectedTld);
+  };
+
+  const applySpokenTranscriptRef = useRef(applySpokenTranscript);
+  applySpokenTranscriptRef.current = applySpokenTranscript;
+
+  const stopRecorderTracks = () => {
+    if (recorderTimeoutRef.current) {
+      clearTimeout(recorderTimeoutRef.current);
+      recorderTimeoutRef.current = null;
+    }
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((track) => track.stop());
+      mediaStreamRef.current = null;
+    }
+  };
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const SpeechRecognition =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) return;
 
-    setVoiceSupported(true);
-    const recognition = new SpeechRecognition();
-    recognition.continuous = false;
-    recognition.interimResults = false;
+    if (SpeechRecognition) {
+      setVoiceMode('speech');
+      const recognition = new SpeechRecognition();
+      recognition.continuous = false;
+      recognition.interimResults = false;
 
-    recognition.onresult = (event: any) => {
-      const transcript = event.results?.[0]?.[0]?.transcript || '';
-      setIsListening(false);
-      setVoiceError(null);
-      const { domainQuery, detectedTld } = parseSpokenDomain(transcript);
-      if (!domainQuery) {
-        setVoiceError(
-          language === 'en'
-            ? 'Could not recognize a valid domain name. Please try again.'
-            : 'Não foi possível reconhecer um nome de domínio válido. Tente novamente.'
-        );
-        return;
-      }
-      setHasUserInteracted(true);
-      if (detectedTld) {
-        setSelectedTld(detectedTld);
-      }
-      setQuery(domainQuery);
-      executeSearchRef.current?.(domainQuery, detectedTld);
-    };
+      recognition.onresult = (event: any) => {
+        const transcript = event.results?.[0]?.[0]?.transcript || '';
+        setIsListening(false);
+        setVoiceError(null);
+        applySpokenTranscriptRef.current(transcript);
+      };
 
-    recognition.onerror = (event: any) => {
-      setIsListening(false);
-      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-        setVoiceError(
-          language === 'en'
-            ? 'Microphone permission denied. Enable access in your browser.'
-            : 'Permissão do microfone negada. Ative o acesso no navegador.'
-        );
-      } else if (event.error === 'no-speech') {
-        setVoiceError(
-          language === 'en'
-            ? 'No speech detected. Please try again.'
-            : 'Nenhuma fala detetada. Tente novamente.'
-        );
-      }
-    };
+      recognition.onerror = (event: any) => {
+        setIsListening(false);
+        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+          setVoiceError(
+            language === 'en'
+              ? 'Microphone permission denied. Enable access in your browser.'
+              : 'Permissão do microfone negada. Ative o acesso no navegador.'
+          );
+        } else if (event.error === 'no-speech') {
+          setVoiceError(
+            language === 'en'
+              ? 'No speech detected. Please try again.'
+              : 'Nenhuma fala detetada. Tente novamente.'
+          );
+        }
+      };
 
-    recognition.onend = () => {
-      setIsListening(false);
-    };
+      recognition.onend = () => {
+        setIsListening(false);
+      };
 
-    recognitionRef.current = recognition;
+      recognitionRef.current = recognition;
+      return () => {
+        try {
+          recognition.abort();
+        } catch (_) {}
+      };
+    }
+
+    if (
+      typeof MediaRecorder !== 'undefined' &&
+      typeof navigator !== 'undefined' &&
+      Boolean(navigator.mediaDevices?.getUserMedia)
+    ) {
+      setVoiceMode('recorder');
+    }
+
     return () => {
-      try {
-        recognition.abort();
-      } catch (_) {}
+      stopRecorderTracks();
     };
   }, [language]);
 
@@ -366,11 +403,121 @@ export default function DomainSearch({ onFocusChange }: DomainSearchProps = {}) 
     return () => clearTimeout(timer);
   }, [voiceError]);
 
-  const toggleVoiceSearch = () => {
-    if (!recognitionRef.current) return;
+  const startMediaRecorder = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+      audioChunksRef.current = [];
+
+      const candidateTypes = [
+        'audio/mp4',
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/ogg;codecs=opus',
+      ];
+      const mimeType =
+        typeof MediaRecorder.isTypeSupported === 'function'
+          ? candidateTypes.find((type) => MediaRecorder.isTypeSupported(type)) || ''
+          : '';
+
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          audioChunksRef.current.push(ev.data);
+        }
+      };
+
+      recorder.onstop = async () => {
+        stopRecorderTracks();
+        setIsListening(false);
+        const chunks = audioChunksRef.current;
+        audioChunksRef.current = [];
+        if (chunks.length === 0) return;
+
+        const blobType = recorder.mimeType || mimeType || 'audio/webm';
+        const audioBlob = new Blob(chunks, { type: blobType });
+        if (audioBlob.size < 200) return;
+
+        setIsTranscribing(true);
+        try {
+          const form = new FormData();
+          form.append('audio', audioBlob, 'domain-voice');
+          form.append('language', language === 'en' ? 'en' : 'pt');
+
+          const res = await fetch('/api/tools/transcribe-domain', {
+            method: 'POST',
+            body: form,
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data?.success && data.transcript) {
+            applySpokenTranscriptRef.current(data.transcript);
+          } else {
+            setVoiceError(
+              data?.error ||
+                (language === 'en'
+                  ? 'Could not recognize speech. Please try again.'
+                  : 'Não foi possível transcrever o áudio. Tente novamente.')
+            );
+          }
+        } catch {
+          setVoiceError(
+            language === 'en'
+              ? 'Network error while transcribing audio.'
+              : 'Erro de rede ao transcrever o áudio.'
+          );
+        } finally {
+          setIsTranscribing(false);
+        }
+      };
+
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setIsListening(true);
+
+      // Limite automático de 10 segundos para pesquisa de domínio
+      recorderTimeoutRef.current = setTimeout(() => {
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+          mediaRecorderRef.current.stop();
+        }
+      }, 10000);
+    } catch (err: any) {
+      stopRecorderTracks();
+      setIsListening(false);
+      if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
+        setVoiceError(
+          language === 'en'
+            ? 'Microphone permission denied. Enable access in your browser.'
+            : 'Permissão do microfone negada. Ative o acesso no navegador.'
+        );
+      } else {
+        setVoiceError(
+          language === 'en'
+            ? 'Could not access microphone.'
+            : 'Não foi possível aceder ao microfone.'
+        );
+      }
+    }
+  };
+
+  const toggleVoiceSearch = async () => {
+    if (voiceMode === 'none' || isTranscribing) return;
     soundEffects.playClickSound();
     setHasUserInteracted(true);
     setVoiceError(null);
+
+    if (voiceMode === 'recorder') {
+      if (isListening && mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+        mediaRecorderRef.current.stop();
+        return;
+      }
+      await startMediaRecorder();
+      return;
+    }
+
+    if (!recognitionRef.current) return;
 
     if (isListening) {
       try {
@@ -479,7 +626,9 @@ export default function DomainSearch({ onFocusChange }: DomainSearchProps = {}) 
               }}
               onFocus={handleContainerFocus}
               placeholder={
-                isListening
+                isTranscribing
+                  ? (language === 'en' ? 'Transcribing audio...' : 'A transcrever áudio...')
+                  : isListening
                   ? (language === 'en' ? 'Listening... speak the domain name' : 'A ouvir... fale o nome do domínio')
                   : isTypingActive
                   ? (animatedPlaceholder || ' ')
@@ -509,20 +658,28 @@ export default function DomainSearch({ onFocusChange }: DomainSearchProps = {}) 
                 <button
                   type="button"
                   onClick={toggleVoiceSearch}
-                  disabled={isSearching}
+                  disabled={isSearching || isTranscribing}
                   aria-label={isListening ? 'Parar gravação de voz' : 'Pesquisar domínio por voz'}
                   title={
-                    isListening
+                    isTranscribing
+                      ? (language === 'en' ? 'Transcribing...' : 'A transcrever...')
+                      : isListening
                       ? (language === 'en' ? 'Stop listening' : 'Parar gravação')
                       : (language === 'en' ? 'Search domain by voice' : 'Pesquisar domínio por voz')
                   }
-                  className={`p-1.5 rounded-full transition cursor-pointer ${
+                  className={`p-1.5 rounded-full transition cursor-pointer disabled:opacity-60 ${
                     isListening
                       ? 'bg-red-500 text-white animate-pulse shadow-sm'
                       : 'text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-slate-700'
                   }`}
                 >
-                  {isListening ? <Square className="h-3.5 w-3.5 fill-current" /> : <Mic className="h-4 w-4" />}
+                  {isTranscribing ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-primary-600" />
+                  ) : isListening ? (
+                    <Square className="h-3.5 w-3.5 fill-current" />
+                  ) : (
+                    <Mic className="h-4 w-4" />
+                  )}
                 </button>
               )}
             </div>
