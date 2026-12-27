@@ -3,6 +3,7 @@ import { connectDB } from '@/lib/mongodb';
 import UserPresenceModel from '@/lib/models/UserPresence';
 import AnalyticsVisitModel from '@/lib/models/AnalyticsVisit';
 import UserModel from '@/lib/models/User';
+import AnalyticsMilestoneModel from '@/lib/models/AnalyticsMilestone';
 import { checkAndNotifyActiveUsersPeak } from '@/lib/analyticsMilestones';
 
 let FALLBACK_PRESENCE: any[] = [];
@@ -140,13 +141,21 @@ export async function GET() {
         };
       });
 
-      // Verificar em background se bateu novo recorde de utilizadores ativos
+      // Verificar em background se bateu novo recorde de utilizadores ativos e ler pico atual
       checkAndNotifyActiveUsersPeak(online.length).catch(() => {});
+      const peakDoc = await AnalyticsMilestoneModel.findOne({ key: 'active_users_peak' })
+        .select('lastMilestone lastNotifiedAt')
+        .lean() as any;
+      const recordedPeak = Math.max(online.length, Number(peakDoc?.lastMilestone) || 0);
 
       return NextResponse.json({
         online,
         recent,
-        onlineCount: online.length
+        onlineCount: online.length,
+        activeUsersPeak: {
+          peak: recordedPeak,
+          reachedAt: peakDoc?.lastNotifiedAt || null,
+        },
       });
     }
   } catch (e) {

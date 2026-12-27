@@ -11,7 +11,7 @@ import {
   ShoppingBag, MessageSquare, ExternalLink, Trash2, LifeBuoy, Send, ShieldCheck, CheckCircle2, AlertCircle,
   Paperclip, FileText, Image as ImageIcon, Download, File, X, Loader2, Tag, Shield, AlertTriangle,
   Activity, Eye, EyeOff, Globe, Wifi, WifiOff, BarChart2, RefreshCw, UserPlus, Star, Plus, Edit, BookOpen, Bell, CreditCard, GraduationCap,
-  Handshake, MessageSquareHeart, Key, Wallet, Layers, CalendarClock
+  Handshake, MessageSquareHeart, Key, Wallet, Layers, CalendarClock, Award
 } from 'lucide-react';
 import { auth, User } from '@/lib/auth';
 import { dataManager, ServiceOrder, SupportTicket, TicketMessage, TicketAttachment, SecurityLog, SystemForRent, RentalRequest, SystemAccess, SocialProof } from '@/lib/data';
@@ -370,6 +370,7 @@ export default function AdminPage() {
   // Analytics State
   const [onlineUsers, setOnlineUsers] = useState<Array<{ userEmail: string; userName: string; userAvatar?: string; role?: string; lastSeen: string; onlineSince?: string; currentPage: string; isOnline: boolean; isGuest?: boolean }>>([]);
   const [recentPresence, setRecentPresence] = useState<Array<{ userEmail: string; userName: string; userAvatar?: string; role?: string; lastSeen: string; onlineSince?: string; currentPage: string; isOnline?: boolean; isGuest?: boolean }>>([]);
+  const [activeUsersPeak, setActiveUsersPeak] = useState<{ peak: number; reachedAt?: string | null }>({ peak: 0, reachedAt: null });
   const [visitStats, setVisitStats] = useState<{ total: number; uniqueVisitors: number; topPages: Array<{ page: string; count: number }>; milestones?: any }>({ total: 0, uniqueVisitors: 0, topPages: [] });
   const [visitStatsPeriod, setVisitStatsPeriod] = useState<'today' | 'week' | 'month' | 'all'>('all');
 
@@ -695,6 +696,9 @@ export default function AdminPage() {
         const data = await presenceRes.json();
         setOnlineUsers(data.online || []);
         setRecentPresence(data.recent || []);
+        if (data.activeUsersPeak) {
+          setActiveUsersPeak(data.activeUsersPeak);
+        }
       }
       if (visitsRes.ok) {
         const data = await visitsRes.json();
@@ -2049,6 +2053,26 @@ return (
                 </div>
                 <span className={`text-[10px] sm:text-xs font-bold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full ${onlineUsers.length > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-500'}`}>
                   {onlineUsers.length} utilizador{onlineUsers.length !== 1 ? 'es' : ''}
+                </span>
+              </div>
+
+              {/* Barra fixa do Pico Recorde de Utilizadores Ativos */}
+              <div className="px-3 sm:px-5 py-2 bg-amber-50/80 border-b border-amber-100 flex items-center justify-between gap-2 text-[11px] sm:text-xs">
+                <div className="flex items-center gap-1.5 text-amber-900 font-bold">
+                  <Award className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  <span>
+                    Pico recorde:{' '}
+                    <span className="text-amber-700">
+                      {Math.max(activeUsersPeak.peak, onlineUsers.length)}
+                    </span>
+                  </span>
+                </div>
+                <span className="text-[10px] sm:text-[11px] font-semibold text-amber-700/90 whitespace-nowrap">
+                  {onlineUsers.length > 0 && onlineUsers.length >= Math.max(activeUsersPeak.peak, 1)
+                    ? 'No topo do recorde!'
+                    : activeUsersPeak.peak > 0
+                    ? `Faltam ${Math.max(1, activeUsersPeak.peak + 1 - onlineUsers.length)} para superar`
+                    : 'A aguardar primeiro pico'}
                 </span>
               </div>
 
