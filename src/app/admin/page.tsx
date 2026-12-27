@@ -2071,8 +2071,8 @@ return (
               </div>
 
               {/* Barra fixa do Pico Recorde de Utilizadores Ativos */}
-              <div className="px-3 sm:px-5 py-2 bg-amber-50/80 border-b border-amber-100 flex items-center justify-between gap-2 text-[11px] sm:text-xs">
-                <div className="flex items-center gap-1.5 text-amber-900 font-bold">
+              <div className="px-3 sm:px-5 py-2 bg-amber-50/80 border-b border-amber-100 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] sm:text-xs">
+                <div className="flex flex-wrap items-center gap-1.5 text-amber-900 font-bold">
                   <Award className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                   <span>
                     Pico recorde:{' '}
@@ -2080,6 +2080,18 @@ return (
                       {Math.max(activeUsersPeak.peak, onlineUsers.length)}
                     </span>
                   </span>
+                  {activeUsersPeak.reachedAt && !isNaN(new Date(activeUsersPeak.reachedAt).getTime()) && (
+                    <span className="text-[10px] font-medium text-amber-700/80">
+                      ({new Date(activeUsersPeak.reachedAt).toLocaleString('pt-MZ', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        timeZone: 'Africa/Maputo',
+                      })})
+                    </span>
+                  )}
                 </div>
                 <span className="text-[10px] sm:text-[11px] font-semibold text-amber-700/90 whitespace-nowrap">
                   {onlineUsers.length > 0 && onlineUsers.length >= Math.max(activeUsersPeak.peak, 1)
