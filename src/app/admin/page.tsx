@@ -1700,6 +1700,14 @@ const mrr = activeClients.reduce((acc, user) => {
 
 const totalRevenue = completedOrdersRevenue + monthlyPaymentsRevenue;
 
+const allTimeOrdersRevenue = orders
+  .filter(o => isCompletedOrder(o.status))
+  .reduce((acc, order) => acc + getOrderAmount(order), 0);
+const allTimeMonthlyPaymentsRevenue = monthlyPayments
+  .filter(p => p.status === 'paid' || p.status === 'partial')
+  .reduce((acc, p) => acc + getMonthlyPaidAmount(p), 0);
+const allTimeTotalRevenue = allTimeOrdersRevenue + allTimeMonthlyPaymentsRevenue;
+
 const paidTransactionsCount = paidPeriodOrders.length + paidMonthlyPaymentsInPeriod.length;
 const averageTicket = paidTransactionsCount > 0
   ? Math.round(totalRevenue / paidTransactionsCount)
@@ -2432,6 +2440,12 @@ return (
               <p className="text-gray-500 text-[10px] sm:text-sm mt-1">
                 Receita Confirmada ({paidTransactionsCount} {paidTransactionsCount === 1 ? 'venda' : 'vendas'})
               </p>
+              {!isSyncingData && revenuePeriod !== 'all' && (
+                <div className="mt-2 pt-2 border-t border-gray-100 flex items-center justify-between text-[10px] sm:text-xs">
+                  <span className="text-gray-500 font-medium">Total Histórico:</span>
+                  <span className="font-bold text-emerald-700">{formatSensitiveMoney(allTimeTotalRevenue)}</span>
+                </div>
+              )}
             </div>
           </div>
 
