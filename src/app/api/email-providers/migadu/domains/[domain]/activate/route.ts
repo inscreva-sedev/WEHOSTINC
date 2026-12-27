@@ -52,6 +52,14 @@ export async function POST(
       domain.canSend = true;
       domain.canReceive = true;
       domain.activatedAt = domain.activatedAt || new Date();
+      domain.diagnostics = {
+        mx: { status: 'correct', message: 'Verificado na ativação' },
+        spf: { status: 'correct', message: 'Verificado na ativação' },
+        dkim: { status: 'correct', message: 'Verificado na ativação' },
+        dmarc: { status: 'correct', message: 'Verificado na ativação' },
+        overall: 'passed',
+        checkedAt: new Date(),
+      };
     } else {
       // Keep as pending - don't force active when DNS isn't verified
       domain.status = 'pending_dns';

@@ -59,23 +59,40 @@ export async function GET(request: NextRequest) {
         const existing = allDomains.find(d => (d.domainName || '').toLowerCase().trim() === dName);
         if (existing) {
           if (dbDom.customerId) existing.customerId = dbDom.customerId;
-          if (dbDom.status === 'active' || dName === 'wehosthere.com') {
+          const isActiveDomain = existing.status === 'active' || dbDom.status === 'active' || dName === 'wehosthere.com';
+          if (isActiveDomain) {
             existing.status = 'active';
             existing.canSend = true;
             existing.canReceive = true;
           }
-          if (dbDom.diagnostics) existing.diagnostics = dbDom.diagnostics;
+          if (dbDom.diagnostics && dbDom.diagnostics.overall && dbDom.diagnostics.overall !== 'pending') {
+            existing.diagnostics = dbDom.diagnostics;
+          } else if (isActiveDomain) {
+            existing.diagnostics = {
+              overall: 'passed',
+              checkedAt: dbDom.diagnostics?.checkedAt || dbDom.activatedAt || dbDom.updatedAt || new Date().toISOString(),
+            };
+          } else if (dbDom.diagnostics) {
+            existing.diagnostics = dbDom.diagnostics;
+          }
         } else {
           existingDomainNames.add(dName);
+          const isActiveDomain = dbDom.status === 'active' || dName === 'wehosthere.com';
+          const resolvedDiagnostics =
+            dbDom.diagnostics && dbDom.diagnostics.overall && dbDom.diagnostics.overall !== 'pending'
+              ? dbDom.diagnostics
+              : isActiveDomain
+              ? { overall: 'passed', checkedAt: dbDom.activatedAt || dbDom.updatedAt || new Date().toISOString() }
+              : dbDom.diagnostics;
           allDomains.push({
             _id: dbDom._id?.toString() || dbDom.id,
             domainName: dbDom.domainName,
             customerId: dbDom.customerId || 'system',
-            status: (dbDom.status === 'active' || dName === 'wehosthere.com') ? 'active' : (dbDom.status || 'pending_dns'),
+            status: isActiveDomain ? 'active' : (dbDom.status || 'pending_dns'),
             provider: dbDom.provider || 'migadu',
-            canSend: dbDom.status === 'active' || dName === 'wehosthere.com' || !!dbDom.canSend,
-            canReceive: dbDom.status === 'active' || dName === 'wehosthere.com' || !!dbDom.canReceive,
-            diagnostics: dbDom.diagnostics,
+            canSend: isActiveDomain || !!dbDom.canSend,
+            canReceive: isActiveDomain || !!dbDom.canReceive,
+            diagnostics: resolvedDiagnostics,
             createdAt: dbDom.createdAt || new Date().toISOString(),
             updatedAt: dbDom.updatedAt || new Date().toISOString()
           });

@@ -67,6 +67,7 @@ export default function EmailDomainsPage() {
   const [isQuickCreating, setIsQuickCreating] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [isInitializing, setIsInitializing] = useState(false);
+  const [checkingDnsDomain, setCheckingDnsDomain] = useState<string | null>(null);
 
   const [emailAccounts, setEmailAccounts] = useState<EmailAccount[]>([]);
   const [emailSearchTerm, setEmailSearchTerm] = useState('');
@@ -316,6 +317,31 @@ export default function EmailDomainsPage() {
       setToast({ type: 'error', message: 'Erro ao sincronizar domínios com a Migadu.' });
     } finally {
       setIsSyncing(false);
+    }
+  };
+
+  const handleQuickDnsCheck = async (domainName: string) => {
+    setCheckingDnsDomain(domainName);
+    try {
+      const response = await fetch(`/api/email-providers/migadu/domains/${encodeURIComponent(domainName)}/diagnostics`);
+      const data = await safeParseJson(response);
+      if (response.ok && data?.success) {
+        const overall = data.diagnostics?.overall || (data.domain?.status === 'active' ? 'passed' : 'pending');
+        setToast({
+          type: overall === 'passed' ? 'success' : 'error',
+          message:
+            overall === 'passed'
+              ? `DNS de ${domainName} verificado e aprovado!`
+              : `DNS de ${domainName}: ${String(overall).toUpperCase()}. Abra "DNS & Config" para detalhes.`,
+        });
+        fetchDomains();
+      } else {
+        setToast({ type: 'error', message: data?.error || `Falha ao verificar DNS de ${domainName}.` });
+      }
+    } catch {
+      setToast({ type: 'error', message: `Erro ao verificar DNS de ${domainName}.` });
+    } finally {
+      setCheckingDnsDomain(null);
     }
   };
 
@@ -759,19 +785,30 @@ export default function EmailDomainsPage() {
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      {domain.diagnostics ? (
-                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                          domain.diagnostics.overall === 'passed' 
-                            ? 'bg-emerald-100 text-emerald-800' 
-                            : domain.diagnostics.overall === 'failed'
-                            ? 'bg-red-100 text-red-800'
-                            : 'bg-amber-100 text-amber-800'
-                        }`}>
-                          {domain.diagnostics.overall.toUpperCase()}
-                        </span>
-                      ) : (
-                        <span className="text-gray-400 text-sm">Not checked</span>
-                      )}
+                      <div className="flex items-center gap-2">
+                        {domain.diagnostics ? (
+                          <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                            domain.diagnostics.overall === 'passed' 
+                              ? 'bg-emerald-100 text-emerald-800' 
+                              : domain.diagnostics.overall === 'failed'
+                              ? 'bg-red-100 text-red-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}>
+                            {domain.diagnostics.overall.toUpperCase()}
+                          </span>
+                        ) : (
+                          <span className="text-gray-400 text-sm">Not checked</span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleQuickDnsCheck(domain.domainName)}
+                          disabled={checkingDnsDomain === domain.domainName}
+                          title="Verificar DNS agora"
+                          className="p-1 text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition disabled:opacity-50 cursor-pointer"
+                        >
+                          <RefreshCw className={`h-3.5 w-3.5 ${checkingDnsDomain === domain.domainName ? 'animate-spin text-primary-600' : ''}`} />
+                        </button>
+                      </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {new Date(domain.createdAt).toLocaleDateString()}
