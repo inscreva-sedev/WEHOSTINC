@@ -3055,58 +3055,92 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {/* Remetente (3 colunas alinhadas) */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Nome do Remetente</label>
+                <label className="block text-xs font-bold text-gray-700 mb-1 whitespace-nowrap">
+                  Nome do Remetente
+                </label>
                 <input
                   type="text"
                   value={fromName}
                   onChange={(e) => setFromName(e.target.value)}
-                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-900"
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-900"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">E-mail Remetente</label>
+                <label className="block text-xs font-bold text-gray-700 mb-1 whitespace-nowrap">
+                  E-mail Remetente
+                </label>
                 <input
                   type="email"
                   value={fromEmail}
                   onChange={(e) => setFromEmail(e.target.value)}
                   placeholder="info@wehosthere.com"
-                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-900"
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-900"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Responder para (Reply-To)</label>
+                <label className="block text-xs font-bold text-gray-700 mb-1 whitespace-nowrap">
+                  Reply-To (Responder para)
+                </label>
                 <input
                   type="email"
                   value={replyTo}
                   onChange={(e) => setReplyTo(e.target.value)}
                   placeholder="info@wehosthere.com"
-                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-900"
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-900"
                 />
               </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Servidor de Envio</label>
-                <select
-                  value={emailProvider}
-                  onChange={(e) => {
-                    setEmailProvider(e.target.value as 'auto' | 'resend' | 'migadu' | 'sendgrid');
-                    setProviderLimitAlert(null);
-                  }}
-                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-900"
-                >
-                  <option value="auto">Automático (Resend → Migadu)</option>
-                  <option value="resend">Apenas Resend</option>
-                  <option value="migadu">Migadu SMTP (Directo)</option>
-                  <option value="sendgrid">SendGrid</option>
-                </select>
+            </div>
+
+            {/* Servidor de Envio + Intervalo */}
+            <div className="bg-slate-50/80 border border-gray-200/90 rounded-xl p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="flex-1 min-w-0">
+                <label className="block text-xs font-bold text-gray-700 mb-2">
+                  Servidor de Envio
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { id: 'auto', label: 'Automático (Resend → Migadu)' },
+                    { id: 'resend', label: 'Resend' },
+                    { id: 'migadu', label: 'Migadu SMTP' },
+                    { id: 'sendgrid', label: 'SendGrid' },
+                  ].map((opt) => {
+                    const active = emailProvider === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setEmailProvider(opt.id as 'auto' | 'resend' | 'migadu' | 'sendgrid');
+                          setProviderLimitAlert(null);
+                        }}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                          active
+                            ? opt.id === 'sendgrid'
+                              ? 'bg-sky-600 text-white border-sky-600 shadow-xs'
+                              : opt.id === 'migadu'
+                              ? 'bg-purple-600 text-white border-purple-600 shadow-xs'
+                              : 'bg-[#3e6ae1] text-white border-[#3e6ae1] shadow-xs'
+                            : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-100'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Intervalo entre envios</label>
+
+              <div className="w-full lg:w-56 shrink-0">
+                <label className="block text-xs font-bold text-gray-700 mb-2">
+                  Intervalo entre envios
+                </label>
                 <select
                   value={delayMs}
                   onChange={(e) => setDelayMs(Number(e.target.value))}
-                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-900"
+                  className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-900"
                 >
                   <option value={600}>0.6s (Rápido)</option>
                   <option value={800}>0.8s (Recomendado)</option>
