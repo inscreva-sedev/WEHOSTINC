@@ -2302,7 +2302,7 @@ export default function AdminAffiliatesPage() {
                           Pedido #{item.orderId}
                         </p>
                         <p className="text-gray-500 truncate">
-                          {item.affiliateCode || '—'}
+                          {item.affiliateCode || '-'}
                           {item.customerEmail ? ` • ${item.customerEmail}` : ''}
                         </p>
                       </div>

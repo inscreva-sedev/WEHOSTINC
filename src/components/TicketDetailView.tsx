@@ -115,9 +115,9 @@ function getInitials(name?: string, email?: string): string {
 }
 
 function formatShortDate(iso?: string): string {
-  if (!iso) return '—';
+  if (!iso) return '-';
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
+  if (Number.isNaN(d.getTime())) return '-';
   return d.toLocaleDateString('pt-PT', { day: '2-digit', month: 'short', year: 'numeric' }).replace('.', '');
 }
 
@@ -139,9 +139,9 @@ function formatRelative(iso?: string): string {
 }
 
 function formatLastReply(timestamp?: string, sender?: string): string {
-  if (!timestamp) return '—';
+  if (!timestamp) return '-';
   const d = new Date(timestamp);
-  if (Number.isNaN(d.getTime())) return '—';
+  if (Number.isNaN(d.getTime())) return '-';
   const now = new Date();
   const sameDay =
     d.getFullYear() === now.getFullYear() &&

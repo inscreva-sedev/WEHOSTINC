@@ -725,7 +725,7 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
                 </a>
               )}
               {!isConfigured &&
-                ' — Configure EVOLUTION_API_URL + EVOLUTION_API_KEY ou WHATSAPP_ACCESS_TOKEN.'}
+                ' - Configure EVOLUTION_API_URL + EVOLUTION_API_KEY ou WHATSAPP_ACCESS_TOKEN.'}
             </p>
           </div>
         </div>
@@ -1499,7 +1499,7 @@ export default function WhatsAppAgentTab({ onToast }: WhatsAppAgentTabProps) {
               {!evoStatus.qrcode && !evoStatus.pairingCode && (
                 <div className="p-4 rounded bg-[#f4f4f4] text-xs text-[#5c5e62]">
                   Estado atual: <strong>{evoStatus.state}</strong>
-                  {evoStatus.error ? ` — ${evoStatus.error}` : ''}
+                  {evoStatus.error ? ` - ${evoStatus.error}` : ''}
                 </div>
               )}
             </div>

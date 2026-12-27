@@ -78,6 +78,10 @@ export default function ScrollRevealHeading({
   }, []);
 
   const words = text.split(' ');
+  const hasCustomTextColor =
+    /\btext-(?:white|black|inherit|current|slate-|gray-|zinc-|neutral-|stone-|red-|orange-|amber-|yellow-|lime-|green-|emerald-|teal-|cyan-|sky-|blue-|indigo-|violet-|purple-|fuchsia-|pink-|rose-)/.test(
+      titleClassName
+    );
   const isLeft = align === 'left';
 
   return (
@@ -111,7 +115,9 @@ export default function ScrollRevealHeading({
 
       {/* Título com animação dividida por palavras e velocidade reduzida para alta visibilidade */}
       <h2
-        className={`font-black text-gray-900 dark:text-white tracking-tight leading-[1.15] flex flex-wrap ${
+        className={`font-black ${
+          hasCustomTextColor ? '' : 'text-gray-900 dark:text-white'
+        } tracking-tight leading-[1.15] flex flex-wrap ${
           isLeft ? 'justify-start' : 'justify-center'
         } gap-x-2 gap-y-1 ${
           titleClassName || 'text-xl sm:text-3xl lg:text-4xl'
@@ -135,7 +141,7 @@ export default function ScrollRevealHeading({
                 className={`inline-block ${
                   isHighlight
                     ? 'bg-gradient-to-r from-primary-600 via-blue-500 to-indigo-600 dark:from-primary-400 dark:via-sky-400 dark:to-indigo-400 bg-clip-text text-transparent font-black drop-shadow-xs'
-                    : 'text-gray-900 dark:text-white'
+                    : ''
                 } ${isInView ? 'translate-y-0 opacity-100 rotate-0 blur-none' : initialTransform}`}
                 style={{
                   transitionProperty: 'all',

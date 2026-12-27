@@ -1694,7 +1694,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                   onChange={(e) =>
                     setTemplateModal((prev) => (prev ? { ...prev, name: e.target.value } : prev))
                   }
-                  placeholder="ex: Campanha Janeiro — Websites Corporativos"
+                  placeholder="ex: Campanha Janeiro - Websites Corporativos"
                   className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-900"
                 />
               </div>
@@ -3244,7 +3244,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                         className="mt-0.5 text-[#3e6ae1]"
                       />
                       <span>
-                        <strong className="text-gray-900">Apenas nunca contactados</strong> — ideal para primeiro contacto (ignora {skippedBecauseAlreadyContactedCount} já contactada(s)).
+                        <strong className="text-gray-900">Apenas nunca contactados</strong> - ideal para primeiro contacto (ignora {skippedBecauseAlreadyContactedCount} já contactada(s)).
                       </span>
                     </label>
                     <label className="flex items-start gap-2 text-xs text-gray-700 cursor-pointer">
@@ -3256,7 +3256,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                         className="mt-0.5 text-[#3e6ae1]"
                       />
                       <span>
-                        <strong className="text-gray-900">Próximo anúncio (ainda NÃO recebeu este)</strong> — inclui empresas já contactadas de outros anúncios, mas ignora quem já recebeu <code className="bg-white border border-gray-200 px-1 rounded">{adKey || selectedTemplateId}</code> ou o mesmo assunto ({skippedBecauseAlreadyReceivedAdCount} ignorada(s)).
+                        <strong className="text-gray-900">Próximo anúncio (ainda NÃO recebeu este)</strong> - inclui empresas já contactadas de outros anúncios, mas ignora quem já recebeu <code className="bg-white border border-gray-200 px-1 rounded">{adKey || selectedTemplateId}</code> ou o mesmo assunto ({skippedBecauseAlreadyReceivedAdCount} ignorada(s)).
                       </span>
                     </label>
                     <label className="flex items-start gap-2 text-xs text-gray-700 cursor-pointer">
@@ -3268,7 +3268,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                         className="mt-0.5 text-[#3e6ae1]"
                       />
                       <span>
-                        <strong className="text-gray-900">Forçar reenvio aos selecionados</strong> — ignora histórico anterior (mantém sempre proteção de opt-out{excludeResponded ? ' e de quem já respondeu' : ''}).
+                        <strong className="text-gray-900">Forçar reenvio aos selecionados</strong> - ignora histórico anterior (mantém sempre proteção de opt-out{excludeResponded ? ' e de quem já respondeu' : ''}).
                       </span>
                     </label>
                   </div>
@@ -3285,8 +3285,8 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                         <span className="font-normal text-gray-500">
                           {skippedBecauseRespondedCount > 0
                             ? excludeResponded
-                              ? `(${skippedBecauseRespondedCount} protegida(s) — não vão receber)`
-                              : `(${skippedBecauseRespondedCount} incluída(s) — atenção!)`
+                              ? `(${skippedBecauseRespondedCount} protegida(s) - não vão receber)`
+                              : `(${skippedBecauseRespondedCount} incluída(s) - atenção!)`
                             : '(nenhuma na seleção atual)'}
                         </span>
                       </span>
@@ -3320,7 +3320,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                     onChange={() => setEmailLayout('formal')}
                     className="text-[#3e6ae1]"
                   />
-                  Formal (Proposta / Consultoria — sem rodapé de marketing)
+                  Formal (Proposta / Consultoria - sem rodapé de marketing)
                 </label>
                 <label className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-700 cursor-pointer">
                   <input

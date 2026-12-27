@@ -432,13 +432,13 @@ export default function BlogPostClient({
 
         let statusText = 'Modo de pré-visualização (Admin)';
         if (previewStatus === 'published' && isFuture && formattedDate) {
-          statusText = `Pré-visualização — Agendado para ${formattedDate} (Maputo)`;
+          statusText = `Pré-visualização - Agendado para ${formattedDate} (Maputo)`;
         } else if (previewStatus === 'draft') {
-          statusText = 'Pré-visualização — Rascunho (não visível ao público)';
+          statusText = 'Pré-visualização - Rascunho (não visível ao público)';
         } else if (previewStatus === 'archived') {
-          statusText = 'Pré-visualização — Arquivado (não visível ao público)';
+          statusText = 'Pré-visualização - Arquivado (não visível ao público)';
         } else if (previewStatus === 'published') {
-          statusText = 'Pré-visualização — Publicado (visualizações não contabilizadas)';
+          statusText = 'Pré-visualização - Publicado (visualizações não contabilizadas)';
         }
 
         return (

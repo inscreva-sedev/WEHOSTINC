@@ -334,7 +334,7 @@ export default function AdminPushBanner({ openTicketsCount = 0, onNavigate }: Ad
                   {activeItem.title}
                 </span>
                 <span className="hidden md:inline truncate text-slate-300/90 font-normal">
-                  — {activeItem.message}
+                  - {activeItem.message}
                 </span>
                 <span className="shrink-0 text-[10px] text-slate-300/80 font-medium">
                   {formatRelativeTime(activeItem.createdAt)}
