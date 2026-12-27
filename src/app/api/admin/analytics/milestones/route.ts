@@ -22,6 +22,7 @@ export async function GET(req: Request) {
     const uniqueVisitors = Array.isArray(distinctSessions) ? distinctSessions.length : 0;
     const viewsRecord = milestones.find((m: any) => m.key === 'page_views');
     const uniqueRecord = milestones.find((m: any) => m.key === 'unique_visitors');
+    const peakRecord = milestones.find((m: any) => m.key === 'active_users_peak');
 
     const lastViewsMilestone = viewsRecord?.lastMilestone ?? Math.floor(totalViews / 100) * 100;
     const nextViewsMilestone = lastViewsMilestone + 100;
@@ -54,6 +55,11 @@ export async function GET(req: Request) {
         step: 10,
         lastNotifiedAt: uniqueRecord?.lastNotifiedAt || null,
         history: uniqueRecord?.history || []
+      },
+      activeUsersPeak: {
+        peak: peakRecord?.lastMilestone || 0,
+        lastNotifiedAt: peakRecord?.lastNotifiedAt || null,
+        history: peakRecord?.history || []
       }
     });
   } catch (error) {

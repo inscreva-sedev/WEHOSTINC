@@ -2,9 +2,12 @@ import { connectDB } from '@/lib/mongodb';
 import AnalyticsVisitModel from '@/lib/models/AnalyticsVisit';
 import AnalyticsMilestoneModel from '@/lib/models/AnalyticsMilestone';
 import AdminNotification from '@/lib/models/AdminNotification';
-import { sendAnalyticsMilestoneEmail } from '@/lib/sendgrid';
+import { sendAnalyticsMilestoneEmail, sendEmail } from '@/lib/sendgrid';
+import { sendPushToAdmins } from '@/lib/pushService';
+import UserPresenceModel from '@/lib/models/UserPresence';
 
 let isChecking = false;
+let isCheckingPeak = false;
 
 /**
  * Verifica se os marcos de visualizações (+100) ou visitantes únicos (+10) foram alcançados.
@@ -189,5 +192,156 @@ export async function checkAndNotifyMilestones(): Promise<{
     return {};
   } finally {
     isChecking = false;
+  }
+}
+
+/**
+ * Verifica se o número atual de utilizadores ativos em simultâneo (últimos 5 min)
+ * bateu o recorde histórico da plataforma. Se sim, notifica o admin via:
+ * Painel Admin + Push Notification + E-mail.
+ */
+export async function checkAndNotifyActiveUsersPeak(
+  providedActiveCount?: number
+): Promise<{
+  triggeredPeak?: number;
+  previousPeak?: number;
+}> {
+  if (isCheckingPeak) return {};
+  isCheckingPeak = true;
+
+  try {
+    await connectDB();
+
+    let activeCount = typeof providedActiveCount === 'number' ? providedActiveCount : 0;
+    if (typeof providedActiveCount !== 'number') {
+      const cutoff = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+      const [activePresence, recentVisits] = await Promise.all([
+        UserPresenceModel.find({ lastSeen: { $gte: cutoff } })
+          .select('userEmail sessionId')
+          .lean(),
+        AnalyticsVisitModel.find({ timestamp: { $gte: cutoff } })
+          .select('userEmail sessionId')
+          .lean(),
+      ]);
+
+      const activeKeys = new Set<string>();
+      for (const p of activePresence as any[]) {
+        const key = (p.userEmail || p.sessionId || '').toLowerCase().trim();
+        if (key) activeKeys.add(key);
+      }
+      for (const v of recentVisits as any[]) {
+        const rawEmail = (v.userEmail || '').toLowerCase().trim();
+        const key = rawEmail || `visitante_${(v.sessionId || 'anon').slice(-8)}@guest.local`;
+        if (key) activeKeys.add(key);
+      }
+      activeCount = activeKeys.size;
+    }
+
+    if (activeCount <= 0) {
+      return {};
+    }
+
+    const adminEmail =
+      process.env.ADMIN_NOTIFICATION_EMAIL || process.env.ADMIN_EMAIL || 'info@wehosthere.com';
+    const peakRecord = await AnalyticsMilestoneModel.findOne({ key: 'active_users_peak' });
+
+    if (!peakRecord) {
+      await AnalyticsMilestoneModel.create({
+        key: 'active_users_peak',
+        lastMilestone: activeCount,
+        step: 1,
+        lastNotifiedAt: new Date(),
+        history: [
+          {
+            milestone: activeCount,
+            reachedAt: new Date(),
+            notifiedTo: 'initial_setup',
+          },
+        ],
+      });
+      console.log(`[AnalyticsMilestone] Pico inicial de utilizadores ativos registado: ${activeCount}`);
+      return {};
+    }
+
+    if (activeCount <= peakRecord.lastMilestone) {
+      return {};
+    }
+
+    // Atualização atómica condicional: só quem vencer a corrida notifica este pico
+    const previousDoc = await AnalyticsMilestoneModel.findOneAndUpdate(
+      { key: 'active_users_peak', lastMilestone: { $lt: activeCount } },
+      {
+        $set: { lastMilestone: activeCount, lastNotifiedAt: new Date() },
+        $push: {
+          history: {
+            milestone: activeCount,
+            reachedAt: new Date(),
+            notifiedTo: adminEmail,
+          },
+        },
+      },
+      { new: false }
+    );
+
+    if (!previousDoc) {
+      return {};
+    }
+
+    const previousPeak = previousDoc.lastMilestone;
+    const nowFormatted = new Date().toLocaleString('pt-MZ', {
+      timeZone: 'Africa/Maputo',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
+    console.log(
+      `[AnalyticsMilestone] 🔥 Novo pico de utilizadores ativos: ${activeCount} (anterior: ${previousPeak})`
+    );
+
+    await Promise.allSettled([
+      AdminNotification.create({
+        title: `Novo Pico: ${activeCount} utilizadores ativos!`,
+        message: `A plataforma atingiu um novo recorde de ${activeCount} utilizadores online em simultâneo (recorde anterior: ${previousPeak}).`,
+        type: 'system',
+        link: '/admin',
+        userEmail: adminEmail,
+        metadata: {
+          type: 'active_users_peak',
+          milestone: activeCount,
+          previousPeak,
+        },
+      }),
+      sendPushToAdmins({
+        title: `Novo Pico: ${activeCount} utilizadores online!`,
+        message: `Recorde anterior era ${previousPeak}. A plataforma continua a crescer!`,
+        url: '/admin',
+        tag: 'active-users-peak',
+      }),
+      sendEmail({
+        to: adminEmail,
+        subject: `Novo Pico na WEHOSTHERE: ${activeCount} utilizadores online agora!`,
+        text: `Novo recorde de utilizadores ativos na WEHOSTHERE!\n\nUtilizadores ativos em simultâneo: ${activeCount}\nRecorde anterior: ${previousPeak}\nData/Hora (Maputo): ${nowFormatted}\n\nAcompanhe em tempo real: https://www.wehosthere.com/admin`,
+        html: `<div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;color:#0f172a;">
+          <h2 style="margin:0 0 12px;color:#059669;">Novo Pico de Utilizadores Ativos!</h2>
+          <p style="margin:0 0 16px;font-size:15px;line-height:1.6;">A plataforma <strong>WEHOSTHERE</strong> atingiu um novo recorde de utilizadores online em simultâneo.</p>
+          <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:16px;margin-bottom:16px;">
+            <div style="font-size:13px;color:#166534;">Utilizadores online agora</div>
+            <div style="font-size:32px;font-weight:800;color:#15803d;">${activeCount}</div>
+            <div style="font-size:12px;color:#166534;margin-top:4px;">Recorde anterior: <strong>${previousPeak}</strong> • ${nowFormatted} (Maputo)</div>
+          </div>
+          <a href="https://www.wehosthere.com/admin" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:700;padding:10px 18px;border-radius:10px;font-size:14px;">Ver Painel Admin</a>
+        </div>`,
+      }),
+    ]);
+
+    return { triggeredPeak: activeCount, previousPeak };
+  } catch (err) {
+    console.error('[AnalyticsMilestone] Erro ao verificar pico de utilizadores ativos:', err);
+    return {};
+  } finally {
+    isCheckingPeak = false;
   }
 }

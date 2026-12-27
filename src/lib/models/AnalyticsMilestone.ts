@@ -1,7 +1,7 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
 
 export interface IAnalyticsMilestone extends Document {
-  key: 'page_views' | 'unique_visitors';
+  key: 'page_views' | 'unique_visitors' | 'active_users_peak';
   lastMilestone: number;
   step: number;
   lastNotifiedAt: Date;

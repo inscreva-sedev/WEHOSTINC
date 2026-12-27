@@ -3,6 +3,7 @@ import { connectDB } from '@/lib/mongodb';
 import UserPresenceModel from '@/lib/models/UserPresence';
 import AnalyticsVisitModel from '@/lib/models/AnalyticsVisit';
 import UserModel from '@/lib/models/User';
+import { checkAndNotifyActiveUsersPeak } from '@/lib/analyticsMilestones';
 
 let FALLBACK_PRESENCE: any[] = [];
 const ONLINE_THRESHOLD_MS = 5 * 60 * 1000; // 5 minutos = "online"
@@ -139,6 +140,9 @@ export async function GET() {
         };
       });
 
+      // Verificar em background se bateu novo recorde de utilizadores ativos
+      checkAndNotifyActiveUsersPeak(online.length).catch(() => {});
+
       return NextResponse.json({
         online,
         recent,
@@ -266,6 +270,9 @@ export async function POST(req: NextRequest) {
             } catch (_) {}
           })();
         }
+
+        // Verificar em background se bateu novo recorde de utilizadores ativos
+        checkAndNotifyActiveUsersPeak().catch(() => {});
 
         return NextResponse.json({ success: true });
       } catch (err) {
