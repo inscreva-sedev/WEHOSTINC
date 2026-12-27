@@ -17,6 +17,33 @@ export async function GET(req: Request) {
 
   try {
     await connectDB();
+    const { searchParams } = new URL(req.url);
+    if (searchParams.get('summary') === '1') {
+      const grouped = await MarketingLead.aggregate([
+        { $group: { _id: '$status', count: { $sum: 1 } } },
+      ]);
+      const byStatus: Record<string, number> = {};
+      let total = 0;
+      for (const row of grouped) {
+        const key = String(row._id || 'unknown');
+        const count = Number(row.count) || 0;
+        byStatus[key] = count;
+        total += count;
+      }
+      return NextResponse.json({
+        success: true,
+        stats: {
+          total,
+          aguarda_validacao: byStatus.aguarda_validacao || 0,
+          validado: byStatus.validado || 0,
+          contactado: byStatus.contactado || 0,
+          respondeu: byStatus.respondeu || 0,
+          convertido: byStatus.convertido || 0,
+          opt_out: byStatus.opt_out || 0,
+        },
+      });
+    }
+
     let leads = await MarketingLead.find({}).sort({ createdAt: -1 }).lean() as any[];
 
     // Sincronizar automaticamente leads cujo e-mail já existe como conta registada em UserModel

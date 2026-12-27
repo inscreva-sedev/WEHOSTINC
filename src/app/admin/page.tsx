@@ -372,6 +372,7 @@ export default function AdminPage() {
   const [recentPresence, setRecentPresence] = useState<Array<{ userEmail: string; userName: string; userAvatar?: string; role?: string; lastSeen: string; onlineSince?: string; currentPage: string; isOnline?: boolean; isGuest?: boolean }>>([]);
   const [activeUsersPeak, setActiveUsersPeak] = useState<{ peak: number; reachedAt?: string | null }>({ peak: 0, reachedAt: null });
   const [visitStats, setVisitStats] = useState<{ total: number; uniqueVisitors: number; topPages: Array<{ page: string; count: number }>; milestones?: any }>({ total: 0, uniqueVisitors: 0, topPages: [] });
+  const [leadsStats, setLeadsStats] = useState<{ total: number; uncontacted: number; contacted: number; converted: number } | null>(null);
   const [visitStatsPeriod, setVisitStatsPeriod] = useState<'today' | 'week' | 'month' | 'all'>('all');
 
   const sessionExpiredRef = useRef(false);
@@ -688,9 +689,10 @@ export default function AdminPage() {
 
   const fetchAnalytics = useCallback(async (period: 'today' | 'week' | 'month' | 'all' = visitStatsPeriod) => {
     try {
-      const [presenceRes, visitsRes] = await Promise.all([
+      const [presenceRes, visitsRes, leadsRes] = await Promise.all([
         fetch(apiEndpoint('/api/analytics/presence')),
         fetch(apiEndpoint(`/api/analytics/visits?period=${period}`)),
+        fetch(apiEndpoint('/api/admin/marketing/leads?summary=1')),
       ]);
       if (presenceRes.ok) {
         const data = await presenceRes.json();
@@ -703,6 +705,18 @@ export default function AdminPage() {
       if (visitsRes.ok) {
         const data = await visitsRes.json();
         setVisitStats({ total: data.total || 0, uniqueVisitors: data.uniqueVisitors || 0, topPages: data.topPages || [], milestones: data.milestones });
+      }
+      if (leadsRes.ok) {
+        const data = await leadsRes.json();
+        if (data?.stats) {
+          const s = data.stats;
+          setLeadsStats({
+            total: Number(s.total) || 0,
+            uncontacted: (Number(s.aguarda_validacao) || 0) + (Number(s.validado) || 0),
+            contacted: (Number(s.contactado) || 0) + (Number(s.respondeu) || 0),
+            converted: Number(s.convertido) || 0,
+          });
+        }
       }
     } catch (e) { }
   }, [visitStatsPeriod]);
@@ -2201,7 +2215,7 @@ return (
                 </div>
               </div>
 
-              <div className="p-3 sm:p-5 grid grid-cols-2 gap-3 sm:gap-4 border-b border-gray-100">
+              <div className="p-3 sm:p-5 grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 border-b border-gray-100">
                 <div className="bg-primary-50 rounded-xl p-3 sm:p-4 border border-primary-100">
                   <div className="flex items-center space-x-1.5 sm:space-x-2 mb-1">
                     <Eye className="h-3 w-3 sm:h-4 sm:w-4 text-primary-600" />
@@ -2267,6 +2281,31 @@ return (
                       <p className="text-[8px] sm:text-[9px] text-emerald-600 mt-0.5 text-right font-medium">
                         faltam {Math.max(0, 10 - (visitStats.uniqueVisitors % 10))} para o alerta
                       </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Total de Leads */}
+                <div className="bg-indigo-50 rounded-xl p-3 sm:p-4 border border-indigo-100 flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center space-x-1.5 sm:space-x-2 mb-1">
+                      <TrendingUp className="h-3 w-3 sm:h-4 sm:w-4 text-indigo-600" />
+                      <span className="text-[10px] sm:text-xs text-indigo-600 font-semibold uppercase tracking-wider">Total de Leads</span>
+                    </div>
+                    {isSyncingData || leadsStats === null ? (
+                      <div className="flex items-center space-x-2 text-indigo-600 py-1">
+                        <Loader2 className="h-4 w-4 sm:h-6 sm:w-6 animate-spin" />
+                        <span className="text-[10px] sm:text-xs text-indigo-500 font-semibold">A carregar...</span>
+                      </div>
+                    ) : (
+                      <p className="text-2xl sm:text-3xl font-extrabold text-indigo-700">{formatSensitiveValue(leadsStats.total, false)}</p>
+                    )}
+                    <p className="text-[10px] sm:text-xs text-indigo-500 mt-0.5">contactos na base</p>
+                  </div>
+                  {leadsStats !== null && (
+                    <div className="mt-2 pt-2 border-t border-indigo-200/50 text-[9px] sm:text-[10px] text-indigo-700 font-medium flex flex-wrap items-center justify-between gap-1">
+                      <span>{leadsStats.uncontacted} por contactar</span>
+                      <span className="font-bold">{leadsStats.contacted} contactados</span>
                     </div>
                   )}
                 </div>
