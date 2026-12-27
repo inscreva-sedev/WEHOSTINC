@@ -97,18 +97,40 @@ export async function POST(req: Request) {
     const BlogPost = (await import('@/lib/models/BlogPost')).default;
     const body = await req.json();
 
-    // Ação especial: agendar pacote de 10 notícias para os próximos 10 dias (idempotente)
-    if (body.action === 'seed_scheduled_10') {
-      const { SCHEDULED_NEWS_PACK_10 } = await import('@/lib/scheduledNewsPack');
+    // Ação especial: agendar pacote de 10 notícias (inicial ou continuação idempotente)
+    if (body.action === 'seed_scheduled_10' || body.action === 'seed_scheduled_next_10') {
+      const { SCHEDULED_NEWS_PACK_10, SCHEDULED_NEWS_PACK_10_NEXT } = await import('@/lib/scheduledNewsPack');
+      const isNextPack = body.action === 'seed_scheduled_next_10';
+      const selectedPack = isNextPack ? SCHEDULED_NEWS_PACK_10_NEXT : SCHEDULED_NEWS_PACK_10;
+
       const baseDate = new Date();
       // 07:00 UTC = 09:00 CAT (Maputo)
       baseDate.setUTCHours(7, 0, 0, 0);
+
+      if (isNextPack) {
+        // Continua a partir do último artigo agendado no futuro (ou de hoje, se não houver nenhum)
+        const latestScheduled = await BlogPost.findOne({
+          status: 'published',
+          publishedAt: { $gt: baseDate },
+        })
+          .sort({ publishedAt: -1 })
+          .select('publishedAt')
+          .lean() as any;
+
+        if (latestScheduled?.publishedAt) {
+          const latestDate = new Date(latestScheduled.publishedAt);
+          latestDate.setUTCHours(7, 0, 0, 0);
+          if (latestDate > baseDate) {
+            baseDate.setTime(latestDate.getTime());
+          }
+        }
+      }
 
       let created = 0;
       let skipped = 0;
       const schedule: { title: string; slug: string; publishedAt: string; status: string }[] = [];
 
-      for (const item of SCHEDULED_NEWS_PACK_10) {
+      for (const item of selectedPack) {
         const targetDate = new Date(baseDate.getTime() + item.dayOffset * 24 * 60 * 60 * 1000);
         const existing = await BlogPost.findOne({ slug: item.slug }).select('_id publishedAt').lean() as any;
 

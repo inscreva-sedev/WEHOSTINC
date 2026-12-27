@@ -311,3 +311,284 @@ export const SCHEDULED_NEWS_PACK_10: ScheduledNewsTemplate[] = [
     },
   },
 ];
+
+export const SCHEDULED_NEWS_PACK_10_NEXT: ScheduledNewsTemplate[] = [
+  {
+    dayOffset: 1,
+    title: 'Como montar uma loja online em Moçambique com M-Pesa e e-Mola',
+    slug: 'como-montar-loja-online-mocambique-mpesa-emola',
+    excerpt:
+      'Passo a passo para lançar o seu e-commerce com catálogo organizado, carrinho rápido e pagamentos móveis automáticos 24 horas por dia.',
+    category: 'tutorial',
+    tags: ['loja online', 'e-commerce', 'mpesa', 'emola'],
+    featured: true,
+    coverImage: '/blog/news-11-loja-online-mpesa-emola.jpg',
+    content: `
+      <p>Vender apenas por mensagens manuais no WhatsApp limita o crescimento de qualquer loja. Com uma loja online própria integrada ao <strong>M-Pesa</strong> e ao <strong>e-Mola</strong>, o cliente escolhe o produto, paga em segundos e o pedido fica registado automaticamente.</p>
+      <h2>O que precisa para começar</h2>
+      <ol>
+        <li><strong>Domínio e hospedagem estável:</strong> garante que a loja não caia em datas de promoções.</li>
+        <li><strong>Catálogo claro:</strong> fotos nítidas, preços em Meticais e descrição objetiva.</li>
+        <li><strong>Checkout sem fricção:</strong> pagamento móvel direto e confirmação imediata.</li>
+        <li><strong>Entrega transparente:</strong> informe prazos e zonas de entrega logo na página do produto.</li>
+      </ol>
+      <p>Na WEHOSTHERE criamos a sua loja virtual pronta a vender com M-Pesa, e-Mola e cartões bancários.</p>
+    `.trim(),
+    seo: {
+      metaTitle: 'Como montar loja online em Moçambique com M-Pesa e e-Mola | WEHOSTHERE',
+      metaDescription:
+        'Aprenda os passos essenciais para criar uma loja virtual em Moçambique com pagamentos automáticos via M-Pesa e e-Mola.',
+      keywords: ['loja online moçambique', 'e-commerce m-pesa', 'pagamentos e-mola'],
+    },
+  },
+  {
+    dayOffset: 2,
+    title: 'SEO local em Moçambique: como aparecer no Google quando clientes procuram o seu serviço',
+    slug: 'seo-local-mocambique-aparecer-google',
+    excerpt:
+      'Boas práticas simples para posicionar a sua empresa em Maputo, Matola, Beira ou Nampula nos primeiros resultados de pesquisa.',
+    category: 'tutorial',
+    tags: ['seo', 'google', 'marketing digital', 'moçambique'],
+    featured: false,
+    coverImage: '/blog/news-12-seo-local-google-mocambique.jpg',
+    content: `
+      <p>Todos os dias, milhares de pessoas pesquisam no Google por serviços locais antes de pedir um orçamento. Se o seu website não está estruturado para SEO local, esses clientes acabam por encontrar a concorrência.</p>
+      <h2>4 ajustes rápidos para melhorar o seu ranking</h2>
+      <ul>
+        <li><strong>Títulos claros por serviço e cidade:</strong> use termos que o cliente realmente pesquisa.</li>
+        <li><strong>Domínio próprio e HTTPS:</strong> transmite confiança aos motores de busca.</li>
+        <li><strong>Velocidade no telemóvel:</strong> sites rápidos recebem prioridade nas pesquisas móveis.</li>
+        <li><strong>Conteúdo útil no blog:</strong> responda às dúvidas frequentes do seu setor.</li>
+      </ul>
+      <p>Com a infraestrutura e o SEO técnico da WEHOSTHERE, o seu projeto já nasce preparado para ser indexado corretamente pelo Google.</p>
+    `.trim(),
+    seo: {
+      metaTitle: 'SEO local em Moçambique: como aparecer no Google | WEHOSTHERE',
+      metaDescription:
+        'Descubra como otimizar o website da sua empresa para atrair clientes orgânicos pelo Google em Moçambique.',
+      keywords: ['seo moçambique', 'aparecer no google', 'marketing digital maputo'],
+    },
+  },
+  {
+    dayOffset: 3,
+    title: 'Por que backups automáticos salvam empresas de prejuízos irreversíveis',
+    slug: 'por-que-backups-automaticos-salvam-empresas',
+    excerpt:
+      'Falhas humanas, atualizações mal sucedidas ou ataques acontecem sem aviso. Entenda como cópias automáticas protegem a continuidade do seu negócio.',
+    category: 'news',
+    tags: ['backups', 'segurança', 'hospedagem', 'continuidade'],
+    featured: true,
+    coverImage: '/blog/news-13-backups-automaticos-empresa.jpg',
+    content: `
+      <p>Perder o website, os ficheiros de clientes ou o histórico de encomendas pode paralisar uma empresa durante semanas. Muitas vezes, o problema não vem de fora - basta um clique errado ou uma atualização incompatível.</p>
+      <h2>Vantagens de ter backups automáticos</h2>
+      <ul>
+        <li><strong>Recuperação rápida:</strong> restaura o site ao estado anterior em minutos.</li>
+        <li><strong>Proteção contra imprevistos:</strong> evita perda de dados críticos e páginas comerciais.</li>
+        <li><strong>Tranquilidade operacional:</strong> a equipa trabalha com segurança sem depender de cópias manuais esquecidas.</li>
+      </ul>
+      <p>Na WEHOSTHERE, a segurança e a estabilidade dos seus dados são prioridade em todos os planos empresariais.</p>
+    `.trim(),
+    seo: {
+      metaTitle: 'Backups automáticos para empresas e websites | WEHOSTHERE',
+      metaDescription:
+        'Saiba por que backups automáticos são indispensáveis para evitar perda de dados e manter o seu website sempre protegido.',
+      keywords: ['backup website', 'segurança digital', 'hospedagem empresarial'],
+    },
+  },
+  {
+    dayOffset: 4,
+    title: 'Inteligência Artificial no atendimento: como PMEs ganham tempo sem perder proximidade',
+    slug: 'inteligencia-artificial-atendimento-pmes',
+    excerpt:
+      'Veja como usar automação inteligente para responder dúvidas frequentes em segundos e encaminhar clientes prontos para a sua equipa comercial.',
+    category: 'feature',
+    tags: ['inteligência artificial', 'atendimento', 'pmes', 'automação'],
+    featured: false,
+    coverImage: '/blog/news-14-ia-atendimento-pmes.jpg',
+    content: `
+      <p>Responder tarde a um potencial cliente é uma das principais causas de perda de vendas. A Inteligência Artificial permite dar uma primeira resposta imediata, organizada e útil, mesmo fora do horário comercial.</p>
+      <h2>Onde a IA mais ajuda no dia a dia</h2>
+      <ul>
+        <li><strong>Triagem inicial:</strong> identifica o que o visitante procura antes de passar para um consultor.</li>
+        <li><strong>Respostas consistentes:</strong> informa preços base, prazos e localização sem erros.</li>
+        <li><strong>Escala sem aumentar custos:</strong> atende dezenas de pedidos em simultâneo.</li>
+      </ul>
+      <p>Explore as soluções de IA e criação inteligente da WEHOSTHERE para modernizar o atendimento da sua empresa.</p>
+    `.trim(),
+    seo: {
+      metaTitle: 'IA no atendimento ao cliente para PMEs | WEHOSTHERE',
+      metaDescription:
+        'Descubra como pequenas e médias empresas usam Inteligência Artificial para responder mais rápido e vender melhor.',
+      keywords: ['ia para empresas', 'atendimento automatizado', 'automação pmes'],
+    },
+  },
+  {
+    dayOffset: 5,
+    title: 'VPS vs Hospedagem Partilhada: quando a sua empresa deve fazer o upgrade',
+    slug: 'vps-vs-hospedagem-partilhada-quando-fazer-upgrade',
+    excerpt:
+      'Conheça os sinais claros de que o seu projeto cresceu e precisa de recursos dedicados, maior velocidade e controlo total de servidor.',
+    category: 'tutorial',
+    tags: ['vps', 'hospedagem', 'servidores', 'performance'],
+    featured: false,
+    coverImage: '/blog/news-15-vps-vs-hospedagem-partilhada.jpg',
+    content: `
+      <p>A hospedagem partilhada é excelente para começar com custo acessível. Porém, à medida que o tráfego aumenta ou que a empresa passa a operar sistemas internos e lojas com muitos acessos, um <strong>Servidor VPS</strong> torna-se o passo natural.</p>
+      <h2>Sinais de que está na hora de migrar para VPS</h2>
+      <ol>
+        <li>Picos frequentes de visitas deixam o site lento.</li>
+        <li>Precisa instalar software específico ou configurações personalizadas.</li>
+        <li>Executa aplicações empresariais, ERPs ou portais com vários utilizadores simultâneos.</li>
+        <li>Procura CPU, memória e disco SSD NVMe dedicados exclusivamente ao seu negócio.</li>
+      </ol>
+      <p>Na WEHOSTHERE pode começar no plano ideal e evoluir para VPS sem perder dados nem tempo de operação.</p>
+    `.trim(),
+    seo: {
+      metaTitle: 'VPS vs Hospedagem Partilhada: qual escolher | WEHOSTHERE',
+      metaDescription:
+        'Entenda as diferenças entre hospedagem partilhada e VPS e saiba o momento certo de evoluir a infraestrutura do seu site.',
+      keywords: ['servidor vps moçambique', 'hospedagem partilhada vs vps', 'ssd nvme'],
+    },
+  },
+  {
+    dayOffset: 6,
+    title: 'Pagamentos digitais em 2027: vantagens de vender online 24 horas por dia',
+    slug: 'pagamentos-digitais-2027-vender-24-horas',
+    excerpt:
+      'Automatizar cobranças com carteiras móveis e cartões reduz inadimplência, elimina filas e permite faturar mesmo quando o escritório está fechado.',
+    category: 'news',
+    tags: ['pagamentos digitais', 'vendas online', '2027', 'fintech'],
+    featured: false,
+    coverImage: '/blog/news-16-pagamentos-digitais-2027.jpg',
+    content: `
+      <p>O comportamento do consumidor mudou: hoje quem decide comprar às 21h quer concluir o pagamento na hora, sem esperar pelo dia seguinte para pedir coordenadas bancárias.</p>
+      <h2>Benefícios dos pagamentos integrados</h2>
+      <ul>
+        <li><strong>Menos desistências:</strong> o impulso de compra converte imediatamente.</li>
+        <li><strong>Menos trabalho manual:</strong> sem conferência demorada de comprovativos soltos.</li>
+        <li><strong>Histórico organizado:</strong> todas as transações ficam registadas para controlo financeiro.</li>
+      </ul>
+      <p>Com a WEHOSTHERE, integra M-Pesa, e-Mola e cartões internacionais no seu website ou plataforma de forma simples e segura.</p>
+    `.trim(),
+    seo: {
+      metaTitle: 'Pagamentos digitais em 2027 para vendas 24/7 | WEHOSTHERE',
+      metaDescription:
+        'Saiba como os pagamentos digitais integrados aumentam a conversão e organizam a faturação do seu negócio.',
+      keywords: ['pagamentos online moçambique', 'vender 24 horas', 'mpesa checkout'],
+    },
+  },
+  {
+    dayOffset: 7,
+    title: 'Segurança no e-mail corporativo: 5 sinais de phishing que a sua equipa deve evitar',
+    slug: 'seguranca-email-corporativo-5-sinais-phishing',
+    excerpt:
+      'Aprenda a identificar mensagens falsas que tentam roubar senhas ou desviar pagamentos e proteja a comunicação oficial da sua empresa.',
+    category: 'update',
+    tags: ['segurança', 'email corporativo', 'phishing', 'equipa'],
+    featured: false,
+    coverImage: '/blog/news-17-proteger-email-corporativo-phishing.jpg',
+    content: `
+      <p>O e-mail continua a ser uma das principais portas de entrada para fraudes empresariais. Saber reconhecer uma tentativa de phishing protege as contas bancárias, os dados de clientes e a reputação da marca.</p>
+      <h2>5 sinais de alerta imediato</h2>
+      <ol>
+        <li><strong>Remetente parecido, mas diferente:</strong> trocas subtis de letras no domínio.</li>
+        <li><strong>Urgência exagerada:</strong> pedidos imediatos de transferência ou atualização de senha.</li>
+        <li><strong>Links suspeitos:</strong> passe o cursor antes de clicar para ver o endereço real.</li>
+        <li><strong>Anexos inesperados:</strong> faturas ou ficheiros comprimidos de desconhecidos.</li>
+        <li><strong>Pedidos de dados confidenciais:</strong> fornecedores legítimos nunca pedem a sua palavra-passe por e-mail.</li>
+      </ol>
+      <p>O e-mail corporativo da WEHOSTHERE inclui proteção anti-spam e boas práticas de autenticação SPF, DKIM e DMARC.</p>
+    `.trim(),
+    seo: {
+      metaTitle: 'Segurança no e-mail corporativo contra phishing | WEHOSTHERE',
+      metaDescription:
+        'Veja 5 sinais claros de phishing e proteja as caixas de e-mail corporativo da sua empresa.',
+      keywords: ['segurança email corporativo', 'evitar phishing', 'email profissional'],
+    },
+  },
+  {
+    dayOffset: 8,
+    title: 'Landing page vs website institucional: qual usar nas suas campanhas de anúncios',
+    slug: 'landing-page-vs-website-institucional-campanhas',
+    excerpt:
+      'Descubra quando enviar tráfego pago para uma página focada em conversão e quando usar o portal completo da empresa.',
+    category: 'tutorial',
+    tags: ['landing page', 'conversão', 'anúncios', 'marketing'],
+    featured: false,
+    coverImage: '/blog/news-18-landing-page-campanhas.jpg',
+    content: `
+      <p>Investir em anúncios no Facebook, Instagram ou Google sem uma página de destino preparada desperdiça orçamento. Escolher entre uma <strong>landing page</strong> e um <strong>website institucional</strong> faz toda a diferença no retorno.</p>
+      <h2>Quando usar cada formato</h2>
+      <ul>
+        <li><strong>Landing Page:</strong> ideal para uma oferta única, lançamento ou campanha com um único botão de ação (ex.: pedir cotação ou falar no WhatsApp).</li>
+        <li><strong>Website Institucional:</strong> ideal para apresentar toda a empresa, portfólio, vários serviços, blog e autoridade da marca.</li>
+      </ul>
+      <p>Na WEHOSTHERE desenvolvemos tanto websites institucionais completos quanto landing pages rápidas pensadas para maximizar os seus anúncios.</p>
+    `.trim(),
+    seo: {
+      metaTitle: 'Landing page vs website institucional em campanhas | WEHOSTHERE',
+      metaDescription:
+        'Saiba qual tipo de página converte melhor para anúncios pagos e quando usar cada uma na sua estratégia.',
+      keywords: ['landing page', 'website institucional', 'conversão anúncios'],
+    },
+  },
+  {
+    dayOffset: 9,
+    title: 'Sistemas de gestão (ERP/POS): como controlar vendas, stock e faturação num só lugar',
+    slug: 'sistemas-gestao-erp-pos-vendas-stock-faturacao',
+    excerpt:
+      'Deixe as folhas de cálculo soltas para trás e ganhe visibilidade em tempo real sobre entradas, saídas, faturas e desempenho da equipa.',
+    category: 'feature',
+    tags: ['erp', 'pos', 'gestão empresarial', 'sistemas'],
+    featured: true,
+    coverImage: '/blog/news-19-erp-gestao-vendas-stock.jpg',
+    content: `
+      <p>Gerir vendas, stock e cobranças em cadernos ou ficheiros separados gera erros de contagem e atrasos na tomada de decisão. Um sistema de gestão centralizado coloca toda a operação sob controlo em qualquer dispositivo.</p>
+      <h2>Ganhos imediatos para o negócio</h2>
+      <ul>
+        <li><strong>Stock atualizado em tempo real:</strong> evita vender produtos em falta ou acumular mercadoria parada.</li>
+        <li><strong>Faturação rápida e padronizada:</strong> recibos e faturas profissionais em segundos.</li>
+        <li><strong>Relatórios claros:</strong> acompanhe vendas diárias, produtos mais rentáveis e contas a receber.</li>
+      </ul>
+      <p>Conheça as soluções de sistemas e software empresarial da WEHOSTHERE para digitalizar a sua empresa com suporte local.</p>
+    `.trim(),
+    seo: {
+      metaTitle: 'Sistemas de gestão ERP e POS em Moçambique | WEHOSTHERE',
+      metaDescription:
+        'Entenda como um sistema ERP/POS centraliza vendas, stock e faturação para fazer a sua empresa crescer com controlo.',
+      keywords: ['sistema erp moçambique', 'pos vendas', 'software gestão empresarial'],
+    },
+  },
+  {
+    dayOffset: 10,
+    title: '7 erros que fazem um website perder credibilidade - e como corrigi-los hoje',
+    slug: '7-erros-fazem-website-perder-credibilidade',
+    excerpt:
+      'Links quebrados, falta de HTTPS, layout desajustado no telemóvel e contactos escondidos afastam clientes silenciosamente. Veja o checklist de correção.',
+    category: 'news',
+    tags: ['websites', 'credibilidade', 'ux', 'boas práticas'],
+    featured: false,
+    coverImage: '/blog/news-20-erros-sites-empresariais.jpg',
+    content: `
+      <p>O seu website trabalha para a sua empresa 24 horas por dia - mas se transmitir descuido, o visitante sai em segundos sem sequer mandar mensagem.</p>
+      <h2>Os 7 erros mais comuns</h2>
+      <ol>
+        <li><strong>Aviso de "Não seguro" (sem SSL):</strong> ative o HTTPS imediatamente.</li>
+        <li><strong>Site desalinhado no telemóvel:</strong> teste em ecrãs pequenos e ajuste botões e textos.</li>
+        <li><strong>Contactos difíceis de encontrar:</strong> deixe WhatsApp, telefone e e-mail corporativo visíveis.</li>
+        <li><strong>Imagens pesadas ou borradas:</strong> use fotos nítidas e otimizadas.</li>
+        <li><strong>Textos genéricos sem oferta clara:</strong> diga exatamente o que resolve para o cliente.</li>
+        <li><strong>Páginas lentas:</strong> invista em hospedagem confiável e cache adequado.</li>
+        <li><strong>Conteúdo desatualizado:</strong> mantenha serviços, preços e novidades em dia.</li>
+      </ol>
+      <p>Quer renovar o website da sua empresa para 2027? Fale com a equipa WEHOSTHERE e transforme visitas em clientes.</p>
+    `.trim(),
+    seo: {
+      metaTitle: '7 erros que fazem um website perder credibilidade | WEHOSTHERE',
+      metaDescription:
+        'Identifique e corrija os 7 erros mais comuns que afastam clientes do website da sua empresa.',
+      keywords: ['erros website', 'credibilidade online', 'criar site profissional'],
+    },
+  },
+];

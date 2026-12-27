@@ -26,12 +26,12 @@ export default function AdminBlogPage() {
   const [statusDropdown, setStatusDropdown] = useState<string | null>(null);
   const [isSeedingNews, setIsSeedingNews] = useState(false);
 
-  const handleSeedScheduledNews = async () => {
-    if (
-      !confirm(
-        'Isto vai agendar automaticamente 10 notícias (1 por dia nos próximos 10 dias, às 09:00 de Maputo). Artigos já existentes não são duplicados. Continuar?'
-      )
-    ) {
+  const handleSeedScheduledNews = async (action: 'seed_scheduled_10' | 'seed_scheduled_next_10' = 'seed_scheduled_10') => {
+    const confirmMsg =
+      action === 'seed_scheduled_next_10'
+        ? 'Isto vai agendar automaticamente mais 10 notícias (1 por dia, às 09:00 de Maputo) a partir da última data agendada. Artigos já existentes não são duplicados. Continuar?'
+        : 'Isto vai agendar automaticamente 10 notícias (1 por dia nos próximos 10 dias, às 09:00 de Maputo). Artigos já existentes não são duplicados. Continuar?';
+    if (!confirm(confirmMsg)) {
       return;
     }
     setIsSeedingNews(true);
@@ -39,12 +39,12 @@ export default function AdminBlogPage() {
       const response = await fetch('/api/admin/blog/posts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'seed_scheduled_10' }),
+        body: JSON.stringify({ action }),
       });
       const data = await response.json();
       if (data.success) {
         alert(
-          `Pronto! ${data.created} notícia(s) agendada(s) para os próximos 10 dias (${data.skipped} já existiam). Cada uma aparece automaticamente no blog na sua data.`
+          `Pronto! ${data.created} notícia(s) agendada(s) (${data.skipped} já existiam). Cada uma aparece automaticamente no blog na sua data.`
         );
         fetchPosts();
       } else {
@@ -187,11 +187,20 @@ export default function AdminBlogPage() {
               <button
                 type="button"
                 disabled={isSeedingNews}
-                onClick={handleSeedScheduledNews}
+                onClick={() => handleSeedScheduledNews('seed_scheduled_10')}
                 className="inline-flex items-center justify-center gap-2 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
               >
                 <Calendar size={14} />
                 <span>{isSeedingNews ? 'A agendar...' : 'Agendar 10 Notícias (10 dias)'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={isSeedingNews}
+                onClick={() => handleSeedScheduledNews('seed_scheduled_next_10')}
+                className="inline-flex items-center justify-center gap-2 px-3 py-2 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+              >
+                <Calendar size={14} />
+                <span>{isSeedingNews ? 'A agendar...' : 'Agendar +10 Notícias (Continuação)'}</span>
               </button>
               <Link
                 href="/admin/blog/analytics"
