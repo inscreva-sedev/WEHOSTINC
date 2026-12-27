@@ -253,7 +253,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   const [directCompany, setDirectCompany] = useState('');
   const [directReference, setDirectReference] = useState('');
   const [emailLayout, setEmailLayout] = useState<'marketing' | 'formal'>('marketing');
-  const [emailProvider, setEmailProvider] = useState<'auto' | 'resend' | 'migadu'>('auto');
+  const [emailProvider, setEmailProvider] = useState<'auto' | 'resend' | 'migadu' | 'sendgrid'>('auto');
   const [providerLimitAlert, setProviderLimitAlert] = useState<string | null>(null);
   const [lastDirectSentBanner, setLastDirectSentBanner] = useState<string | null>(null);
   const [isUploadingPdf, setIsUploadingPdf] = useState(false);
@@ -1455,7 +1455,13 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
     }
   };
 
-  const handleRetryFailedCampaign = (camp: MarketingCampaignRecord) => {
+  const isLimitErrorText = (msg?: string) =>
+    Boolean(msg && /limit|quota|exceeded|550 5\.7\.1|outgoing limits|daily/i.test(msg));
+
+  const handleRetryFailedCampaign = (
+    camp: MarketingCampaignRecord,
+    overrideProvider?: 'auto' | 'migadu' | 'sendgrid'
+  ) => {
     const failedEmails = new Set((camp.failedDetails || []).map((f) => f.email.toLowerCase()));
     const matchingIds = leads
       .filter((l) => failedEmails.has(l.email.toLowerCase()) && l.status !== 'opt_out')
@@ -1466,15 +1472,20 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       return;
     }
 
+    const nextProvider =
+      overrideProvider || (emailProvider === 'resend' ? 'auto' : emailProvider);
     setRetryingCampaignId(camp._id);
     setSendMode('campaign');
-    setEmailProvider((prev) => (prev === 'resend' ? 'auto' : prev));
+    setEmailProvider(nextProvider);
     setSelectedIds(matchingIds);
     setAudienceMode('force_resend');
     setCampaignName(camp.name);
     setSubView('campaign');
     onToast({
-      message: `${matchingIds.length} contacto(s) falhado(s) selecionados para reenvio (fallback Migadu ativo).`,
+      message:
+        nextProvider === 'sendgrid'
+          ? `${matchingIds.length} contacto(s) falhado(s) selecionados para reenvio via SendGrid.`
+          : `${matchingIds.length} contacto(s) falhado(s) selecionados para reenvio (fallback Migadu ativo).`,
       type: 'success',
     });
   };
@@ -1574,6 +1585,11 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
         totalSent += s.sent || 0;
         totalFailed += s.failed || 0;
         totalSkipped += s.skipped || 0;
+        if (s.limitReached) {
+          setProviderLimitAlert(
+            'Limite de envio atingido nos servidores atuais. Pode mudar para SendGrid ou Migadu SMTP para continuar.'
+          );
+        }
         const processedNow = Math.min(initialProcessed + start + batch.length, total);
 
         setSendProgress({
@@ -3074,7 +3090,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                 <select
                   value={emailProvider}
                   onChange={(e) => {
-                    setEmailProvider(e.target.value as 'auto' | 'resend' | 'migadu');
+                    setEmailProvider(e.target.value as 'auto' | 'resend' | 'migadu' | 'sendgrid');
                     setProviderLimitAlert(null);
                   }}
                   className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-900"
@@ -3082,6 +3098,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                   <option value="auto">Automático (Resend → Migadu)</option>
                   <option value="resend">Apenas Resend</option>
                   <option value="migadu">Migadu SMTP (Directo)</option>
+                  <option value="sendgrid">SendGrid</option>
                 </select>
               </div>
               <div>
@@ -3478,24 +3495,40 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                 <div className="flex items-start gap-2.5 text-xs text-amber-900">
                   <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                   <div>
-                    <div className="font-bold">Limite diário da Resend atingido</div>
+                    <div className="font-bold">Limite de envio atingido</div>
                     <div className="text-amber-800 mt-0.5">{providerLimitAlert}</div>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmailProvider('migadu');
-                    setProviderLimitAlert(null);
-                    onToast({
-                      message: 'Servidor alterado para Migadu SMTP (Directo). Pode enviar agora!',
-                      type: 'success',
-                    });
-                  }}
-                  className="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 cursor-pointer"
-                >
-                  Mudar para Migadu SMTP
-                </button>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEmailProvider('sendgrid');
+                      setProviderLimitAlert(null);
+                      onToast({
+                        message: 'Servidor alterado para SendGrid. Pode enviar agora!',
+                        type: 'success',
+                      });
+                    }}
+                    className="px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shrink-0 cursor-pointer"
+                  >
+                    Enviar com SendGrid
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEmailProvider('migadu');
+                      setProviderLimitAlert(null);
+                      onToast({
+                        message: 'Servidor alterado para Migadu SMTP (Directo). Pode enviar agora!',
+                        type: 'success',
+                      });
+                    }}
+                    className="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 cursor-pointer"
+                  >
+                    Mudar para Migadu SMTP
+                  </button>
+                </div>
               </div>
             )}
 
@@ -3750,6 +3783,11 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                               Via Migadu SMTP
                             </span>
                           )}
+                          {camp.providersUsed.includes('sendgrid') && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 font-bold border border-sky-200">
+                              Via SendGrid
+                            </span>
+                          )}
                         </>
                       )}
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">
@@ -3805,14 +3843,26 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                         </button>
                       )}
                       {camp.failedDetails && camp.failedDetails.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => handleRetryFailedCampaign(camp)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#3e6ae1] hover:bg-[#3457c0] text-white font-medium cursor-pointer"
-                        >
-                          <RefreshCw className="w-3 h-3" />
-                          Reenviar falhas ({camp.failedDetails.length})
-                        </button>
+                        <>
+                          {camp.failedDetails.some((f) => isLimitErrorText(f.error)) && (
+                            <button
+                              type="button"
+                              onClick={() => handleRetryFailedCampaign(camp, 'sendgrid')}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-sky-600 hover:bg-sky-700 text-white font-medium cursor-pointer"
+                            >
+                              <Send className="w-3 h-3" />
+                              Reenviar com SendGrid ({camp.failedDetails.length})
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleRetryFailedCampaign(camp)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#3e6ae1] hover:bg-[#3457c0] text-white font-medium cursor-pointer"
+                          >
+                            <RefreshCw className="w-3 h-3" />
+                            Reenviar falhas ({camp.failedDetails.length})
+                          </button>
+                        </>
                       )}
                     </div>
                   </div>

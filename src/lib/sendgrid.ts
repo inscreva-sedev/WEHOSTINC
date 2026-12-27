@@ -11,7 +11,7 @@ export const WEHOSTHERE_EMAIL_BANNER =
 export const WEHOSTHERE_MESH_HEADER_BG =
   'background-color:#ffffff;border-bottom:1px solid #e5e7eb;';
 
-export type EmailSendProvider = 'auto' | 'resend' | 'migadu';
+export type EmailSendProvider = 'auto' | 'resend' | 'migadu' | 'sendgrid';
 
 export interface SendEmailOptions {
   to: string;
@@ -121,14 +121,92 @@ async function sendViaMigaduSmtp(
   }
 }
 
+async function sendViaSendGrid(
+  opts: SendEmailOptions
+): Promise<{ success: boolean; error?: string; limitReached?: boolean }> {
+  const apiKey = (process.env.SENDGRID_API_KEY || '').trim();
+  if (!apiKey) {
+    return {
+      success: false,
+      error: 'SendGrid indisponível: configure SENDGRID_API_KEY nas variáveis de ambiente.',
+    };
+  }
+
+  const fromEmail = (process.env.SENDGRID_FROM_EMAIL || opts.fromEmail || DEFAULT_FROM).trim();
+  const fromName = opts.fromName || DEFAULT_FROM_NAME;
+  const bodyHtml = opts.html || (opts.text ? opts.text.replace(/\n/g, '<br>') : '<p></p>');
+  const bodyText = opts.text || '';
+
+  const content: { type: string; value: string }[] = [];
+  if (bodyText) {
+    content.push({ type: 'text/plain', value: bodyText });
+  }
+  content.push({ type: 'text/html', value: bodyHtml });
+
+  const payload: Record<string, any> = {
+    personalizations: [{ to: [{ email: opts.to }] }],
+    from: { email: fromEmail, name: fromName },
+    subject: opts.subject,
+    content,
+  };
+
+  if (opts.replyTo) {
+    payload.reply_to = { email: opts.replyTo };
+  }
+  if (opts.headers && Object.keys(opts.headers).length > 0) {
+    payload.headers = opts.headers;
+  }
+  if (opts.attachments && opts.attachments.length > 0) {
+    payload.attachments = opts.attachments.map((att) => ({
+      content: att.content,
+      filename: att.filename,
+      type: att.filename.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'application/octet-stream',
+      disposition: 'attachment',
+    }));
+  }
+
+  try {
+    const response = await fetch('https://api.sendgrid.com/v3/mail/send', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      const errData = await response.json().catch(() => null);
+      const errMsg =
+        errData?.errors?.map((e: any) => e.message).filter(Boolean).join('; ') ||
+        `Erro HTTP ${response.status} ao enviar via SendGrid`;
+      const isLimit = isResendFallbackTrigger(response.status, errMsg);
+      console.error('[SendGrid] Erro API SendGrid:', errMsg);
+      return { success: false, error: `SendGrid: ${errMsg}`, limitReached: isLimit };
+    }
+
+    console.log(`[SendGrid] E-mail enviado para: ${opts.to}`);
+    return { success: true };
+  } catch (err: unknown) {
+    const errMsg = err instanceof Error ? err.message : String(err);
+    console.error('[SendGrid] Erro:', errMsg);
+    return { success: false, error: `Falha no SendGrid: ${errMsg}` };
+  }
+}
+
 /**
  * Envia um e-mail via Resend API com fallback automático para Migadu SMTP
  * quando a Resend atingir limite/quota ou estiver indisponível.
  */
 export async function sendEmail(
   opts: SendEmailOptions
-): Promise<{ success: boolean; error?: string; provider?: 'resend' | 'migadu'; limitReached?: boolean }> {
+): Promise<{ success: boolean; error?: string; provider?: 'resend' | 'migadu' | 'sendgrid'; limitReached?: boolean }> {
   const mode: EmailSendProvider = opts.preferredProvider || 'auto';
+
+  if (mode === 'sendgrid') {
+    const sgRes = await sendViaSendGrid(opts);
+    return sgRes.success ? { ...sgRes, provider: 'sendgrid' } : sgRes;
+  }
 
   if (mode === 'migadu') {
     const migaduRes = await sendViaMigaduSmtp(opts);

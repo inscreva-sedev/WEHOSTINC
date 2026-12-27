@@ -22,6 +22,9 @@ import {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+const resolvePreferredProvider = (p: unknown) =>
+  p === 'migadu' || p === 'resend' || p === 'sendgrid' ? p : 'auto';
+
 async function loadPdfAttachments(
   filenames: unknown
 ): Promise<{ filename: string; content: string }[]> {
@@ -68,6 +71,7 @@ export async function GET(req: Request) {
       totalSent: 0,
       resend: 0,
       migadu: 0,
+      sendgrid: 0,
       mixed: 0,
       unknown: 0,
       campaignsToday: 0,
@@ -83,12 +87,14 @@ export async function GET(req: Request) {
       todayStats.totalSent += count;
 
       const providers: string[] = Array.isArray(camp.providersUsed) ? camp.providersUsed : [];
-      if (providers.includes('resend') && providers.includes('migadu')) {
+      if (providers.length > 1) {
         todayStats.mixed += count;
       } else if (providers.includes('resend')) {
         todayStats.resend += count;
       } else if (providers.includes('migadu')) {
         todayStats.migadu += count;
+      } else if (providers.includes('sendgrid')) {
+        todayStats.sendgrid += count;
       } else {
         todayStats.unknown += count;
       }
@@ -192,7 +198,7 @@ export async function POST(req: Request) {
         text: `${renderedBody}${whatsappUrl ? `\n\nWhatsApp: ${whatsappUrl}` : ''}\n\n---\nPara não receber mais contactos: ${unsubscribeUrl}`,
         html,
         attachments: loadedAttachments,
-        preferredProvider: emailProvider === 'migadu' || emailProvider === 'resend' ? emailProvider : 'auto',
+        preferredProvider: resolvePreferredProvider(emailProvider),
         headers: {
           'List-Unsubscribe': `<${unsubscribeUrl}>`,
           'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
@@ -414,6 +420,7 @@ export async function POST(req: Request) {
           : mktSettings.whatsappButtonEnabled;
       let sentCount = 0;
       let failedCount = 0;
+      let limitReachedCount = 0;
       const sentLeadEmails: string[] = [];
       const providersUsedSet = new Set<string>();
       const failedDetails: { email: string; error: string }[] = [];
@@ -446,7 +453,7 @@ export async function POST(req: Request) {
           text: `${renderedBody}${whatsappUrl ? `\n\nWhatsApp: ${whatsappUrl}` : ''}\n\n---\nPara não receber mais contactos comerciais: ${unsubscribeUrl}`,
           html,
           attachments: loadedAttachments,
-          preferredProvider: emailProvider === 'migadu' || emailProvider === 'resend' ? emailProvider : 'auto',
+          preferredProvider: resolvePreferredProvider(emailProvider),
           headers: {
             'List-Unsubscribe': `<${unsubscribeUrl}>`,
             'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
@@ -485,6 +492,12 @@ export async function POST(req: Request) {
         } else {
           failedCount++;
           const errorMessage = res.error || 'Erro desconhecido no envio';
+          if (
+            res.limitReached ||
+            /limit|quota|exceeded|550 5\.7\.1|outgoing limits|daily/i.test(errorMessage)
+          ) {
+            limitReachedCount++;
+          }
           failedDetails.push({ email: lead.email, error: errorMessage });
 
           await CommunicationLog.create({
@@ -602,6 +615,7 @@ export async function POST(req: Request) {
           sent: sentCount,
           failed: failedCount,
           skipped: skippedCount,
+          limitReached: limitReachedCount > 0,
         },
       });
     }
@@ -696,7 +710,7 @@ export async function POST(req: Request) {
           : `${renderedBody}${whatsappUrl ? `\n\nWhatsApp: ${whatsappUrl}` : ''}\n\n---\nPara não receber mais contactos comerciais: ${unsubscribeUrl}`,
         html,
         attachments: loadedAttachments,
-        preferredProvider: emailProvider === 'migadu' || emailProvider === 'resend' ? emailProvider : 'auto',
+        preferredProvider: resolvePreferredProvider(emailProvider),
         headers: isFormal
           ? undefined
           : {
@@ -790,7 +804,13 @@ export async function POST(req: Request) {
       return NextResponse.json({
         success: true,
         provider: res.provider,
-        message: `Proposta enviada com sucesso para ${cleanEmail} (via ${res.provider === 'migadu' ? 'Migadu SMTP' : 'Resend'})!`,
+        message: `Proposta enviada com sucesso para ${cleanEmail} (via ${
+          res.provider === 'migadu'
+            ? 'Migadu SMTP'
+            : res.provider === 'sendgrid'
+            ? 'SendGrid'
+            : 'Resend'
+        })!`,
         campaign,
       });
     }
