@@ -250,6 +250,18 @@ export async function POST(req: NextRequest) {
       }
     );
 
+    try {
+      const { sendPushToAdmins } = await import('@/lib/pushService');
+      await sendPushToAdmins({
+        title: '🛡️ Pagamento VPay',
+        message: `${customerName} (${customerPhone || customerEmail}) iniciou checkout VPay de ${pricing.totalMzn.toLocaleString('pt-MZ')} MT para "${pricing.serviceName}".`,
+        url: '/admin?tab=orders',
+        tag: `vpay-checkout-${orderId}`,
+      });
+    } catch (pushErr) {
+      console.warn('[VPAY CHECKOUT] Falha não impeditiva ao disparar push:', pushErr);
+    }
+
     return NextResponse.json({
       success: true,
       orderId,

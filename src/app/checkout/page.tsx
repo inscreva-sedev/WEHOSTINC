@@ -532,6 +532,30 @@ function CheckoutContent() {
     }
   }, [domainParam, grandTotal, isAffiliateVerification, isCoursePayment, selectedPlan?.id, siteTypeName, durationMonths]);
 
+  // Notificar admin com contacto do cliente quando avança para o Passo 2 (Pagamento)
+  useEffect(() => {
+    if (checkoutStep !== 2 || typeof window === 'undefined') return;
+    const itemName = selectedPlan?.name || (domainParam ? `Domínio ${domainParam}` : 'Serviço WEHOSTHERE');
+    const step2Key = `wh_step2_notif_${selectedPlan?.id || 'custom'}_${domainParam || 'no_domain'}`;
+    if (sessionStorage.getItem(step2Key)) return;
+    sessionStorage.setItem(step2Key, '1');
+    const fullPhone = whatsapp ? `${ddi || '+258'} ${whatsapp}`.trim() : undefined;
+    fetch(apiEndpoint('/api/notifications/cart-event'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        stage: 'checkout_step2',
+        productId: selectedPlan?.id,
+        productName: itemName,
+        domain: domainParam || undefined,
+        value: grandTotal,
+        customerName: name || undefined,
+        customerEmail: email || undefined,
+        customerPhone: fullPhone,
+      }),
+    }).catch(() => {});
+  }, [checkoutStep, selectedPlan?.id, selectedPlan?.name, domainParam, grandTotal, name, email, whatsapp, ddi]);
+
   // Carregar dados de encomenda existente se continuePayment estiver presente
   useEffect(() => {
     if (continuePaymentParam) {

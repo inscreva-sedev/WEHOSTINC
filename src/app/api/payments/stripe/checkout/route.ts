@@ -96,6 +96,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    try {
+      const { sendPushToAdmins } = await import('@/lib/pushService');
+      await sendPushToAdmins({
+        title: '💳 Pagamento Cartão (Stripe)',
+        message: `${customerEmail || 'Um cliente'} iniciou pagamento com cartão de ${amountMzn.toLocaleString('pt-MZ')} MT para "${serviceName}" (Ref: ${orderReference}).`,
+        url: '/admin?tab=orders',
+        tag: `stripe-checkout-${orderReference}`,
+      });
+    } catch (pushErr) {
+      console.warn('[Stripe Checkout] Falha não impeditiva ao disparar push:', pushErr);
+    }
+
     return NextResponse.json({
       success: true,
       sessionId: data.id,

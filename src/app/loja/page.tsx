@@ -488,6 +488,33 @@ export default function LojaPage() {
     });
   }, [showCheckoutModal]);
 
+  const notifiedLojaStep4Ref = useRef(false);
+  useEffect(() => {
+    if (!showCheckoutModal) {
+      notifiedLojaStep4Ref.current = false;
+      return;
+    }
+    if (checkoutStep !== 4 || notifiedLojaStep4Ref.current || cart.length === 0) return;
+    notifiedLojaStep4Ref.current = true;
+    const firstName = cart[0].product.name;
+    const summaryName =
+      cart.length === 1
+        ? firstName
+        : `Loja (${cart.length} itens: ${firstName}...)`;
+    fetch(apiEndpoint('/api/notifications/cart-event'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        stage: 'checkout_step2',
+        productName: summaryName,
+        value: cartTotal,
+        customerName: customerName || undefined,
+        customerEmail: customerEmail || undefined,
+        customerPhone: customerPhone || undefined,
+      }),
+    }).catch(() => {});
+  }, [showCheckoutModal, checkoutStep, cart, cartTotal, customerName, customerEmail, customerPhone]);
+
   const updateCartQty = (productId: string, delta: number) => {
     setCart((prev) =>
       prev
