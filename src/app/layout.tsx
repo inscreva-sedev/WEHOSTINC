@@ -173,6 +173,8 @@ export default function RootLayout({
                 "height": 60
               },
               "description": "WEHOSTHERE é o principal provedor de hospedagem web, registo de domínios e serviços digitais de Moçambique. Oferecemos hosting partilhado, VPS, email corporativo, construtor de sites com IA e soluções de e-commerce para empresas em Moçambique, África e no mundo.",
+              "email": "suporte@wehosthere.com",
+              "telephone": "+258-84-438-4702",
               "foundingDate": "2026",
               "foundingLocation": {
                 "@type": "Place",
@@ -180,6 +182,8 @@ export default function RootLayout({
               },
               "address": {
                 "@type": "PostalAddress",
+                "streetAddress": "Av. 24 de Julho, Maputo",
+                "postalCode": "1100",
                 "addressCountry": "MZ",
                 "addressLocality": "Maputo",
                 "addressRegion": "Maputo"
@@ -190,8 +194,7 @@ export default function RootLayout({
                   "telephone": "+258-84-438-4702",
                   "contactType": "customer support",
                   "availableLanguage": ["Portuguese", "English"],
-                  "areaServed": ["MZ", "AO", "PT", "BR", "Worldwide"],
-                  "hoursAvailable": "Mo-Su 00:00-24:00"
+                  "areaServed": ["MZ", "AO", "PT", "BR", "Worldwide"]
                 },
                 {
                   "@type": "ContactPoint",
