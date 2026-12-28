@@ -260,11 +260,10 @@ export default function RootLayout({
                   {
                     "@type": "Offer",
                     "itemOffered": {
-                      "@type": "SoftwareApplication",
+                      "@type": "Service",
                       "name": "AI Website Builder",
                       "url": "https://www.wehosthere.com/ai-website-builder",
-                      "description": "Construtor de sites com inteligência artificial - cria um site profissional em minutos",
-                      "applicationCategory": "WebApplication"
+                      "description": "Construtor de sites com inteligência artificial - cria um site profissional em minutos"
                     }
                   },
                   {
