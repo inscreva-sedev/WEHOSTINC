@@ -55,6 +55,19 @@ export default function InvoicePaymentModal({
 }: InvoicePaymentModalProps) {
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<PaymentTab>('mpesa');
+  const [enabledMethods, setEnabledMethods] = useState<{
+    mpesa: boolean;
+    emola: boolean;
+    card: boolean;
+    bank_transfer: boolean;
+    vpay: boolean;
+  }>({
+    mpesa: true,
+    emola: false,
+    card: true,
+    bank_transfer: true,
+    vpay: true,
+  });
 
   // M-Pesa / eMola State
   const [phone, setPhone] = useState(invoice?.customerPhone?.replace(/\D/g, '') || '');
@@ -71,7 +84,35 @@ export default function InvoicePaymentModal({
 
   useEffect(() => {
     setMounted(true);
+    let active = true;
+    fetch(apiEndpoint('/api/payments/methods'), { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.methods) {
+          setEnabledMethods(data.methods);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
+
+  useEffect(() => {
+    const tabToKey: Record<PaymentTab, keyof typeof enabledMethods> = {
+      mpesa: 'mpesa',
+      emola: 'emola',
+      bank: 'bank_transfer',
+      vpay: 'vpay',
+      card: 'card',
+    };
+    if (enabledMethods[tabToKey[activeTab]]) return;
+    const order: PaymentTab[] = ['mpesa', 'vpay', 'card', 'bank', 'emola'];
+    const fallback = order.find((t) => enabledMethods[tabToKey[t]]);
+    if (fallback) {
+      setActiveTab(fallback);
+    }
+  }, [enabledMethods, activeTab]);
 
   // Bloqueia scroll da página enquanto o modal está aberto
   useEffect(() => {
@@ -360,13 +401,24 @@ export default function InvoicePaymentModal({
 
   const theme = cardThemeMap[activeTab];
 
-  const tabs: { id: PaymentTab; label: string; logoSrc?: string }[] = [
-    { id: 'mpesa', label: 'M-Pesa', logoSrc: '/pagamentos/Mpesa.jpg' },
-    { id: 'emola', label: 'eMola', logoSrc: '/pagamentos/Emola.png' },
-    { id: 'bank', label: 'BIM' },
-    { id: 'vpay', label: 'VPay' },
-    { id: 'card', label: 'Cartão', logoSrc: '/pagamentos/Cartao.jpg' },
+  const allTabs: { id: PaymentTab; key: keyof typeof enabledMethods; label: string; logoSrc?: string }[] = [
+    { id: 'mpesa', key: 'mpesa', label: 'M-Pesa', logoSrc: '/pagamentos/Mpesa.jpg' },
+    { id: 'emola', key: 'emola', label: 'eMola', logoSrc: '/pagamentos/Emola.png' },
+    { id: 'bank', key: 'bank_transfer', label: 'BIM' },
+    { id: 'vpay', key: 'vpay', label: 'VPay' },
+    { id: 'card', key: 'card', label: 'Cartão', logoSrc: '/pagamentos/Cartao.jpg' },
   ];
+  const tabs = allTabs.filter((t) => enabledMethods[t.key]);
+  const tabsGridColsClass =
+    tabs.length <= 1
+      ? 'grid-cols-1'
+      : tabs.length === 2
+      ? 'grid-cols-2'
+      : tabs.length === 3
+      ? 'grid-cols-3'
+      : tabs.length === 4
+      ? 'grid-cols-4'
+      : 'grid-cols-5';
 
   const modalContent = (
     <div
@@ -491,7 +543,7 @@ export default function InvoicePaymentModal({
           </div>
 
           {/* Sleek Single-Row Method Switcher */}
-          <div className="grid grid-cols-5 gap-1 bg-slate-100 p-1 rounded-2xl">
+          <div className={`grid ${tabsGridColsClass} gap-1 bg-slate-100 p-1 rounded-2xl`}>
             {tabs.map((tab) => {
               const isActive = activeTab === tab.id;
               return (

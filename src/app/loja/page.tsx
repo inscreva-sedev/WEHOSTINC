@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
+import { apiEndpoint } from '@/lib/siteConfig';
 import {
   ShoppingBag,
   ShoppingCart,
@@ -153,7 +154,48 @@ export default function LojaPage() {
   const [paymentMethod, setPaymentMethod] = useState<
     'vpay' | 'card' | 'mpesa' | 'emola' | 'bank_transfer' | 'cash_on_delivery'
   >('mpesa');
+  const [enabledMethods, setEnabledMethods] = useState<{
+    mpesa: boolean;
+    emola: boolean;
+    card: boolean;
+    bank_transfer: boolean;
+    vpay: boolean;
+  }>({
+    mpesa: true,
+    emola: false,
+    card: true,
+    bank_transfer: true,
+    vpay: true,
+  });
   const [mpesaNumber, setMpesaNumber] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    fetch(apiEndpoint('/api/payments/methods'), { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.methods) {
+          setEnabledMethods(data.methods);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (paymentMethod === 'cash_on_delivery' || enabledMethods[paymentMethod]) return;
+    const order: Array<'mpesa' | 'vpay' | 'card' | 'bank_transfer' | 'emola'> = [
+      'mpesa',
+      'vpay',
+      'card',
+      'bank_transfer',
+      'emola',
+    ];
+    const fallback = order.find((m) => enabledMethods[m]);
+    setPaymentMethod(fallback || 'cash_on_delivery');
+  }, [enabledMethods, paymentMethod]);
 
   // Modal Acompanhar Encomenda
   const [showTrackModal, setShowTrackModal] = useState(false);
@@ -538,6 +580,14 @@ export default function LojaPage() {
       return;
     }
 
+    if (paymentMethod !== 'cash_on_delivery' && !enabledMethods[paymentMethod]) {
+      setToast({
+        type: 'error',
+        message: 'Este método de pagamento está temporariamente desativado. Escolha outra opção disponível.',
+      });
+      return;
+    }
+
     if (paymentMethod === 'mpesa') {
       const phoneClean = (mpesaNumber || customerPhone).replace(/\D/g, '');
       if (phoneClean.length < 9) {
@@ -659,7 +709,15 @@ export default function LojaPage() {
       }
 
       // 2C. M-Pesa Direto (Push USSD via Kivora C2B)
-      if (paymentMethod === 'mpesa') {
+      if (paymentMethod !== 'cash_on_delivery' && !enabledMethods[paymentMethod]) {
+      setToast({
+        type: 'error',
+        message: 'Este método de pagamento está temporariamente desativado. Escolha outra opção disponível.',
+      });
+      return;
+    }
+
+    if (paymentMethod === 'mpesa') {
         const msisdn = (mpesaNumber || customerPhone).trim();
         const mpesaRes = await fetch('/api/payments/mpesa/c2b', {
           method: 'POST',
@@ -1824,7 +1882,13 @@ export default function LojaPage() {
                             { id: 'vpay', label: 'VPay', sub: 'M-Pesa / e-Mola / Cartão' },
                             { id: 'bank_transfer', label: 'Transferência', sub: 'Banco / Comprovativo' },
                             { id: 'cash_on_delivery', label: 'Na Entrega', sub: 'Maputo / Matola' },
-                          ].map((m) => (
+                          ]
+                            .filter(
+                              (m) =>
+                                m.id === 'cash_on_delivery' ||
+                                enabledMethods[m.id as 'mpesa' | 'emola' | 'card' | 'vpay' | 'bank_transfer']
+                            )
+                            .map((m) => (
                             <button
                               key={m.id}
                               type="button"
