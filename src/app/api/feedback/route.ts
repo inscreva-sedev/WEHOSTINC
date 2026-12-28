@@ -61,6 +61,19 @@ export async function POST(req: Request) {
       console.warn('[API FEEDBACK] Erro ao criar notificação de admin:', notifErr);
     }
 
+    // Notificar admin por Push (não bloqueante)
+    try {
+      const { sendPushToAdmins } = await import('@/lib/pushService');
+      await sendPushToAdmins({
+        title: `⭐ Novo Feedback (${rating}/5)`,
+        message: `${name}: "${comment.slice(0, 90)}${comment.length > 90 ? '...' : ''}"`,
+        url: '/admin?tab=feedbacks',
+        tag: `feedback-${Date.now()}`,
+      });
+    } catch (pushErr) {
+      console.warn('[API FEEDBACK] Erro ao enviar push ao admin:', pushErr);
+    }
+
     // Notificar admin por e-mail (não bloqueante)
     try {
       const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || 'info@wehosthere.com';

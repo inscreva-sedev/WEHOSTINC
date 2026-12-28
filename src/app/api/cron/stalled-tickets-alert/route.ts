@@ -57,6 +57,19 @@ export async function GET(req: Request) {
       link: '/admin?tab=tickets'
     });
 
+    // Notificação Push para admins
+    try {
+      const { sendPushToAdmins } = await import('@/lib/pushService');
+      await sendPushToAdmins({
+        title: `🎫 ${stalledTickets.length} Ticket(s) sem resposta (+24h)`,
+        message: `Há ${stalledTickets.length} ticket(s) de suporte a aguardar resposta há mais de 24 horas.`,
+        url: '/admin?tab=tickets',
+        tag: 'stalled-tickets-alert',
+      });
+    } catch (pushErr) {
+      console.warn('[StalledTicketsAlert] Erro ao disparar push:', pushErr);
+    }
+
     // Construir tabela de tickets para o email
     const ticketRows = stalledTickets.slice(0, 15).map(ticket => {
       const hoursOpen = Math.round((now.getTime() - new Date(ticket.updatedAt || ticket.createdAt).getTime()) / (1000 * 60 * 60));

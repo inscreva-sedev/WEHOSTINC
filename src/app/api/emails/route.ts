@@ -371,7 +371,20 @@ export async function POST(req: NextRequest) {
           link: `/admin/email-domains/${emailData.domain || emailData.email.split('@')[1] || 'abnafrobiznetwork.com'}/mailboxes`
         });
 
-        // 2. Envio de E-mail de Alerta para a Caixa do Admin
+        // 2. Push imediato para admins
+        try {
+          const { sendPushToAdmins } = await import('@/lib/pushService');
+          await sendPushToAdmins({
+            title: `📬 Novo Pedido de E-mail: ${emailData.email}`,
+            message: `${emailData.userEmail || 'Cliente'} solicitou ativação da conta ${emailData.email}.`,
+            url: `/admin/email-domains/${emailData.domain || emailData.email.split('@')[1] || 'abnafrobiznetwork.com'}/mailboxes`,
+            tag: `email-req-${emailData.id || emailData.email}`,
+          });
+        } catch (pushErr) {
+          console.warn('[Emails API] Erro ao disparar push ao admin:', pushErr);
+        }
+
+        // 3. Envio de E-mail de Alerta para a Caixa do Admin
         await dispatchMessage({
           recipientEmail: adminDestEmail,
           recipientName: 'Administrador WEHOSTHERE',

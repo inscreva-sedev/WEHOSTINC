@@ -79,6 +79,18 @@ export async function POST(req: NextRequest) {
       }
 
       try {
+        const { sendPushToAdmins } = await import('@/lib/pushService');
+        await sendPushToAdmins({
+          title: `🚀 Novo Orçamento de Site: ${lead.projectName}`,
+          message: `${lead.userName || 'Cliente'} (${lead.userPhone || lead.userEmail || 'Visitante'}) - ${priceText}.`,
+          url: '/admin/site-quotes',
+          tag: `site-quote-${String(lead._id)}`,
+        });
+      } catch (pushErr) {
+        console.warn('[SiteQuotes] Falha ao enviar push para admin:', pushErr);
+      }
+
+      try {
         // 2. Notificação por e-mail para o Administrador
         const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || 'info@wehosthere.com';
         await sendSiteQuoteAlertEmail(adminEmail, {
