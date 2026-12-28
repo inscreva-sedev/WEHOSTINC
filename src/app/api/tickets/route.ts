@@ -159,6 +159,17 @@ export async function POST(req: Request) {
         } catch (pushErr) {
           console.warn('[Tickets API] Falha não impeditiva ao enviar push (resposta):', pushErr);
         }
+        try {
+          const { sendEmail } = await import('@/lib/sendgrid');
+          const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || process.env.ADMIN_EMAIL || 'info@wehosthere.com';
+          await sendEmail({
+            to: adminEmail,
+            subject: `💬 Resposta no Ticket #${updatedTicket.id}: ${updatedTicket.subject || 'Suporte'}`,
+            text: `Olá Administrador,\n\nO cliente ${updatedTicket.userName || updatedTicket.userEmail || 'Cliente'} (${updatedTicket.userEmail || 'N/A'}) respondeu ao ticket #${updatedTicket.id}:\n\nAssunto: ${updatedTicket.subject || 'Sem assunto'}\nMensagem:\n"${normalizedMessage.message || 'Anexo enviado'}"\n\nResponder no painel:\nhttps://wehosthere.com/admin?tab=tickets`,
+          });
+        } catch (emailErr) {
+          console.warn('[Tickets API] Falha não impeditiva ao enviar e-mail para admin (resposta):', emailErr);
+        }
       } else {
         // Garantir envio para o e-mail de cadastro do cliente na tabela User (e do ticket caso diferente)
         const targetEmails = new Set<string>();
@@ -271,6 +282,19 @@ export async function POST(req: Request) {
         });
       } catch (pushErr) {
         console.warn('[Tickets API] Falha não impeditiva ao enviar push (novo ticket):', pushErr);
+      }
+
+      try {
+        const { sendEmail } = await import('@/lib/sendgrid');
+        const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || process.env.ADMIN_EMAIL || 'info@wehosthere.com';
+        const firstMsg = newTicket.messages?.[0]?.message || '';
+        await sendEmail({
+          to: adminEmail,
+          subject: `🎫 Novo Ticket #${newTicket.id}: ${newTicket.subject || 'Suporte'}`,
+          text: `Olá Administrador,\n\nFoi aberto um novo ticket de suporte:\n\n• Ticket: #${newTicket.id}\n• Cliente: ${newTicket.userName || 'Cliente'} (${newTicket.userEmail || 'N/A'})\n• Categoria: ${newTicket.category}\n• Prioridade: ${newTicket.priority}\n• Assunto: ${newTicket.subject || 'Sem assunto'}${firstMsg ? `\n\nMensagem:\n"${firstMsg}"` : ''}\n\nResponder no painel:\nhttps://wehosthere.com/admin?tab=tickets`,
+        });
+      } catch (emailErr) {
+        console.warn('[Tickets API] Falha não impeditiva ao enviar e-mail para admin (novo ticket):', emailErr);
       }
 
       // Confirmar ao cliente que o ticket foi recebido

@@ -160,6 +160,18 @@ export async function POST(request: NextRequest) {
       console.warn('[Affiliate Register] Falha não impeditiva ao disparar push:', pushErr);
     }
 
+    try {
+      const { sendEmail } = await import('@/lib/sendgrid');
+      const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || process.env.ADMIN_EMAIL || 'info@wehosthere.com';
+      await sendEmail({
+        to: adminEmail,
+        subject: `🤝 Novo Afiliado: ${user.name || user.email} (${affiliateCode})`,
+        text: `Olá Administrador,\n\nUm novo afiliado registou-se na plataforma:\n\n• Nome: ${user.name || 'N/A'}\n• E-mail: ${user.email}\n• Telefone: ${phone || 'N/A'}\n• Código: ${affiliateCode}\n• Link: ${affiliateLink}\n• Data: ${new Date().toLocaleString('pt-MZ')}\n\nGerir afiliados:\nhttps://wehosthere.com/admin/affiliates`,
+      });
+    } catch (emailErr) {
+      console.warn('[Affiliate Register] Falha não impeditiva ao enviar e-mail ao admin:', emailErr);
+    }
+
     // Send welcome email to affiliate
     await dispatchMessage({
       recipientEmail: user.email,

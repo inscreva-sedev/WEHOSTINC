@@ -441,6 +441,18 @@ export async function triggerVpayOrderFulfillment(
       url: '/admin?tab=orders',
       tag: `vpay-paid-${order.id}`,
     });
+
+    try {
+      const { sendEmail } = await import('@/lib/sendgrid');
+      const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || process.env.ADMIN_EMAIL || 'info@wehosthere.com';
+      await sendEmail({
+        to: adminEmail,
+        subject: `💰 Pagamento VPay Confirmado: ${order.amount.toLocaleString('pt-MZ')} MZN (${order.clientName})`,
+        text: `Olá Administrador,\n\nUm pagamento via VPay foi confirmado:\n\n• Pedido: #${order.reference || order.id}\n• Cliente: ${order.clientName} (${order.clientEmail || 'N/A'})\n• Serviço: ${order.serviceName}\n• Valor: ${order.amount.toLocaleString('pt-MZ')} MZN\n• Data: ${new Date().toLocaleString('pt-MZ')}\n\nVer no painel:\nhttps://wehosthere.com/admin?tab=orders`,
+      });
+    } catch (emailErr) {
+      console.warn('[VPAY FULFILLMENT] Falha não impeditiva ao enviar e-mail ao admin:', emailErr);
+    }
   } catch (notifErr) {
     console.warn('[VPAY FULFILLMENT] Aviso ao notificar confirmação:', notifErr);
   }

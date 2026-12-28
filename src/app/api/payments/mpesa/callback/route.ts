@@ -121,6 +121,18 @@ export async function POST(req: Request) {
         console.warn('[M-Pesa Callback] Falha não impeditiva ao enviar push:', pushErr);
       }
 
+      try {
+        const { sendEmail } = await import('@/lib/sendgrid');
+        const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || process.env.ADMIN_EMAIL || 'info@wehosthere.com';
+        await sendEmail({
+          to: adminEmail,
+          subject: `💳 Pagamento M-Pesa Confirmado: ${Number(amount).toLocaleString('pt-MZ')} MT (${userName})`,
+          text: `Olá Administrador,\n\nUm pagamento via M-Pesa foi confirmado:\n\n• Referência: ${thirdPartyRef}\n• TxID: ${transactionId}\n• Cliente: ${userName} (${userEmail || msisdn})\n• Valor: ${Number(amount).toLocaleString('pt-MZ')} MT\n• Data: ${new Date().toLocaleString('pt-MZ')}\n\nVer no painel:\nhttps://wehosthere.com/admin?tab=orders`,
+        });
+      } catch (emailErr) {
+        console.warn('[M-Pesa Callback] Falha não impeditiva ao enviar e-mail ao admin:', emailErr);
+      }
+
       // ✉️ Enviar recibo ao cliente por e-mail
       if (userEmail) {
         let pdfBase64 = '';
