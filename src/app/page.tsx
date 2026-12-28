@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import Link from "next/link";
 import Image from "next/image";
-import { Server, Mail, Shield, ShieldCheck, Activity, Smartphone, Zap, Globe, Users, Search, Sparkles, CheckCircle, Facebook, Phone, Linkedin, Star, ArrowRight, Play, Calendar, Eye, Instagram, ChevronLeft, ChevronRight, LayoutTemplate, Code, GraduationCap, Award, BookOpen, CheckCircle2 } from "lucide-react";
+import { Server, Mail, Shield, ShieldCheck, Activity, Smartphone, Zap, Globe, Users, Search, Sparkles, CheckCircle, Facebook, Phone, Linkedin, Star, ArrowRight, Play, Calendar, Eye, Instagram, ChevronLeft, ChevronRight, ChevronDown, LayoutTemplate, Code, GraduationCap, Award, BookOpen, CheckCircle2 } from "lucide-react";
 import { websiteTypes } from '@/lib/data';
 import { useScrollAnimation } from '@/hooks/useScrollAnimation';
 import { useLanguage } from '@/context/LanguageContext';
@@ -39,6 +39,7 @@ export default function Home() {
   const [isMobile, setIsMobile] = useState(false);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [appComingSoonMsg, setAppComingSoonMsg] = useState<string | null>(null);
+  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
   // Alternância dinâmica automática de períodos e cartões de planos (Opção 3 Combo)
   useEffect(() => {
@@ -1268,6 +1269,118 @@ export default function Home() {
             ))}
           </div>
 
+        </div>
+      </section>
+
+      {/* FAQ Curto Focado em Conversão */}
+      <section id="faq" className="py-12 sm:py-16 px-4 bg-white dark:bg-slate-950 border-t border-slate-100 dark:border-slate-800/80">
+        <div className="max-w-3xl mx-auto">
+          <div className="text-center mb-8">
+            <span className="inline-block text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-3 py-1 rounded-full mb-2">
+              {language === 'en' ? 'Quick Answers' : 'Dúvidas Frequentes'}
+            </span>
+            <h2 className="text-xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+              {language === 'en' ? 'Everything you need to start today' : 'Tudo o que precisa saber antes de começar'}
+            </h2>
+          </div>
+
+          <div className="space-y-3">
+            {(language === 'en'
+              ? [
+                  {
+                    q: 'What payment methods are accepted?',
+                    a: 'You can pay via M-Pesa, Visa/Mastercard (Stripe), VPay Mozambique or Bank Transfer with fast confirmation.',
+                  },
+                  {
+                    q: 'How fast is my hosting or domain activated?',
+                    a: 'Hosting plans and domains are activated immediately after payment confirmation, within a maximum of 4 hours for full provisioning.',
+                  },
+                  {
+                    q: 'Do you help migrate my existing website or emails?',
+                    a: 'Yes. Our technical team handles the full migration of your files, databases and corporate emails at no extra cost on annual plans.',
+                  },
+                  {
+                    q: 'Can I use a domain I already own?',
+                    a: 'Yes. You can point your existing domain to our nameservers, register a new one right here, or launch a website with our AI Builder.',
+                  },
+                  {
+                    q: 'How does support work if I need help?',
+                    a: 'You get direct local support in Portuguese and English through your Client Portal (Tickets), 24/7 Virtual Assistant and WhatsApp.',
+                  },
+                ]
+              : [
+                  {
+                    q: 'Quais são os métodos de pagamento disponíveis?',
+                    a: 'Pode pagar por M-Pesa, Cartão Visa/Mastercard (Stripe), VPay Moçambique ou Transferência Bancária com confirmação rápida.',
+                  },
+                  {
+                    q: 'Em quanto tempo a hospedagem ou o domínio fica ativo?',
+                    a: 'Os planos de hospedagem e domínios são ativados de forma imediata após a confirmação do pagamento, no máximo em até 4 horas.',
+                  },
+                  {
+                    q: 'Vocês ajudam a migrar o meu site ou e-mails atuais?',
+                    a: 'Sim. A nossa equipa técnica trata da migração completa dos seus ficheiros, bases de dados e contas de e-mail sem custos adicionais nos planos anuais.',
+                  },
+                  {
+                    q: 'Posso usar um domínio que já tenho noutra empresa?',
+                    a: 'Sim. Basta apontar os DNS (nameservers) do seu domínio atual para os nossos servidores, ou registar um domínio novo diretamente no checkout.',
+                  },
+                  {
+                    q: 'Como funciona o suporte se eu precisar de ajuda?',
+                    a: 'Tem suporte direto em português e inglês pelo Painel de Cliente (Tickets), Assistente Virtual 24/7 e WhatsApp para resolver qualquer questão técnica ou comercial.',
+                  },
+                ]
+            ).map((item, idx) => {
+              const isOpen = openFaqIndex === idx;
+              return (
+                <div
+                  key={idx}
+                  className={`rounded-2xl border transition-colors ${
+                    isOpen
+                      ? 'border-blue-200 dark:border-blue-800 bg-blue-50/40 dark:bg-slate-900'
+                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
+                    aria-expanded={isOpen}
+                    className="w-full px-5 py-4 text-left flex items-center justify-between gap-3 cursor-pointer"
+                  >
+                    <span className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                      {item.q}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 shrink-0 text-slate-500 transition-transform duration-200 ${
+                        isOpen ? 'rotate-180 text-blue-600' : ''
+                      }`}
+                    />
+                  </button>
+                  {isOpen && (
+                    <div className="px-5 pb-4 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                      {item.a}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+            <a
+              href="#planos"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold transition shadow-sm"
+            >
+              <span>{language === 'en' ? 'Choose a Plan' : 'Escolher Plano Agora'}</span>
+              <ArrowRight className="w-4 h-4" />
+            </a>
+            <Link
+              href="/checkout"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs sm:text-sm font-bold transition"
+            >
+              <span>{language === 'en' ? 'Go to Checkout' : 'Ir para o Checkout'}</span>
+            </Link>
+          </div>
         </div>
       </section>
 
