@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { Plus, Edit, Trash2, Eye, Calendar, Tag, Filter, BarChart3, Home, ArrowLeft, ChevronRight, ChevronDown, CheckCircle2 } from 'lucide-react';
+import { Plus, Edit, Trash2, Eye, Calendar, Tag, Filter, BarChart3, Home, ArrowLeft, ChevronRight, ChevronDown, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { SCHEDULED_NEWS_PACK_10, SCHEDULED_NEWS_PACK_10_NEXT } from '@/lib/scheduledNewsPack';
 
 interface BlogPost {
@@ -160,6 +160,8 @@ export default function AdminBlogPage() {
   const pack1Remaining = SCHEDULED_NEWS_PACK_10.filter((item) => !existingSlugs.has(item.slug)).length;
   const pack2Remaining = SCHEDULED_NEWS_PACK_10_NEXT.filter((item) => !existingSlugs.has(item.slug)).length;
   const allPacksScheduled = existingSlugs.size > 0 && pack1Remaining === 0 && pack2Remaining === 0;
+  const scheduledPostsCount = posts.filter((post) => isScheduledPost(post)).length;
+  const showEmptyQueuePrompt = filter === 'all' && posts.length > 0 && scheduledPostsCount === 0;
 
   if (loading) {
     return (
@@ -247,6 +249,27 @@ export default function AdminBlogPage() {
       </div>
 
       <div className="container mx-auto px-3 sm:px-4 py-6 sm:py-8">
+        {showEmptyQueuePrompt && (
+          <div className="mb-4 sm:mb-6 bg-amber-50 border border-amber-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5 text-xs sm:text-sm text-amber-900">
+              <AlertTriangle className="h-4 w-4 sm:h-5 sm:w-5 text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-bold">Todas as notícias agendadas já foram publicadas!</p>
+                <p className="text-amber-800 text-xs mt-0.5">
+                  Não há artigos futuros na fila. Crie ou agende novas notícias para manter o carrossel e o blog ativos.
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/admin/blog/new"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition shrink-0"
+            >
+              <Plus size={14} />
+              <span>Criar / Agendar Notícia</span>
+            </Link>
+          </div>
+        )}
+
         {/* Filters */}
         <div className="bg-white rounded-lg shadow-sm p-4 sm:p-6 mb-4 sm:mb-6">
           <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">

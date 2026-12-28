@@ -89,9 +89,62 @@ export async function GET(request: Request) {
       }
     }
 
+    // Verificar se a fila de notícias agendadas chegou a zero após a publicação de hoje
+    const remainingScheduled = await BlogPost.countDocuments({
+      status: 'published',
+      publishedAt: { $gt: now },
+    });
+
+    let queueEmptyAlertSent = false;
+    if (results.length > 0 && remainingScheduled === 0) {
+      queueEmptyAlertSent = true;
+      const adminEmail =
+        process.env.ADMIN_NOTIFICATION_EMAIL || process.env.ADMIN_EMAIL || 'info@wehosthere.com';
+
+      try {
+        const [{ sendPushToAdmins }, { sendEmail }] = await Promise.all([
+          import('@/lib/pushService'),
+          import('@/lib/sendgrid'),
+        ]);
+
+        await Promise.allSettled([
+          addAdminNotification({
+            title: 'Todas as notícias agendadas já estão no ar!',
+            message:
+              'A última notícia da fila acabou de ser publicada no carrossel. Adicione ou agende novas notícias para manter o crescimento do blog.',
+            type: 'blog_post',
+            link: '/admin/blog',
+            metadata: { remainingScheduled: 0 },
+          }),
+          sendPushToAdmins({
+            title: 'Fila do Blog Concluída!',
+            message:
+              'Todas as notícias agendadas já estão no ar. Crie ou agende mais artigos!',
+            url: '/admin/blog',
+            tag: 'blog-queue-empty',
+          }),
+          sendEmail({
+            to: adminEmail,
+            subject: 'Todas as notícias agendadas já estão no blog - hora de agendar mais!',
+            text: `Olá!\n\nA última notícia que estava agendada acabou de ser publicada e todas já estão no carrossel do blog.\n\nPara manter o ritmo de publicações e continuar atraindo visitantes, aceda ao painel para criar ou agendar novas notícias:\nhttps://www.wehosthere.com/admin/blog`,
+            html: `<div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;color:#0f172a;">
+              <h2 style="margin:0 0 12px;color:#2563eb;">Todas as notícias agendadas já estão no ar!</h2>
+              <p style="margin:0 0 16px;font-size:15px;line-height:1.6;">A última notícia da sua fila de agendamento acabou de ser publicada no blog e no carrossel.</p>
+              <p style="margin:0 0 20px;font-size:14px;color:#475569;line-height:1.6;">Adicione ou agende novos artigos para continuar a atrair clientes e manter o blog ativo.</p>
+              <a href="https://www.wehosthere.com/admin/blog" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:700;padding:10px 18px;border-radius:10px;font-size:14px;">Gerenciar Blog &amp; Agendar</a>
+            </div>`,
+          }),
+        ]);
+      } catch (alertErr) {
+        console.error('[Cron Scheduled Posts] Erro ao enviar alerta de fila vazia:', alertErr);
+      }
+    }
+
     return NextResponse.json({
       success: true,
       processed: results.length,
+      remainingScheduled,
+      queueEmptyAlertSent,
       results,
     });
   } catch (error: any) {
