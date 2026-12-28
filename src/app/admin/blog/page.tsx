@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { Plus, Edit, Trash2, Eye, Calendar, Tag, Filter, BarChart3, Home, ArrowLeft, ChevronRight, ChevronDown } from 'lucide-react';
+import { Plus, Edit, Trash2, Eye, Calendar, Tag, Filter, BarChart3, Home, ArrowLeft, ChevronRight, ChevronDown, CheckCircle2 } from 'lucide-react';
+import { SCHEDULED_NEWS_PACK_10, SCHEDULED_NEWS_PACK_10_NEXT } from '@/lib/scheduledNewsPack';
 
 interface BlogPost {
   id: string;
@@ -25,6 +26,7 @@ export default function AdminBlogPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusDropdown, setStatusDropdown] = useState<string | null>(null);
   const [isSeedingNews, setIsSeedingNews] = useState(false);
+  const [existingSlugs, setExistingSlugs] = useState<Set<string>>(new Set());
 
   const handleSeedScheduledNews = async (action: 'seed_scheduled_10' | 'seed_scheduled_next_10' = 'seed_scheduled_10') => {
     const confirmMsg =
@@ -67,6 +69,9 @@ export default function AdminBlogPage() {
       
       if (data.success) {
         setPosts(data.posts);
+        if (status === 'all') {
+          setExistingSlugs(new Set((data.posts || []).map((p: BlogPost) => p.slug)));
+        }
       }
     } catch (error) {
       console.error('Erro ao buscar posts:', error);
@@ -152,6 +157,10 @@ export default function AdminBlogPage() {
     post.excerpt.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  const pack1Remaining = SCHEDULED_NEWS_PACK_10.filter((item) => !existingSlugs.has(item.slug)).length;
+  const pack2Remaining = SCHEDULED_NEWS_PACK_10_NEXT.filter((item) => !existingSlugs.has(item.slug)).length;
+  const allPacksScheduled = existingSlugs.size > 0 && pack1Remaining === 0 && pack2Remaining === 0;
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -184,24 +193,40 @@ export default function AdminBlogPage() {
               <p className="text-gray-500 text-xs mt-0.5">Criar, editar e publicar posts do blog da plataforma</p>
             </div>
             <div className="flex flex-col sm:flex-row gap-2">
-              <button
-                type="button"
-                disabled={isSeedingNews}
-                onClick={() => handleSeedScheduledNews('seed_scheduled_10')}
-                className="inline-flex items-center justify-center gap-2 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
-              >
-                <Calendar size={14} />
-                <span>{isSeedingNews ? 'A agendar...' : 'Agendar 10 Notícias (10 dias)'}</span>
-              </button>
-              <button
-                type="button"
-                disabled={isSeedingNews}
-                onClick={() => handleSeedScheduledNews('seed_scheduled_next_10')}
-                className="inline-flex items-center justify-center gap-2 px-3 py-2 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
-              >
-                <Calendar size={14} />
-                <span>{isSeedingNews ? 'A agendar...' : 'Agendar +10 Notícias (Continuação)'}</span>
-              </button>
+              {allPacksScheduled ? (
+                <span
+                  title="Todas as 20 notícias dos pacotes automáticos já foram criadas/agendadas"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-bold"
+                >
+                  <CheckCircle2 size={14} />
+                  <span>Tudo agendado (20/20 notícias)</span>
+                </span>
+              ) : (
+                <>
+                  {pack1Remaining > 0 && (
+                    <button
+                      type="button"
+                      disabled={isSeedingNews}
+                      onClick={() => handleSeedScheduledNews('seed_scheduled_10')}
+                      className="inline-flex items-center justify-center gap-2 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+                    >
+                      <Calendar size={14} />
+                      <span>{isSeedingNews ? 'A agendar...' : `Agendar 10 Notícias (${pack1Remaining} pendentes)`}</span>
+                    </button>
+                  )}
+                  {pack2Remaining > 0 && (
+                    <button
+                      type="button"
+                      disabled={isSeedingNews}
+                      onClick={() => handleSeedScheduledNews('seed_scheduled_next_10')}
+                      className="inline-flex items-center justify-center gap-2 px-3 py-2 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+                    >
+                      <Calendar size={14} />
+                      <span>{isSeedingNews ? 'A agendar...' : `Agendar +10 Notícias (${pack2Remaining} pendentes)`}</span>
+                    </button>
+                  )}
+                </>
+              )}
               <Link
                 href="/admin/blog/analytics"
                 className="inline-flex items-center justify-center gap-2 px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
