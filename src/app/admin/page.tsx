@@ -374,6 +374,21 @@ export default function AdminPage() {
   const [visitStats, setVisitStats] = useState<{ total: number; uniqueVisitors: number; topPages: Array<{ page: string; count: number }>; milestones?: any }>({ total: 0, uniqueVisitors: 0, topPages: [] });
   const [leadsStats, setLeadsStats] = useState<{ total: number; uncontacted: number; contacted: number; converted: number } | null>(null);
   const [visitStatsPeriod, setVisitStatsPeriod] = useState<'today' | 'week' | 'month' | 'all'>('all');
+  const [paymentMethods, setPaymentMethods] = useState<{
+    mpesa: boolean;
+    emola: boolean;
+    card: boolean;
+    bank_transfer: boolean;
+    vpay: boolean;
+  }>({
+    mpesa: true,
+    emola: false,
+    card: true,
+    bank_transfer: true,
+    vpay: true,
+  });
+  const [paymentGatewayHealth, setPaymentGatewayHealth] = useState<Record<string, boolean>>({});
+  const [savingPaymentMethods, setSavingPaymentMethods] = useState(false);
 
   const sessionExpiredRef = useRef(false);
 
@@ -689,10 +704,11 @@ export default function AdminPage() {
 
   const fetchAnalytics = useCallback(async (period: 'today' | 'week' | 'month' | 'all' = visitStatsPeriod) => {
     try {
-      const [presenceRes, visitsRes, leadsRes] = await Promise.all([
+      const [presenceRes, visitsRes, leadsRes, paymentMethodsRes] = await Promise.all([
         fetch(apiEndpoint('/api/analytics/presence')),
         fetch(apiEndpoint(`/api/analytics/visits?period=${period}`)),
         fetch(apiEndpoint('/api/admin/marketing/leads?summary=1')),
+        fetch(apiEndpoint('/api/payments/methods'), { cache: 'no-store' }),
       ]);
       if (presenceRes.ok) {
         const data = await presenceRes.json();
@@ -718,8 +734,68 @@ export default function AdminPage() {
           });
         }
       }
+      if (paymentMethodsRes.ok) {
+        const data = await paymentMethodsRes.json();
+        if (data?.methods) {
+          setPaymentMethods(data.methods);
+        }
+        if (data?.gatewayConfig) {
+          setPaymentGatewayHealth(data.gatewayConfig);
+        }
+      }
     } catch (e) { }
   }, [visitStatsPeriod]);
+
+  const handleTogglePaymentMethod = async (key: 'mpesa' | 'emola' | 'card' | 'bank_transfer' | 'vpay') => {
+    if (savingPaymentMethods) return;
+    const nextMethods = { ...paymentMethods, [key]: !paymentMethods[key] };
+    if (!Object.values(nextMethods).some(Boolean)) {
+      setToastMsg({
+        title: 'Ação bloqueada',
+        message: 'Pelo menos um método de pagamento deve permanecer ativo no checkout.',
+        type: 'warning',
+      });
+      return;
+    }
+    setSavingPaymentMethods(true);
+    try {
+      const res = await fetch(apiEndpoint('/api/payments/methods'), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ methods: nextMethods }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setToastMsg({
+          title: 'Erro ao atualizar método',
+          message: data?.error || 'Não foi possível guardar a configuração.',
+          type: 'error',
+        });
+        return;
+      }
+      if (data?.methods) {
+        setPaymentMethods(data.methods);
+      } else {
+        setPaymentMethods(nextMethods);
+      }
+      if (data?.gatewayConfig) {
+        setPaymentGatewayHealth(data.gatewayConfig);
+      }
+      setToastMsg({
+        title: 'Checkout atualizado',
+        message: `Método ${nextMethods[key] ? 'ativado' : 'desativado'} no checkout com sucesso.`,
+        type: 'success',
+      });
+    } catch {
+      setToastMsg({
+        title: 'Erro de rede',
+        message: 'Não foi possível comunicar com o servidor.',
+        type: 'error',
+      });
+    } finally {
+      setSavingPaymentMethods(false);
+    }
+  };
 
   const [isRefreshingAdmin, setIsRefreshingAdmin] = useState(false);
 
@@ -2571,6 +2647,87 @@ return (
                   <div className="bg-orange-600 h-1.5 sm:h-2 rounded-full transition-all duration-700" style={{ width: `${totalRevenue > 0 ? Math.round((otherMethodsRevenue / validOrdersTotal) * 100) : 0}%` }}></div>
                 </div>
                 <span className="text-[10px] sm:text-[11px] font-semibold text-orange-700 mt-1 block">{totalRevenue > 0 ? Math.round((otherMethodsRevenue / validOrdersTotal) * 100) : 0}% do volume confirmado</span>
+              </div>
+            </div>
+
+            {/* Controlo de Métodos de Pagamento no Checkout */}
+            <div className="mt-5 pt-5 border-t border-gray-100">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+                <div>
+                  <h4 className="text-xs sm:text-sm font-bold text-gray-900">Métodos de Pagamento no Checkout</h4>
+                  <p className="text-[11px] text-gray-500">Ative ou desative os métodos visíveis para os clientes no checkout conforme a disponibilidade das chaves/gateways.</p>
+                </div>
+                <span className="text-[11px] font-semibold text-gray-600 bg-gray-100 px-2.5 py-1 rounded-full self-start sm:self-auto">
+                  {Object.values(paymentMethods).filter(Boolean).length} de 5 ativos
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                {[
+                  { key: 'mpesa' as const, label: 'M-Pesa', desc: 'Vodacom Moçambique' },
+                  { key: 'emola' as const, label: 'eMola', desc: 'Movitel Moçambique' },
+                  { key: 'card' as const, label: 'Cartão (Stripe)', desc: 'Visa / Mastercard' },
+                  { key: 'bank_transfer' as const, label: 'Transferência', desc: 'Comprovativo manual' },
+                  { key: 'vpay' as const, label: 'VPay Moçambique', desc: 'Checkout integrado MZN' },
+                ].map((item) => {
+                  const isEnabled = paymentMethods[item.key];
+                  const isConfigured = paymentGatewayHealth[item.key];
+                  const hasHealthInfo = typeof isConfigured === 'boolean';
+                  return (
+                    <div
+                      key={item.key}
+                      className={`p-3 rounded-xl border transition flex flex-col justify-between gap-2.5 ${
+                        isEnabled
+                          ? 'bg-emerald-50/40 border-emerald-200'
+                          : 'bg-gray-50 border-gray-200 opacity-85'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="text-xs font-bold text-gray-900">{item.label}</div>
+                          <div className="text-[10px] text-gray-500">{item.desc}</div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={savingPaymentMethods}
+                          onClick={() => handleTogglePaymentMethod(item.key)}
+                          aria-pressed={isEnabled}
+                          aria-label={`Alternar ${item.label}`}
+                          className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:opacity-50 ${
+                            isEnabled ? 'bg-emerald-600' : 'bg-gray-300'
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                              isEnabled ? 'translate-x-4' : 'translate-x-0'
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-1 pt-1 border-t border-gray-200/60">
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                            isEnabled
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-gray-200 text-gray-700'
+                          }`}
+                        >
+                          {isEnabled ? 'Ativo' : 'Desativado'}
+                        </span>
+                        {hasHealthInfo && (
+                          <span
+                            className={`text-[10px] font-semibold ${
+                              isConfigured ? 'text-emerald-700' : 'text-amber-700'
+                            }`}
+                          >
+                            {isConfigured ? 'Chaves OK' : 'Sem chaves'}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>

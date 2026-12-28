@@ -128,16 +128,63 @@ function CheckoutContent() {
   const whatsappPlaceholderTyped = useTypewriterPlaceholder(WHATSAPP_PLACEHOLDERS);
   const affiliatePhonePlaceholderTyped = useTypewriterPlaceholder(AFFILIATE_PHONE_PLACEHOLDERS);
   const [paymentMethod, setPaymentMethod] = useState<'mpesa' | 'emola' | 'card' | 'vpay' | 'bank_transfer'>('mpesa');
+  const [enabledMethods, setEnabledMethods] = useState<{
+    mpesa: boolean;
+    emola: boolean;
+    card: boolean;
+    bank_transfer: boolean;
+    vpay: boolean;
+  }>({
+    mpesa: true,
+    emola: false,
+    card: true,
+    bank_transfer: true,
+    vpay: true,
+  });
   const [hasAppliedIntlDefaults, setHasAppliedIntlDefaults] = useState(false);
 
   useEffect(() => {
+    let active = true;
+    fetch(apiEndpoint('/api/payments/methods'), { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.methods) {
+          setEnabledMethods(data.methods);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (hasAppliedIntlDefaults || !isInternational) return;
-    setPaymentMethod('card');
+    if (enabledMethods.card && !isAffiliateVerification) {
+      setPaymentMethod('card');
+    }
     if (suggestedDdi && suggestedDdi !== '+258') {
       setDdi(suggestedDdi);
     }
     setHasAppliedIntlDefaults(true);
-  }, [isInternational, suggestedDdi, hasAppliedIntlDefaults]);
+  }, [isInternational, suggestedDdi, hasAppliedIntlDefaults, enabledMethods.card, isAffiliateVerification]);
+
+  useEffect(() => {
+    const isCurrentAllowed =
+      enabledMethods[paymentMethod] && !(isAffiliateVerification && paymentMethod === 'card');
+    if (isCurrentAllowed) return;
+
+    const order: Array<'mpesa' | 'emola' | 'card' | 'bank_transfer' | 'vpay'> =
+      isInternational && !isAffiliateVerification
+        ? ['card', 'vpay', 'mpesa', 'bank_transfer', 'emola']
+        : ['mpesa', 'vpay', 'card', 'bank_transfer', 'emola'];
+    const fallback = order.find(
+      (m) => enabledMethods[m] && !(isAffiliateVerification && m === 'card')
+    );
+    if (fallback) {
+      setPaymentMethod(fallback);
+    }
+  }, [enabledMethods, paymentMethod, isInternational, isAffiliateVerification]);
   const [vpayRedirecting, setVpayRedirecting] = useState(false);
   const [vpayVerifyState, setVpayVerifyState] = useState<'verifying' | 'pending' | 'error' | null>(null);
   const [vpayPendingRef, setVpayPendingRef] = useState<string | null>(null);
@@ -1548,8 +1595,8 @@ function CheckoutContent() {
     setLoading(true);
 
     try {
-      if (paymentMethod === 'emola') {
-        setError('O pagamento automático via e-Mola encontra-se temporariamente em desenvolvimento. Por favor, utilize M-Pesa ou Transferência / Comprovativo.');
+      if (!enabledMethods[paymentMethod]) {
+        setError('Este método de pagamento está temporariamente desativado. Por favor, escolha outro método disponível.');
         setLoading(false);
         return;
       }
@@ -2728,42 +2775,45 @@ function CheckoutContent() {
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
                 {/* M-Pesa Option */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    console.log('[Checkout] Método de pagamento selecionado: M-Pesa');
-                    setPaymentMethod('mpesa');
-                  }}
-                  className={`p-2 sm:p-2.5 border-2 rounded-xl text-center flex flex-col items-center justify-center transition cursor-pointer ${
-                    paymentMethod === 'mpesa'
-                      ? 'border-red-600 bg-red-50/50 shadow-sm ring-2 ring-red-500/20'
-                      : 'border-gray-200 bg-white hover:border-gray-300'
-                  }`}
-                >
-                  <img src="/mpesa.jpg" alt="M-Pesa" className="h-5 sm:h-6 w-auto object-contain mb-0.5" />
-                  <span className="text-[11px] sm:text-xs font-bold text-gray-800">M-Pesa</span>
-                </button>
+                {enabledMethods.mpesa && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      console.log('[Checkout] Método de pagamento selecionado: M-Pesa');
+                      setPaymentMethod('mpesa');
+                    }}
+                    className={`p-2 sm:p-2.5 border-2 rounded-xl text-center flex flex-col items-center justify-center transition cursor-pointer ${
+                      paymentMethod === 'mpesa'
+                        ? 'border-red-600 bg-red-50/50 shadow-sm ring-2 ring-red-500/20'
+                        : 'border-gray-200 bg-white hover:border-gray-300'
+                    }`}
+                  >
+                    <img src="/mpesa.jpg" alt="M-Pesa" className="h-5 sm:h-6 w-auto object-contain mb-0.5" />
+                    <span className="text-[11px] sm:text-xs font-bold text-gray-800">M-Pesa</span>
+                  </button>
+                )}
 
                 {/* eMola Option */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    console.log('[Checkout] Método de pagamento selecionado: eMola');
-                    setPaymentMethod('emola');
-                  }}
-                  className={`relative p-2 sm:p-2.5 border-2 rounded-xl text-center flex flex-col items-center justify-center transition cursor-pointer ${
-                    paymentMethod === 'emola'
-                      ? 'border-amber-500 bg-amber-50/50 shadow-sm ring-2 ring-amber-500/20'
-                      : 'border-gray-200 bg-white hover:border-gray-300'
-                  }`}
-                >
-                  <span className="absolute -top-1.5 -right-1.5 bg-amber-500 text-white text-[8px] font-bold px-1.5 py-0.2 rounded-full uppercase tracking-wide">Em Breve</span>
-                  <img src="/emola.png" alt="eMola" className="h-5 sm:h-6 w-auto object-contain mb-0.5" />
-                  <span className="text-[11px] sm:text-xs font-bold text-gray-800">eMola</span>
-                </button>
+                {enabledMethods.emola && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      console.log('[Checkout] Método de pagamento selecionado: eMola');
+                      setPaymentMethod('emola');
+                    }}
+                    className={`relative p-2 sm:p-2.5 border-2 rounded-xl text-center flex flex-col items-center justify-center transition cursor-pointer ${
+                      paymentMethod === 'emola'
+                        ? 'border-amber-500 bg-amber-50/50 shadow-sm ring-2 ring-amber-500/20'
+                        : 'border-gray-200 bg-white hover:border-gray-300'
+                    }`}
+                  >
+                    <img src="/emola.png" alt="eMola" className="h-5 sm:h-6 w-auto object-contain mb-0.5" />
+                    <span className="text-[11px] sm:text-xs font-bold text-gray-800">eMola</span>
+                  </button>
+                )}
 
                 {/* Credit Card Option (Stripe Checkout) - NÃO mostrar para verificação de afiliado */}
-                {!isAffiliateVerification && (
+                {enabledMethods.card && !isAffiliateVerification && (
                   <button
                     type="button"
                     onClick={() => setPaymentMethod('card')}
@@ -2780,43 +2830,47 @@ function CheckoutContent() {
                 )}
 
                 {/* Bank Transfer Option */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    console.log('[Checkout] Método de pagamento selecionado: Transferência / Comprovativo');
-                    setPaymentMethod('bank_transfer');
-                  }}
-                  className={`p-2 sm:p-2.5 border-2 rounded-xl text-center flex flex-col items-center justify-center transition cursor-pointer ${
-                  paymentMethod === 'bank_transfer'
-                    ? 'border-emerald-600 bg-emerald-50/50 shadow-sm ring-2 ring-emerald-500/20'
-                    : 'border-gray-200 bg-white hover:border-gray-300'
-                }`}
-                >
-                  <div className="flex items-center space-x-1 mb-0.5 text-emerald-600">
-                    <Landmark className="h-5 sm:h-5.5 w-5 sm:w-5.5" />
-                  </div>
-                  <span className="text-[10px] sm:text-[11px] font-bold text-gray-800 leading-tight">Transferência / Comprovativo</span>
-                </button>
-
-                {/* VPay Option */}
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod('vpay')}
-                  className={`p-2 sm:p-2.5 border-2 rounded-xl text-center flex flex-col items-center justify-center transition cursor-pointer col-span-2 sm:col-span-4 ${
-                    paymentMethod === 'vpay'
-                      ? 'border-blue-600 bg-blue-50/60 shadow-sm ring-2 ring-blue-500/20'
+                {enabledMethods.bank_transfer && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      console.log('[Checkout] Método de pagamento selecionado: Transferência / Comprovativo');
+                      setPaymentMethod('bank_transfer');
+                    }}
+                    className={`p-2 sm:p-2.5 border-2 rounded-xl text-center flex flex-col items-center justify-center transition cursor-pointer ${
+                    paymentMethod === 'bank_transfer'
+                      ? 'border-emerald-600 bg-emerald-50/50 shadow-sm ring-2 ring-emerald-500/20'
                       : 'border-gray-200 bg-white hover:border-gray-300'
                   }`}
-                  title="Pagar online em MZN via VPay (M-Pesa, Cartões e Carteiras)"
-                >
-                  <div className="flex items-center gap-2">
-                    <ShieldCheck className="h-4 w-4 text-blue-600" />
-                    <span className="text-xs font-extrabold text-gray-900">VPay Moçambique</span>
-                    <span className="text-[10px] font-semibold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full">
-                      MZN • Checkout Seguro
-                    </span>
-                  </div>
-                </button>
+                  >
+                    <div className="flex items-center space-x-1 mb-0.5 text-emerald-600">
+                      <Landmark className="h-5 sm:h-5.5 w-5 sm:w-5.5" />
+                    </div>
+                    <span className="text-[10px] sm:text-[11px] font-bold text-gray-800 leading-tight">Transferência / Comprovativo</span>
+                  </button>
+                )}
+
+                {/* VPay Option */}
+                {enabledMethods.vpay && (
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod('vpay')}
+                    className={`p-2 sm:p-2.5 border-2 rounded-xl text-center flex flex-col items-center justify-center transition cursor-pointer col-span-2 sm:col-span-4 ${
+                      paymentMethod === 'vpay'
+                        ? 'border-blue-600 bg-blue-50/60 shadow-sm ring-2 ring-blue-500/20'
+                        : 'border-gray-200 bg-white hover:border-gray-300'
+                    }`}
+                    title="Pagar online em MZN via VPay (M-Pesa, Cartões e Carteiras)"
+                  >
+                    <div className="flex items-center gap-2">
+                      <ShieldCheck className="h-4 w-4 text-blue-600" />
+                      <span className="text-xs font-extrabold text-gray-900">VPay Moçambique</span>
+                      <span className="text-[10px] font-semibold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full">
+                        MZN • Checkout Seguro
+                      </span>
+                    </div>
+                  </button>
+                )}
               </div>
 
               {/* Dynamic Payment Details Input */}
