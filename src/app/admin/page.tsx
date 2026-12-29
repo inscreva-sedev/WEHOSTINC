@@ -4192,33 +4192,33 @@ return (
                   <table className="w-full min-w-[600px] sm:min-w-0">
                     <thead>
                       <tr className="border-b border-gray-200 bg-gray-50/50">
-                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">ID / Data</th>
-                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500 hidden sm:table-cell">Cliente</th>
-                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Serviço</th>
-                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Valor / Método</th>
-                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Status</th>
-                        <th className="text-left py-2 sm:py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Ações</th>
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-2.5 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">ID / Data</th>
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-2.5 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500 hidden sm:table-cell">Cliente</th>
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-2.5 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Serviço</th>
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-2.5 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Valor / Método</th>
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-2.5 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Status</th>
+                        <th className="text-left py-2 sm:py-3 px-2 sm:px-2.5 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500">Ações</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
                       {orders.map((order) => (
                         <tr key={order.id} className="hover:bg-gray-50/80 transition">
-                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
-                            <span className="font-mono font-bold text-gray-900 text-[10px] sm:text-sm block">{order.id}</span>
-                            <span className="text-[9px] sm:text-xs text-gray-500 block">{new Date(order.createdAt).toLocaleDateString('pt-BR')}</span>
+                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-2.5 whitespace-nowrap">
+                            <span className="font-mono font-bold text-gray-900 text-[10px] sm:text-xs block">{order.id}</span>
+                            <span className="text-[9px] sm:text-[11px] text-gray-500 block">{new Date(order.createdAt).toLocaleDateString('pt-BR')}</span>
                             <span className="text-[9px] sm:text-xs text-gray-400 font-mono block sm:hidden">{order.clientName}</span>
                           </td>
-                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-4 text-gray-600 text-[10px] sm:text-sm hidden sm:table-cell">
-                            <div>
-                              <span className="font-semibold text-gray-900 block">{order.clientName}</span>
-                              <span className="text-gray-500 text-xs block">{order.clientEmail}</span>
+                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-2.5 text-gray-600 text-[10px] sm:text-xs hidden sm:table-cell max-w-[180px]">
+                            <div className="truncate">
+                              <span className="font-semibold text-gray-900 block truncate" title={order.clientName}>{order.clientName}</span>
+                              <span className="text-gray-500 text-[11px] block truncate" title={order.clientEmail}>{order.clientEmail}</span>
                             </div>
                           </td>
-                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
-                            <span className="font-semibold text-gray-900 text-[10px] sm:text-sm block">{order.serviceName}</span>
+                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-2.5 max-w-[200px]">
+                            <span className="font-semibold text-gray-900 text-[10px] sm:text-xs block leading-snug break-words">{order.serviceName}</span>
                           </td>
-                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
-                            <span className="font-bold text-gray-900 text-[10px] sm:text-sm block">{getOrderAmount(order).toLocaleString('pt-MZ')} MT</span>
+                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-2.5 whitespace-nowrap">
+                            <span className="font-bold text-gray-900 text-[10px] sm:text-xs block">{getOrderAmount(order).toLocaleString('pt-MZ')} MT</span>
                             <div className="mt-1">{renderPaymentMethodBadge(order.paymentMethod, Boolean(order.proofUrl))}</div>
                             {!order.proofUrl && (order.paymentMethod === 'bank_transfer') && (
                               <span className="block text-[9px] text-amber-600 mt-1 font-medium">
@@ -4239,7 +4239,7 @@ return (
                               </a>
                             )}
                           </td>
-                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
+                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-2.5">
                             <select
                               value={order.status}
                               onChange={(e) => handleUpdateOrderStatus(order.id, e.target.value as any)}
@@ -4271,7 +4271,7 @@ return (
                               }
                               return (
                                 <span
-                                  className={`mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold ${
+                                  className={`mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold whitespace-nowrap ${
                                     count >= 2
                                       ? 'bg-emerald-50 text-emerald-700'
                                       : count === 1
@@ -4286,15 +4286,15 @@ return (
                               );
                             })()}
                           </td>
-                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
-                            <div className="flex items-center gap-1.5">
+                          <td className="py-2.5 sm:py-3.5 px-2 sm:px-2.5">
+                            <div className="flex flex-wrap items-center gap-1">
                               {order.status !== 'completed' ? (
                                 <button
                                   onClick={() => handleUpdateOrderStatus(order.id, 'completed')}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] sm:text-xs font-bold transition shadow-sm cursor-pointer whitespace-nowrap"
+                                  className="inline-flex items-center gap-1 px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] sm:text-xs font-bold transition shadow-sm cursor-pointer whitespace-nowrap"
                                   title="Aprovar pedido e ativar plano imediatamente"
                                 >
-                                  <CheckCircle2 className="h-3.5 w-3.5" />
+                                  <CheckCircle2 className="h-3 w-3" />
                                   <span>Aprovar</span>
                                 </button>
                               ) : (
@@ -4316,12 +4316,12 @@ return (
                                     ) : (
                                       <Send className="h-3 w-3" />
                                     )}
-                                    <span className="hidden md:inline">Follow-up</span>
+                                    <span>Follow-up</span>
                                   </button>
                                   <button
                                     onClick={() => handleOrderFollowUp(order.id, order.followUpPaused ? 'resume' : 'pause')}
                                     disabled={followUpLoadingId === order.id}
-                                    className={`p-1 sm:p-1.5 rounded-md transition cursor-pointer ${
+                                    className={`p-1 rounded-md transition cursor-pointer ${
                                       order.followUpPaused
                                         ? 'text-emerald-600 hover:bg-emerald-50'
                                         : 'text-amber-600 hover:bg-amber-50'
@@ -4329,9 +4329,9 @@ return (
                                     title={order.followUpPaused ? 'Retomar follow-up automático' : 'Pausar follow-up automático'}
                                   >
                                     {order.followUpPaused ? (
-                                      <Play className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                                      <Play className="h-3.5 w-3.5" />
                                     ) : (
-                                      <Pause className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                                      <Pause className="h-3.5 w-3.5" />
                                     )}
                                   </button>
                                 </>
