@@ -4148,8 +4148,36 @@ return (
                   </h2>
                   <p className="text-[10px] sm:text-sm text-gray-500 mt-1">Acompanhamento de solicitações de hospedagem e criação de sites</p>
                 </div>
-                <div className="flex items-center space-x-1.5 sm:space-x-2 bg-primary-50 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg border border-primary-200 text-primary-700 font-semibold text-[10px] sm:text-xs">
-                  <span>{orders.length} pedidos totais</span>
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  {(() => {
+                    const totalFollowUpsSent = orders.reduce(
+                      (acc, o) => acc + (typeof o.followUpCount === 'number' ? o.followUpCount : o.cartRecoverySent ? 1 : 0),
+                      0
+                    );
+                    const ordersWithFollowUp = orders.filter(
+                      (o) => (typeof o.followUpCount === 'number' ? o.followUpCount : o.cartRecoverySent ? 1 : 0) > 0
+                    ).length;
+                    const pendingCount = orders.filter((o) => o.status === 'pending').length;
+
+                    return (
+                      <>
+                        <div className="flex items-center space-x-1.5 bg-amber-50 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg border border-amber-200 text-amber-800 font-semibold text-[10px] sm:text-xs">
+                          <Clock className="h-3.5 w-3.5 text-amber-600" />
+                          <span>{pendingCount} pendentes</span>
+                        </div>
+                        <div
+                          className="flex items-center space-x-1.5 bg-indigo-50 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg border border-indigo-200 text-indigo-700 font-semibold text-[10px] sm:text-xs"
+                          title={`${ordersWithFollowUp} pedido(s) receberam pelo menos 1 follow-up`}
+                        >
+                          <Send className="h-3.5 w-3.5 text-indigo-600" />
+                          <span>{totalFollowUpsSent} follow-ups feitos ({ordersWithFollowUp} pedidos)</span>
+                        </div>
+                      </>
+                    );
+                  })()}
+                  <div className="flex items-center space-x-1.5 sm:space-x-2 bg-primary-50 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg border border-primary-200 text-primary-700 font-semibold text-[10px] sm:text-xs">
+                    <span>{orders.length} pedidos totais</span>
+                  </div>
                 </div>
               </div>
 
