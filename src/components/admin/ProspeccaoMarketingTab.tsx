@@ -1870,30 +1870,32 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
         onCancel={() => setIsConfirmOpen(false)}
       />
 
-      {/* HERO TESLA-INSPIRED HEADER */}
-      <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-[#171a20] via-[#1e232b] to-[#0f1115] text-white px-6 py-10 sm:py-12 shadow-sm border border-[#2a2f3a]">
+      {/* CABEÇALHO COMPACTO E MODERNO */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#171a20] via-[#1d222c] to-[#11151d] text-white px-5 py-5 sm:px-7 sm:py-6 shadow-sm border border-[#2a2f3a]">
         <div
-          className="pointer-events-none absolute inset-0 opacity-35"
-          style={{
-            background:
-              'radial-gradient(60% 80% at 50% 0%, rgba(62,106,225,0.45) 0%, rgba(23,26,32,0) 70%)',
-          }}
+          className="pointer-events-none absolute -right-12 -top-12 w-64 h-64 rounded-full opacity-25 blur-2xl"
+          style={{ background: 'radial-gradient(circle, rgba(62,106,225,0.7) 0%, transparent 70%)' }}
         />
-        <div className="relative max-w-2xl mx-auto text-center space-y-4">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-300">
-            WEHOSTHERE · Prospeção B2B
-          </p>
-          <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-white">
-            Domínios, E-mail Corporativo &amp; Plataformas
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-300 max-w-xl mx-auto leading-relaxed">
-            Converta empresas que ainda usam @gmail.com em clientes com imagem profissional, domínio próprio e presença digital completa.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+        <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-xl bg-[#3e6ae1]/20 border border-[#3e6ae1]/40 flex items-center justify-center shrink-0">
+              <Sparkles className="w-5 h-5 text-[#6b93ff]" />
+            </div>
+            <div>
+              <span className="inline-block text-[10px] font-bold uppercase tracking-[0.18em] text-[#8aa9ff]">
+                Prospeção B2B
+              </span>
+              <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white leading-tight">
+                Campanhas &amp; Leads
+              </h2>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={handleOpenCampaignFromSelection}
-              className="min-w-[180px] px-6 py-2.5 rounded-md bg-[#3e6ae1] hover:bg-[#3457c0] text-white text-xs sm:text-sm font-medium transition cursor-pointer shadow-xs"
+              className="px-5 py-2.5 rounded-xl bg-[#3e6ae1] hover:bg-[#3457c0] text-white text-xs sm:text-sm font-semibold transition cursor-pointer shadow-sm"
             >
               Compor Campanha ({eligibleForCampaign.length})
             </button>
@@ -1903,7 +1905,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                 setSubView('leads');
                 setShowImporter(true);
               }}
-              className="min-w-[180px] px-6 py-2.5 rounded-md bg-white hover:bg-[#f4f4f4] text-[#171a20] text-xs sm:text-sm font-medium transition cursor-pointer shadow-xs"
+              className="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 text-xs sm:text-sm font-semibold transition cursor-pointer"
             >
               Importar Lista
             </button>
@@ -1911,56 +1913,56 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
         </div>
       </div>
 
-      {/* Cartões de Resumo (Estilo Minimalista) */}
+      {/* Cartões de Resumo (Compactos) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-        <div className="bg-white border border-gray-200 rounded-lg p-4">
-          <span className="text-[11px] font-medium uppercase tracking-wider text-gray-500">Total Leads</span>
+        <div className="bg-white border border-gray-200/90 rounded-xl px-4 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">Total Leads</span>
           {loading ? (
-            <Loader2 className="w-5 h-5 animate-spin text-gray-400 mt-2" />
+            <Loader2 className="w-4 h-4 animate-spin text-gray-400 mt-1.5" />
           ) : (
-            <p className="text-2xl font-semibold tabular-nums text-[#171a20] mt-1">{stats.total}</p>
+            <p className="text-xl sm:text-2xl font-bold tabular-nums text-[#171a20] mt-0.5">{stats.total}</p>
           )}
         </div>
-        <div className="bg-white border border-gray-200 rounded-lg p-4">
-          <span className="text-[11px] font-medium uppercase tracking-wider text-gray-500">Usam Gmail</span>
+        <div className="bg-white border border-gray-200/90 rounded-xl px-4 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">Usam Gmail</span>
           {loading ? (
-            <Loader2 className="w-5 h-5 animate-spin text-[#3e6ae1]/60 mt-2" />
+            <Loader2 className="w-4 h-4 animate-spin text-[#3e6ae1]/60 mt-1.5" />
           ) : (
-            <p className="text-2xl font-semibold tabular-nums text-[#3e6ae1] mt-1">{stats.gmail}</p>
+            <p className="text-xl sm:text-2xl font-bold tabular-nums text-[#3e6ae1] mt-0.5">{stats.gmail}</p>
           )}
         </div>
-        <div className="bg-white border border-gray-200 rounded-lg p-4">
-          <span className="text-[11px] font-medium uppercase tracking-wider text-gray-500">Prioridade Alta</span>
+        <div className="bg-white border border-gray-200/90 rounded-xl px-4 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">Prioridade Alta</span>
           {loading ? (
-            <Loader2 className="w-5 h-5 animate-spin text-gray-400 mt-2" />
+            <Loader2 className="w-4 h-4 animate-spin text-gray-400 mt-1.5" />
           ) : (
-            <p className="text-2xl font-semibold tabular-nums text-[#171a20] mt-1">{stats.alta}</p>
+            <p className="text-xl sm:text-2xl font-bold tabular-nums text-[#171a20] mt-0.5">{stats.alta}</p>
           )}
         </div>
-        <div className="bg-white border border-gray-200 rounded-lg p-4">
-          <span className="text-[11px] font-medium uppercase tracking-wider text-gray-500">Por Contactar</span>
+        <div className="bg-white border border-gray-200/90 rounded-xl px-4 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">Por Contactar</span>
           {loading ? (
-            <Loader2 className="w-5 h-5 animate-spin text-amber-500/60 mt-2" />
+            <Loader2 className="w-4 h-4 animate-spin text-amber-500/60 mt-1.5" />
           ) : (
-            <p className="text-2xl font-semibold tabular-nums text-amber-600 mt-1">
+            <p className="text-xl sm:text-2xl font-bold tabular-nums text-amber-600 mt-0.5">
               {stats.aguarda_validacao + stats.validado}
             </p>
           )}
         </div>
-        <div className="bg-white border border-gray-200 rounded-lg p-4">
-          <span className="text-[11px] font-medium uppercase tracking-wider text-gray-500">Contactados</span>
+        <div className="bg-white border border-gray-200/90 rounded-xl px-4 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">Contactados</span>
           {loading ? (
-            <Loader2 className="w-5 h-5 animate-spin text-gray-400 mt-2" />
+            <Loader2 className="w-4 h-4 animate-spin text-gray-400 mt-1.5" />
           ) : (
-            <p className="text-2xl font-semibold tabular-nums text-[#171a20] mt-1">{stats.contactado}</p>
+            <p className="text-xl sm:text-2xl font-bold tabular-nums text-[#171a20] mt-0.5">{stats.contactado}</p>
           )}
         </div>
-        <div className="bg-white border border-gray-200 rounded-lg p-4">
-          <span className="text-[11px] font-medium uppercase tracking-wider text-gray-500">Respostas / Fechos</span>
+        <div className="bg-white border border-gray-200/90 rounded-xl px-4 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">Respostas / Fechos</span>
           {loading ? (
-            <Loader2 className="w-5 h-5 animate-spin text-emerald-500/60 mt-2" />
+            <Loader2 className="w-4 h-4 animate-spin text-emerald-500/60 mt-1.5" />
           ) : (
-            <p className="text-2xl font-semibold tabular-nums text-emerald-600 mt-1">{stats.respondeu + stats.convertido}</p>
+            <p className="text-xl sm:text-2xl font-bold tabular-nums text-emerald-600 mt-0.5">{stats.respondeu + stats.convertido}</p>
           )}
         </div>
       </div>
