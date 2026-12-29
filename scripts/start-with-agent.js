@@ -99,6 +99,38 @@ function callMeetingRemindersCron() {
   req.end();
 }
 
+function callAbandonedOrdersFollowUpCron() {
+  const url = `http://127.0.0.1:${PORT}/api/cron/abandoned-carts`;
+  const req = http.request(
+    url,
+    {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${CRON_SECRET}`,
+        'User-Agent': 'Render-Internal-Cron/1.0',
+      },
+      timeout: 30000,
+    },
+    (res) => {
+      let data = '';
+      res.on('data', (chunk) => (data += chunk));
+      res.on('end', () => {
+        try {
+          const parsed = JSON.parse(data);
+          if ((parsed?.stage1Sent || 0) + (parsed?.stage2Sent || 0) > 0) {
+            console.log(
+              `[Render FollowUp Worker] Enviados: ${parsed.stage1Sent} (1h) + ${parsed.stage2Sent} (24h) de ${parsed.checked} pendentes.`
+            );
+          }
+        } catch { /* ignore */ }
+      });
+    }
+  );
+  req.on('error', () => {});
+  req.on('timeout', () => req.destroy());
+  req.end();
+}
+
 function waitForServerReady(retries = 30) {
   if (retries <= 0) {
     console.warn('[Render Runner] Servidor demorou a responder, iniciando timer de contingência...');
@@ -113,6 +145,8 @@ function waitForServerReady(retries = 30) {
       setInterval(callAgentCron, CHECK_INTERVAL_MS);
       setTimeout(callMeetingRemindersCron, 30000);
       setInterval(callMeetingRemindersCron, CHECK_INTERVAL_MS);
+      setTimeout(callAbandonedOrdersFollowUpCron, 45000);
+      setInterval(callAbandonedOrdersFollowUpCron, 15 * 60 * 1000);
     } else {
       setTimeout(() => waitForServerReady(retries - 1), 2000);
     }

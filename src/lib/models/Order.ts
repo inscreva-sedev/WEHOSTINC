@@ -21,6 +21,9 @@ export interface IOrder extends Document {
   proofName?: string;
   status: 'pending' | 'in_progress' | 'completed' | 'cancelled' | 'suspended';
   cartRecoverySent?: boolean;
+  followUpCount?: number;
+  lastFollowUpAt?: string;
+  followUpPaused?: boolean;
   paidAt?: string;
   metadata?: Record<string, any>;
   createdAt: string;
@@ -47,6 +50,9 @@ const OrderSchema = new Schema<IOrder>({
   proofName: { type: String },
   status: { type: String, enum: ['pending', 'in_progress', 'completed', 'cancelled', 'suspended'], default: 'pending' },
   cartRecoverySent: { type: Boolean, default: false },
+  followUpCount: { type: Number, default: 0 },
+  lastFollowUpAt: { type: String },
+  followUpPaused: { type: Boolean, default: false },
   paidAt: { type: String },
   metadata: { type: Schema.Types.Mixed },
   createdAt: { type: String, default: () => new Date().toISOString() },

@@ -11,7 +11,7 @@ import {
   ShoppingBag, MessageSquare, ExternalLink, Trash2, LifeBuoy, Send, ShieldCheck, CheckCircle2, AlertCircle,
   Paperclip, FileText, Image as ImageIcon, Download, File, X, Loader2, Tag, Shield, AlertTriangle,
   Activity, Eye, EyeOff, Globe, Wifi, WifiOff, BarChart2, RefreshCw, UserPlus, Star, Plus, Edit, BookOpen, Bell, CreditCard, GraduationCap,
-  Handshake, MessageSquareHeart, Key, Wallet, Layers, CalendarClock, Award
+  Handshake, MessageSquareHeart, Key, Wallet, Layers, CalendarClock, Award, Pause, Play
 } from 'lucide-react';
 import { auth, User } from '@/lib/auth';
 import { dataManager, ServiceOrder, SupportTicket, TicketMessage, TicketAttachment, SecurityLog, SystemForRent, RentalRequest, SystemAccess, SocialProof } from '@/lib/data';
@@ -640,6 +640,7 @@ export default function AdminPage() {
   // Anexos Admin
   const [adminReplyAttachments, setAdminReplyAttachments] = useState<TicketAttachment[]>([]);
   const [adminUploading, setAdminUploading] = useState(false);
+  const [followUpLoadingId, setFollowUpLoadingId] = useState<string | null>(null);
 
   // States para Alertas e Modais de Confirmação Customizados
   const [toastMsg, setToastMsg] = useState<{ title?: string; message: string; type: 'success' | 'error' | 'info' | 'warning' } | null>(null);
@@ -1419,6 +1420,69 @@ const handleAdminDeleteEmail = (id: string, userEmail?: string, emailStr?: strin
       }
     }
   });
+};
+
+const handleOrderFollowUp = async (orderId: string, action: 'send' | 'pause' | 'resume') => {
+  setFollowUpLoadingId(orderId);
+  try {
+    const res = await fetch('/api/admin/orders/follow-up', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId, action }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setToastMsg({
+        title: 'Erro no Follow-up',
+        message: data?.error || 'Não foi possível processar o follow-up.',
+        type: 'error',
+      });
+      return;
+    }
+
+    setOrders((prev) =>
+      prev.map((o) =>
+        o.id === orderId
+          ? {
+              ...o,
+              followUpCount: data.followUpCount,
+              lastFollowUpAt: data.lastFollowUpAt || o.lastFollowUpAt,
+              followUpPaused: data.followUpPaused,
+              cartRecoverySent: (data.followUpCount || 0) > 0 || o.cartRecoverySent,
+            }
+          : o
+      )
+    );
+
+    if (action === 'send') {
+      setToastMsg({
+        title: 'Follow-up Enviado',
+        message: `E-mail de recuperação enviado para o pedido #${orderId} (${data.followUpCount}/2).`,
+        type: 'success',
+      });
+    } else if (action === 'pause') {
+      setToastMsg({
+        title: 'Follow-up Pausado',
+        message: `O envio automático foi pausado para o pedido #${orderId}.`,
+        type: 'info',
+      });
+    } else {
+      setToastMsg({
+        title: 'Follow-up Retomado',
+        message: `O envio automático foi reativado para o pedido #${orderId}.`,
+        type: 'success',
+      });
+    }
+  } catch (err) {
+    console.error('Erro ao executar follow-up:', err);
+    setToastMsg({
+      title: 'Erro de Rede',
+      message: 'Falha ao comunicar com o servidor de follow-up.',
+      type: 'error',
+    });
+  } finally {
+    setFollowUpLoadingId(null);
+  }
 };
 
 const handleAdminDeleteOrder = (orderId: string) => {
@@ -4164,6 +4228,35 @@ return (
                               <option value="completed">✓ Concluído</option>
                               <option value="cancelled">✗ Cancelado</option>
                             </select>
+                            {order.status === 'pending' && (() => {
+                              const count = typeof order.followUpCount === 'number'
+                                ? order.followUpCount
+                                : order.cartRecoverySent
+                                  ? 1
+                                  : 0;
+                              if (order.followUpPaused) {
+                                return (
+                                  <span className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 text-[9px] font-semibold">
+                                    <Pause className="h-2.5 w-2.5" /> Follow-up pausado
+                                  </span>
+                                );
+                              }
+                              return (
+                                <span
+                                  className={`mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold ${
+                                    count >= 2
+                                      ? 'bg-emerald-50 text-emerald-700'
+                                      : count === 1
+                                        ? 'bg-blue-50 text-blue-700'
+                                        : 'bg-amber-50 text-amber-700'
+                                  }`}
+                                  title={order.lastFollowUpAt ? `Último envio: ${new Date(order.lastFollowUpAt).toLocaleString('pt-PT')}` : 'Envio automático após 1h e 24h'}
+                                >
+                                  <Clock className="h-2.5 w-2.5" />
+                                  {count === 0 ? 'Auto 1h/24h' : `${count}/2 follow-up`}
+                                </span>
+                              );
+                            })()}
                           </td>
                           <td className="py-2.5 sm:py-3.5 px-2 sm:px-4">
                             <div className="flex items-center gap-1.5">
@@ -4181,6 +4274,39 @@ return (
                                   <CheckCircle className="h-3 w-3 text-emerald-600" />
                                   <span>Ativo</span>
                                 </span>
+                              )}
+                              {order.status === 'pending' && order.clientEmail && (
+                                <>
+                                  <button
+                                    onClick={() => handleOrderFollowUp(order.id, 'send')}
+                                    disabled={followUpLoadingId === order.id}
+                                    className="inline-flex items-center gap-1 px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-[10px] sm:text-xs font-bold transition cursor-pointer whitespace-nowrap disabled:opacity-50"
+                                    title="Enviar e-mail de follow-up agora"
+                                  >
+                                    {followUpLoadingId === order.id ? (
+                                      <Loader2 className="h-3 w-3 animate-spin" />
+                                    ) : (
+                                      <Send className="h-3 w-3" />
+                                    )}
+                                    <span className="hidden md:inline">Follow-up</span>
+                                  </button>
+                                  <button
+                                    onClick={() => handleOrderFollowUp(order.id, order.followUpPaused ? 'resume' : 'pause')}
+                                    disabled={followUpLoadingId === order.id}
+                                    className={`p-1 sm:p-1.5 rounded-md transition cursor-pointer ${
+                                      order.followUpPaused
+                                        ? 'text-emerald-600 hover:bg-emerald-50'
+                                        : 'text-amber-600 hover:bg-amber-50'
+                                    }`}
+                                    title={order.followUpPaused ? 'Retomar follow-up automático' : 'Pausar follow-up automático'}
+                                  >
+                                    {order.followUpPaused ? (
+                                      <Play className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                                    ) : (
+                                      <Pause className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                                    )}
+                                  </button>
+                                </>
                               )}
                               {order.proofUrl && (
                                 <a

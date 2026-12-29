@@ -44,6 +44,10 @@ export interface ServiceOrder {
   proofName?: string;
   status: 'pending' | 'in_progress' | 'completed' | 'cancelled' | 'suspended';
   reference?: string; // Referência do pagamento para rastreamento do webhook
+  cartRecoverySent?: boolean;
+  followUpCount?: number;
+  lastFollowUpAt?: string;
+  followUpPaused?: boolean;
   createdAt: string;
 }
 
