@@ -246,10 +246,11 @@ export async function POST(req: Request) {
       if (!isAdmin) {
         return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
       }
-      const targetId = (ticketId || body.id || '').toLowerCase().trim();
+      const targetId = String(ticketId || body.id || '').toLowerCase().trim();
       if (useMongo) {
         if (targetId) {
-          await TicketModel.deleteMany({ id: { $regex: new RegExp(`^${targetId}$`, 'i') } });
+          const escapedTicketId = targetId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          await TicketModel.deleteMany({ id: { $regex: new RegExp(`^${escapedTicketId}$`, 'i') } });
         }
         const docs = await TicketModel.find({}).sort({ updatedAt: -1 }).lean();
         return NextResponse.json({ success: true, tickets: docs.map(normalizeTicket) });

@@ -317,14 +317,16 @@ export async function POST(req: Request) {
     if (action === 'login') {
       const targetEmail = safeEmail;
       const targetPassword = safePassword;
-      const clientIpAddress = body.ipAddress || '';
-      const clientCountry = body.country || '';
-      const loginIp =
-        clientIpAddress ||
+      const clientIpAddress = typeof body.ipAddress === 'string' ? body.ipAddress.trim() : '';
+      const clientCountry = typeof body.country === 'string' ? body.country.trim() : '';
+      const headerIp =
         req.headers.get('cf-connecting-ip') ||
+        req.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim() ||
         req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
         req.headers.get('x-real-ip') ||
         '';
+      // Priorizar sempre cabeçalhos confiáveis do servidor/CDN para impedir spoofing via body
+      const loginIp = headerIp || clientIpAddress;
 
       if (!targetEmail || !targetPassword) {
         return NextResponse.json({ error: 'E-mail e senha são obrigatórios.' }, { status: 400 });
@@ -378,7 +380,7 @@ export async function POST(req: Request) {
               email: targetEmail,
               type: 'failed_login',
               message: 'Usuário não encontrado',
-              ipAddress: clientIpAddress,
+              ipAddress: loginIp,
               country: clientCountry,
               createdAt: new Date().toISOString()
             });
@@ -387,16 +389,10 @@ export async function POST(req: Request) {
           }
           // Capturar e-mail e enviar convite de criação de conta (ou alertar admin se for bot/suspeito)
           const loginUa = req.headers.get('user-agent') || '';
-          const loginIp =
-            clientIpAddress ||
-            req.headers.get('cf-connecting-ip') ||
-            req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-            req.headers.get('x-real-ip') ||
-            '';
           const loginCountry =
-            clientCountry ||
             req.headers.get('x-vercel-ip-country') ||
             req.headers.get('cf-ipcountry') ||
+            clientCountry ||
             '';
           import('@/lib/unregisteredLoginInvite')
             .then(({ captureAndInviteUnregisteredLogin }) =>
