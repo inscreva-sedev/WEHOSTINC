@@ -6,6 +6,8 @@ export interface IAnalyticsVisit extends Document {
   ip: string;
   userAgent: string;
   country: string;
+  city?: string;
+  region?: string;
   referrer: string;
   userEmail?: string;
   sessionId: string;
@@ -17,7 +19,9 @@ const AnalyticsVisitSchema = new Schema<IAnalyticsVisit>({
   page: { type: String, required: true },
   ip: { type: String, default: 'unknown' },
   userAgent: { type: String, default: '' },
-  country: { type: String, default: 'MZ' },
+  country: { type: String, default: 'XX', uppercase: true, trim: true },
+  city: { type: String, default: '' },
+  region: { type: String, default: '' },
   referrer: { type: String, default: '' },
   userEmail: { type: String, default: '' },
   sessionId: { type: String, default: '' },
@@ -28,6 +32,7 @@ const AnalyticsVisitSchema = new Schema<IAnalyticsVisit>({
 AnalyticsVisitSchema.index({ timestamp: -1 });
 AnalyticsVisitSchema.index({ page: 1 });
 AnalyticsVisitSchema.index({ sessionId: 1 });
+AnalyticsVisitSchema.index({ country: 1, timestamp: -1 });
 
 const AnalyticsVisitModel: Model<IAnalyticsVisit> =
   mongoose.models.AnalyticsVisit ||

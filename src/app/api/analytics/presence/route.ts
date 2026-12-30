@@ -5,6 +5,7 @@ import AnalyticsVisitModel from '@/lib/models/AnalyticsVisit';
 import UserModel from '@/lib/models/User';
 import AnalyticsMilestoneModel from '@/lib/models/AnalyticsMilestone';
 import { checkAndNotifyActiveUsersPeak } from '@/lib/analyticsMilestones';
+import { detectCountryFromRequest } from '@/lib/geoDetect';
 
 let FALLBACK_PRESENCE: any[] = [];
 const ONLINE_THRESHOLD_MS = 5 * 60 * 1000; // 5 minutos = "online"
@@ -42,6 +43,7 @@ export async function GET() {
             userName: p.userName || (p.isGuest ? 'Visitante' : p.userEmail),
             userAvatar: (p as any).userAvatar || '',
             role: (p as any).role || 'user',
+            country: (p as any).country || 'XX',
             currentPage: p.currentPage || '/',
             lastSeen: p.lastSeen,
             onlineSince: (p as any).onlineSince || p.lastSeen,
@@ -67,6 +69,7 @@ export async function GET() {
             userName: isGuest ? `Visitante #${(v.sessionId || 'anon').slice(-4).toUpperCase()}` : v.userEmail,
             userAvatar: '',
             role: 'user',
+            country: (v as any).country || 'XX',
             currentPage: v.page || '/',
             lastSeen: v.timestamp,
             onlineSince: v.timestamp,
@@ -133,6 +136,7 @@ export async function GET() {
           userName: dbUser?.name || p.userName || (p.isGuest ? 'Visitante' : p.userEmail),
           userAvatar: dbUser?.avatar || p.userAvatar || '',
           role: dbUser?.role || p.role || 'user',
+          country: p.country || 'XX',
           currentPage: p.currentPage || '/',
           lastSeen: p.lastSeen,
           onlineSince: p.onlineSince || p.lastSeen,
@@ -209,6 +213,7 @@ export async function POST(req: NextRequest) {
       } catch (err) {}
     }
 
+    const geo = await detectCountryFromRequest(req);
     const nowMs = Date.now();
     const now = new Date(nowMs).toISOString();
     const basePresenceData = {
@@ -216,6 +221,7 @@ export async function POST(req: NextRequest) {
       userName: effectiveName,
       userAvatar: resolvedAvatar,
       role: resolvedRole,
+      ...(geo.country !== 'XX' ? { country: geo.country } : {}),
       lastSeen: now,
       currentPage: currentPage || '/',
       sessionId: cleanSession,

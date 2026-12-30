@@ -30,6 +30,8 @@ import AdminAiTopBar from '@/components/AdminAiTopBar';
 import AdminSidebar from '@/components/AdminSidebar';
 import EmailAgentControl from '@/components/EmailAgentControl';
 import { useCurrency } from '@/context/CurrencyContext';
+import CountryFlag from '@/components/CountryFlag';
+import TrafficByCountryPanel, { CountryTrafficStat } from '@/components/admin/TrafficByCountryPanel';
 
 const ADMIN_CANNED_RESPONSES = [
   {
@@ -368,10 +370,19 @@ export default function AdminPage() {
   const [academyTab, setAcademyTab] = useState<'orders' | 'enrollments' | 'certificates'>('orders');
 
   // Analytics State
-  const [onlineUsers, setOnlineUsers] = useState<Array<{ userEmail: string; userName: string; userAvatar?: string; role?: string; lastSeen: string; onlineSince?: string; currentPage: string; isOnline: boolean; isGuest?: boolean }>>([]);
-  const [recentPresence, setRecentPresence] = useState<Array<{ userEmail: string; userName: string; userAvatar?: string; role?: string; lastSeen: string; onlineSince?: string; currentPage: string; isOnline?: boolean; isGuest?: boolean }>>([]);
+  const [onlineUsers, setOnlineUsers] = useState<Array<{ userEmail: string; userName: string; userAvatar?: string; role?: string; country?: string; lastSeen: string; onlineSince?: string; currentPage: string; isOnline: boolean; isGuest?: boolean }>>([]);
+  const [recentPresence, setRecentPresence] = useState<Array<{ userEmail: string; userName: string; userAvatar?: string; role?: string; country?: string; lastSeen: string; onlineSince?: string; currentPage: string; isOnline?: boolean; isGuest?: boolean }>>([]);
   const [activeUsersPeak, setActiveUsersPeak] = useState<{ peak: number; reachedAt?: string | null }>({ peak: 0, reachedAt: null });
-  const [visitStats, setVisitStats] = useState<{ total: number; uniqueVisitors: number; topPages: Array<{ page: string; count: number }>; milestones?: any }>({ total: 0, uniqueVisitors: 0, topPages: [] });
+  const [visitStats, setVisitStats] = useState<{
+    total: number;
+    uniqueVisitors: number;
+    topPages: Array<{ page: string; count: number }>;
+    countryStats: CountryTrafficStat[];
+    totalCountries: number;
+    topTimelineCountries: string[];
+    countryTimeline: Array<Record<string, string | number>>;
+    milestones?: any;
+  }>({ total: 0, uniqueVisitors: 0, topPages: [], countryStats: [], totalCountries: 0, topTimelineCountries: [], countryTimeline: [] });
   const [leadsStats, setLeadsStats] = useState<{ total: number; uncontacted: number; contacted: number; converted: number } | null>(null);
   const [visitStatsPeriod, setVisitStatsPeriod] = useState<'today' | 'week' | 'month' | 'all'>('all');
   const [paymentMethods, setPaymentMethods] = useState<{
@@ -721,7 +732,16 @@ export default function AdminPage() {
       }
       if (visitsRes.ok) {
         const data = await visitsRes.json();
-        setVisitStats({ total: data.total || 0, uniqueVisitors: data.uniqueVisitors || 0, topPages: data.topPages || [], milestones: data.milestones });
+        setVisitStats({
+          total: data.total || 0,
+          uniqueVisitors: data.uniqueVisitors || 0,
+          topPages: data.topPages || [],
+          countryStats: data.countryStats || [],
+          totalCountries: data.totalCountries || 0,
+          topTimelineCountries: data.topTimelineCountries || [],
+          countryTimeline: data.countryTimeline || [],
+          milestones: data.milestones,
+        });
       }
       if (leadsRes.ok) {
         const data = await leadsRes.json();
@@ -2289,6 +2309,7 @@ return (
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5">
+                          {u.country && <CountryFlag code={u.country} size="xs" />}
                           <p className="text-[10px] sm:text-sm font-semibold text-gray-900 truncate">{u.userName}</p>
                           {u.isGuest ? (
                             <span className="text-[8px] bg-slate-100 text-slate-600 font-medium px-1 rounded">Visitante</span>
@@ -2336,6 +2357,7 @@ return (
                             </div>
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-1.5 flex-wrap">
+                                {u.country && <CountryFlag code={u.country} size="xs" />}
                                 <p className="text-[10px] sm:text-xs font-semibold text-gray-700 truncate">{u.userName}</p>
                                 {!u.isGuest && (
                                   <span className="text-[8px] bg-blue-50 text-blue-700 font-bold px-1 rounded border border-blue-200/50">Registado</span>
@@ -2511,6 +2533,23 @@ return (
               </div>
             </div>
           </div>
+
+          {/* Tráfego por País de Origem */}
+          <TrafficByCountryPanel
+            countryStats={visitStats.countryStats}
+            totalCountries={visitStats.totalCountries}
+            totalViews={visitStats.total}
+            totalUniqueVisitors={visitStats.uniqueVisitors}
+            topTimelineCountries={visitStats.topTimelineCountries}
+            countryTimeline={visitStats.countryTimeline}
+            period={visitStatsPeriod}
+            onPeriodChange={(p) => {
+              setVisitStatsPeriod(p);
+              fetchAnalytics(p);
+            }}
+            isLoading={isSyncingData}
+            formatValue={(val) => formatSensitiveValue(val, false)}
+          />
 
           {/* Top KPIs */}
           <div id="sec-kpis" className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-6 mb-6 sm:mb-8 scroll-mt-28">

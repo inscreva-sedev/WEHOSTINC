@@ -4,8 +4,65 @@ import AnalyticsVisitModel from '@/lib/models/AnalyticsVisit';
 import UserPresenceModel from '@/lib/models/UserPresence';
 import { checkAndNotifyMilestones } from '@/lib/analyticsMilestones';
 import AnalyticsMilestoneModel from '@/lib/models/AnalyticsMilestone';
+import { detectCountryFromRequest, extractClientIp, normalizeCountryCode } from '@/lib/geoDetect';
 
 let FALLBACK_VISITS: any[] = [];
+
+interface CountryStatItem {
+  country: string;
+  views: number;
+  uniqueVisitors: number;
+  percentage: number;
+  lastVisit: string;
+}
+
+function buildCountryStatsFromList(visits: any[], totalViews: number): CountryStatItem[] {
+  const map = new Map<string, { views: number; sessions: Set<string>; lastVisit: string }>();
+  for (const v of visits) {
+    const code = normalizeCountryCode(v.country);
+    const entry = map.get(code) || { views: 0, sessions: new Set<string>(), lastVisit: '' };
+    entry.views += 1;
+    if (v.sessionId) entry.sessions.add(v.sessionId);
+    if (v.timestamp && v.timestamp > entry.lastVisit) entry.lastVisit = v.timestamp;
+    map.set(code, entry);
+  }
+  const denom = totalViews > 0 ? totalViews : 1;
+  return Array.from(map.entries())
+    .map(([country, data]) => ({
+      country,
+      views: data.views,
+      uniqueVisitors: data.sessions.size,
+      percentage: Math.round((data.views / denom) * 1000) / 10,
+      lastVisit: data.lastVisit,
+    }))
+    .sort((a, b) => b.views - a.views || b.uniqueVisitors - a.uniqueVisitors);
+}
+
+function buildCountryTimelineFromRows(
+  rows: Array<{ date: string; country: string; views: number }>,
+  topCountries: string[]
+): Array<Record<string, string | number>> {
+  const topSet = new Set(topCountries);
+  const byDate = new Map<string, Record<string, string | number>>();
+
+  for (const row of rows) {
+    if (!row.date) continue;
+    const code = normalizeCountryCode(row.country);
+    const key = topSet.has(code) ? code : 'OUTROS';
+    let entry = byDate.get(row.date);
+    if (!entry) {
+      entry = { date: row.date };
+      for (const c of topCountries) entry[c] = 0;
+      entry['OUTROS'] = 0;
+      byDate.set(row.date, entry);
+    }
+    entry[key] = (Number(entry[key]) || 0) + row.views;
+  }
+
+  return Array.from(byDate.values()).sort((a, b) =>
+    String(a.date).localeCompare(String(b.date))
+  );
+}
 
 async function tryMongo() {
   try { await connectDB(); return true; }
@@ -33,16 +90,104 @@ export async function GET(req: NextRequest) {
 
       const query = since ? { timestamp: { $gte: since.toISOString() } } : {};
       
-      // Contagem exata total no MongoDB Atlas
-      const totalCount = await AnalyticsVisitModel.countDocuments(query);
-      const visits = await AnalyticsVisitModel.find(query).sort({ timestamp: -1 }).limit(1000).lean();
+      // Contagem exata total no MongoDB Atlas + agregações por sessão, página, país e tendência diária
+      const [totalCount, uniqueSessionsAgg, topPagesAgg, countryAgg, timelineAgg, visits] = await Promise.all([
+        AnalyticsVisitModel.countDocuments(query),
+        AnalyticsVisitModel.aggregate([
+          { $match: query },
+          { $group: { _id: '$sessionId' } },
+          { $count: 'count' },
+        ]),
+        AnalyticsVisitModel.aggregate([
+          { $match: query },
+          { $group: { _id: '$page', count: { $sum: 1 } } },
+          { $sort: { count: -1 } },
+          { $limit: 5 },
+        ]),
+        AnalyticsVisitModel.aggregate([
+          { $match: query },
+          {
+            $group: {
+              _id: { $toUpper: { $ifNull: ['$country', 'XX'] } },
+              views: { $sum: 1 },
+              sessions: { $addToSet: '$sessionId' },
+              lastVisit: { $max: '$timestamp' },
+            },
+          },
+          {
+            $project: {
+              _id: 0,
+              country: '$_id',
+              views: 1,
+              uniqueVisitors: { $size: '$sessions' },
+              lastVisit: 1,
+            },
+          },
+          { $sort: { views: -1, uniqueVisitors: -1 } },
+        ]),
+        AnalyticsVisitModel.aggregate([
+          { $match: query },
+          {
+            $group: {
+              _id: {
+                date: { $substrBytes: [{ $ifNull: ['$timestamp', ''] }, 0, 10] },
+                country: { $toUpper: { $ifNull: ['$country', 'XX'] } },
+              },
+              views: { $sum: 1 },
+            },
+          },
+          {
+            $project: {
+              _id: 0,
+              date: '$_id.date',
+              country: '$_id.country',
+              views: 1,
+            },
+          },
+          { $sort: { date: 1 } },
+        ]),
+        AnalyticsVisitModel.find(query).sort({ timestamp: -1 }).limit(100).lean(),
+      ]);
 
-      // Sessões únicas
-      const uniqueSessions = new Set(visits.map((v: any) => v.sessionId)).size;
-      const uniquePages = visits.reduce((acc: Record<string, number>, v: any) => {
-        acc[v.page] = (acc[v.page] || 0) + 1;
-        return acc;
-      }, {});
+      const uniqueSessions = uniqueSessionsAgg[0]?.count || 0;
+      const denom = totalCount > 0 ? totalCount : 1;
+
+      // Normalizar e mesclar eventuais códigos legados
+      const mergedCountries = new Map<string, CountryStatItem>();
+      for (const row of countryAgg as Array<{ country: string; views: number; uniqueVisitors: number; lastVisit: string }>) {
+        const code = normalizeCountryCode(row.country);
+        const existing = mergedCountries.get(code);
+        if (existing) {
+          existing.views += row.views;
+          existing.uniqueVisitors += row.uniqueVisitors;
+          if (row.lastVisit > existing.lastVisit) existing.lastVisit = row.lastVisit;
+        } else {
+          mergedCountries.set(code, {
+            country: code,
+            views: row.views,
+            uniqueVisitors: row.uniqueVisitors,
+            percentage: 0,
+            lastVisit: row.lastVisit || '',
+          });
+        }
+      }
+
+      const countryStats = Array.from(mergedCountries.values())
+        .map((c) => ({
+          ...c,
+          percentage: Math.round((c.views / denom) * 1000) / 10,
+        }))
+        .sort((a, b) => b.views - a.views || b.uniqueVisitors - a.uniqueVisitors);
+
+      const totalCountries = countryStats.filter((c) => c.country !== 'XX').length;
+      const topTimelineCountries = countryStats
+        .filter((c) => c.country !== 'XX')
+        .slice(0, 5)
+        .map((c) => c.country);
+      const countryTimeline = buildCountryTimelineFromRows(
+        timelineAgg as Array<{ date: string; country: string; views: number }>,
+        topTimelineCountries
+      ).slice(-30);
 
       // Buscar marcos actuais de visualizações e visitantes únicos
       const milestones = await AnalyticsMilestoneModel.find().lean();
@@ -53,17 +198,18 @@ export async function GET(req: NextRequest) {
       checkAndNotifyMilestones().catch(() => {});
 
       return NextResponse.json({
-        total: totalCount || visits.length,
+        total: totalCount,
         uniqueVisitors: uniqueSessions,
-        visits: visits.slice(0, 100),
-        topPages: Object.entries(uniquePages)
-          .sort(([, a], [, b]) => (b as number) - (a as number))
-          .slice(0, 5)
-          .map(([page, count]) => ({ page, count })),
+        visits,
+        topPages: topPagesAgg.map((p: any) => ({ page: p._id, count: p.count })),
+        countryStats,
+        totalCountries,
+        topTimelineCountries,
+        countryTimeline,
         milestones: {
           pageViews: {
-            lastMilestone: viewsMilestone?.lastMilestone || Math.floor((totalCount || visits.length) / 100) * 100,
-            nextMilestone: (viewsMilestone?.lastMilestone ? viewsMilestone.lastMilestone + 100 : Math.floor((totalCount || visits.length) / 100) * 100 + 100),
+            lastMilestone: viewsMilestone?.lastMilestone || Math.floor(totalCount / 100) * 100,
+            nextMilestone: (viewsMilestone?.lastMilestone ? viewsMilestone.lastMilestone + 100 : Math.floor(totalCount / 100) * 100 + 100),
             step: 100
           },
           uniqueVisitors: {
@@ -77,11 +223,25 @@ export async function GET(req: NextRequest) {
   } catch (e) { console.error('MongoDB error (analytics/visits):', e); }
 
   const fallbackSessions = new Set(FALLBACK_VISITS.map(v => v.sessionId)).size;
+  const fallbackCountryStats = buildCountryStatsFromList(FALLBACK_VISITS, FALLBACK_VISITS.length);
+  const fallbackTopCountries = fallbackCountryStats
+    .filter((c) => c.country !== 'XX')
+    .slice(0, 5)
+    .map((c) => c.country);
+  const fallbackTimelineRows = FALLBACK_VISITS.map((v) => ({
+    date: String(v.timestamp || '').slice(0, 10),
+    country: v.country || 'XX',
+    views: 1,
+  }));
   return NextResponse.json({
     total: FALLBACK_VISITS.length,
     uniqueVisitors: fallbackSessions,
     visits: FALLBACK_VISITS.slice(0, 100),
-    topPages: []
+    topPages: [],
+    countryStats: fallbackCountryStats,
+    totalCountries: fallbackCountryStats.filter((c) => c.country !== 'XX').length,
+    topTimelineCountries: fallbackTopCountries,
+    countryTimeline: buildCountryTimelineFromRows(fallbackTimelineRows, fallbackTopCountries).slice(-30),
   });
 }
 
@@ -95,9 +255,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'page e sessionId são obrigatórios' }, { status: 400 });
     }
 
-    // Obter IP do cabeçalho
-    const forwarded = req.headers.get('x-forwarded-for');
-    const ip = forwarded ? forwarded.split(',')[0].trim() : req.headers.get('x-real-ip') || 'unknown';
+    // Obter IP e país de origem real da requisição
+    const ip = extractClientIp(req);
+    const geo = await detectCountryFromRequest(req, ip);
     const userAgent = req.headers.get('user-agent') || '';
     const now = new Date().toISOString();
 
@@ -106,7 +266,9 @@ export async function POST(req: NextRequest) {
       page,
       ip,
       userAgent,
-      country: 'MZ',
+      country: geo.country,
+      city: geo.city || '',
+      region: geo.region || '',
       referrer: referrer || '',
       userEmail: userEmail || '',
       sessionId,
@@ -131,6 +293,7 @@ export async function POST(req: NextRequest) {
         {
           userEmail: visitPresenceEmail,
           userName: visitPresenceName,
+          ...(geo.country !== 'XX' ? { country: geo.country } : {}),
           lastSeen: now,
           currentPage: page,
           sessionId: sessionId || '',
