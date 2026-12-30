@@ -319,14 +319,34 @@ export async function POST(req: Request) {
       const targetPassword = safePassword;
       const clientIpAddress = body.ipAddress || '';
       const clientCountry = body.country || '';
+      const loginIp =
+        clientIpAddress ||
+        req.headers.get('cf-connecting-ip') ||
+        req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+        req.headers.get('x-real-ip') ||
+        '';
 
       if (!targetEmail || !targetPassword) {
         return NextResponse.json({ error: 'E-mail e senha são obrigatórios.' }, { status: 400 });
       }
 
+      // Verificar se o IP ou e-mail já foi bloqueado por atividade suspeita / bot
+      if (useMongo) {
+        try {
+          const { isLoginTargetBlocked } = await import('@/lib/unregisteredLoginInvite');
+          const blockStatus = await isLoginTargetBlocked(targetEmail, loginIp);
+          if (blockStatus.blocked) {
+            return NextResponse.json(
+              { error: 'Acesso bloqueado temporariamente por atividade suspeita detetada.' },
+              { status: 403 }
+            );
+          }
+        } catch (_) {}
+      }
+
       // Rate limiting para prevenir força bruta
       const rateLimitResult = rateLimit(
-        getRateLimitIdentifier(clientIpAddress, targetEmail),
+        getRateLimitIdentifier(loginIp, targetEmail),
         5, // 5 tentativas
         60000 // 1 minuto
       );
@@ -365,6 +385,29 @@ export async function POST(req: Request) {
           } catch (e) {
             console.error('Erro ao registrar log de segurança:', e);
           }
+          // Capturar e-mail e enviar convite de criação de conta (ou alertar admin se for bot/suspeito)
+          const loginUa = req.headers.get('user-agent') || '';
+          const loginIp =
+            clientIpAddress ||
+            req.headers.get('cf-connecting-ip') ||
+            req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+            req.headers.get('x-real-ip') ||
+            '';
+          const loginCountry =
+            clientCountry ||
+            req.headers.get('x-vercel-ip-country') ||
+            req.headers.get('cf-ipcountry') ||
+            '';
+          import('@/lib/unregisteredLoginInvite')
+            .then(({ captureAndInviteUnregisteredLogin }) =>
+              captureAndInviteUnregisteredLogin({
+                email: targetEmail,
+                country: loginCountry,
+                ipAddress: loginIp,
+                userAgent: loginUa,
+              })
+            )
+            .catch(() => {});
           return NextResponse.json({ error: 'Usuário não encontrado.' }, { status: 401 });
         }
 

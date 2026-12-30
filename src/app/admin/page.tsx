@@ -2888,12 +2888,17 @@ return (
                               ⛔ Conta Suspensa
                             </span>
                           )}
+                          {log.type === 'suspicious_bot' && (
+                            <span className="bg-rose-100 text-rose-800 font-bold px-1.5 sm:px-2 py-0.5 rounded text-[9px] sm:text-[10px] border border-rose-200">
+                              🤖 Bot / Suspeito
+                            </span>
+                          )}
                         </td>
                         <td className="py-2 sm:py-2.5 px-2 sm:px-3 text-gray-700 text-[10px] sm:text-xs hidden sm:table-cell">{log.message}</td>
                         <td className="py-2 sm:py-2.5 px-2 sm:px-3">
                           {log.country ? (
-                            <span className="flex items-center space-x-1 sm:space-x-1.5 font-semibold text-gray-900 text-[10px] sm:text-xs">
-                              <span className="text-sm sm:text-lg">{getCountryFlag(log.country)}</span>
+                            <span className="flex items-center space-x-1.5 sm:space-x-2 font-semibold text-gray-900 text-[10px] sm:text-xs">
+                              <CountryFlag code={log.country} size="sm" />
                               <span className="hidden sm:inline">{log.country}</span>
                             </span>
                           ) : (

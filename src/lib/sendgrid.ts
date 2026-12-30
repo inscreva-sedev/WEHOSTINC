@@ -2054,3 +2054,126 @@ export async function sendRevistaInviteEmail(opts: {
   });
 }
 
+/**
+ * E-mail enviado automaticamente quando alguém tenta fazer login com um e-mail
+ * que ainda não possui conta registada na plataforma.
+ */
+export async function sendUnregisteredLoginInviteEmail(toEmail: string) {
+  const registerUrl = `${SITE_URL}/register?email=${encodeURIComponent(toEmail)}`;
+
+  return sendEmail({
+    to: toEmail,
+    subject: 'Notámos que tentou aceder à WEHOSTHERE — Crie a sua conta em 1 minuto',
+    html: `
+      <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:600px;margin:0 auto;color:#111;">
+        ${WEHOSTHERE_EMAIL_BANNER}
+        <div style="${WEHOSTHERE_MESH_HEADER_BG}padding:28px 32px;border-radius:16px 16px 0 0;text-align:center;">
+          <p style="color:#374151;margin:0;font-size:14px;font-weight:600;">Plataforma de Hospedagem, Domínios &amp; Soluções Digitais</p>
+        </div>
+        <div style="background:#f9fafb;padding:36px 32px;border-radius:0 0 16px 16px;border:1px solid #e5e7eb;">
+          <h2 style="color:#1e3a8a;font-size:21px;margin-top:0;">Ainda não tem conta na WEHOSTHERE?</h2>
+          <p style="color:#374151;line-height:1.7;font-size:14px;">
+            Olá! O nosso sistema verificou que tentou iniciar sessão na plataforma com o endereço <strong>${toEmail}</strong>, mas este e-mail ainda não está associado a nenhuma conta.
+          </p>
+          <p style="color:#374151;line-height:1.7;font-size:14px;">
+            Criar a sua conta leva menos de 1 minuto e dá-lhe acesso imediato ao painel de cliente, registo de domínios, hospedagem profissional, e-mail corporativo e suporte dedicado.
+          </p>
+
+          <div style="text-align:center;margin:28px 0;">
+            <a href="${registerUrl}" style="display:block;width:100%;padding:14px 24px;background:#0a0a0a;color:#ffffff;border:1px solid rgba(16,185,129,0.35);border-radius:9999px;font-size:14px;font-weight:700;text-decoration:none;text-align:center;box-sizing:border-box;box-shadow:0 2px 10px rgba(0,0,0,0.12);">
+              Criar a Minha Conta Agora →
+            </a>
+            <p style="font-size:11px;color:#6b7280;margin:8px 0 0;">O seu e-mail já vai pré-preenchido no formulário de registo.</p>
+          </div>
+
+          <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;">
+
+          <p style="color:#6b7280;font-size:12px;line-height:1.6;margin:0;">
+            Se não foi você quem tentou aceder à plataforma, pode ignorar este e-mail com segurança.<br>
+            <strong>Equipa WEHOSTHERE</strong> &bull; <a href="${SITE_URL}" style="color:#1e3a8a;text-decoration:none;">${SITE_URL}</a>
+          </p>
+        </div>
+      </div>`,
+  });
+}
+
+/**
+ * Alerta de segurança enviado ao administrador quando um bot ou e-mail suspeito
+ * é detetado e bloqueado (e-mail + IP) no login.
+ */
+export async function sendAdminSuspiciousLoginAlertEmail(opts: {
+  email: string;
+  ipAddress?: string;
+  country?: string;
+  reason: string;
+  attempts?: number;
+}) {
+  const recipients = Array.from(
+    new Set(
+      [
+        'info@wehosthere.com',
+        process.env.ADMIN_NOTIFICATION_EMAIL || '',
+        process.env.ADMIN_EMAIL || '',
+      ]
+        .map((e) => e.trim().toLowerCase())
+        .filter(Boolean)
+    )
+  );
+  const auditUrl = `${SITE_URL}/admin#sec-auditoria`;
+  const detectedAt = new Date().toLocaleString('pt-MZ', { timeZone: 'Africa/Maputo' });
+
+  const html = `
+      <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:600px;margin:0 auto;color:#111827;border-radius:16px;overflow:hidden;border:1px solid #fecaca;background:#ffffff;">
+        ${WEHOSTHERE_EMAIL_BANNER}
+        <div style="background:#fef2f2;padding:24px 28px;border-bottom:1px solid #fecaca;text-align:center;">
+          <span style="display:inline-block;padding:4px 12px;background:#dc2626;color:#ffffff;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;margin-bottom:10px;">
+            Alerta Crítico de Segurança
+          </span>
+          <h2 style="margin:0;color:#991b1b;font-size:20px;">Bot ou E-mail Suspeito Bloqueado</h2>
+        </div>
+        <div style="padding:28px;">
+          <p style="color:#374151;font-size:14px;line-height:1.6;margin-top:0;">
+            O sistema de segurança da <strong>WEHOSTHERE</strong> identificou e bloqueou automaticamente por <strong>24 horas</strong> uma tentativa suspeita de login (e-mail + IP bloqueados). Nenhum e-mail de convite foi enviado.
+          </p>
+          <table style="width:100%;border-collapse:collapse;background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;font-size:13px;margin:18px 0;">
+            <tr>
+              <td style="padding:10px 14px;color:#6b7280;font-weight:600;border-bottom:1px solid #e5e7eb;width:140px;">E-mail Alvo</td>
+              <td style="padding:10px 14px;color:#111827;font-weight:700;border-bottom:1px solid #e5e7eb;">${opts.email}</td>
+            </tr>
+            <tr>
+              <td style="padding:10px 14px;color:#6b7280;font-weight:600;border-bottom:1px solid #e5e7eb;">IP Bloqueado</td>
+              <td style="padding:10px 14px;color:#111827;font-family:monospace;border-bottom:1px solid #e5e7eb;">${opts.ipAddress || 'Desconhecido'}</td>
+            </tr>
+            <tr>
+              <td style="padding:10px 14px;color:#6b7280;font-weight:600;border-bottom:1px solid #e5e7eb;">País</td>
+              <td style="padding:10px 14px;color:#111827;border-bottom:1px solid #e5e7eb;">${opts.country && opts.country !== 'XX' ? opts.country : 'Desconhecido'}</td>
+            </tr>
+            <tr>
+              <td style="padding:10px 14px;color:#6b7280;font-weight:600;border-bottom:1px solid #e5e7eb;">Motivo</td>
+              <td style="padding:10px 14px;color:#991b1b;font-weight:600;border-bottom:1px solid #e5e7eb;">${opts.reason}</td>
+            </tr>
+            <tr>
+              <td style="padding:10px 14px;color:#6b7280;font-weight:600;">Data/Hora (MZ)</td>
+              <td style="padding:10px 14px;color:#111827;">${detectedAt}</td>
+            </tr>
+          </table>
+          <div style="text-align:center;margin:24px 0 8px;">
+            <a href="${auditUrl}" style="display:inline-block;padding:12px 24px;background:#111827;color:#ffffff;border-radius:9999px;font-size:13px;font-weight:700;text-decoration:none;">
+              Ver Central de Auditoria no Painel →
+            </a>
+          </div>
+        </div>
+      </div>`;
+
+  const results = await Promise.all(
+    recipients.map((to) =>
+      sendEmail({
+        to,
+        subject: `🚨 [Segurança WEHOSTHERE] Bot/E-mail Suspeito Bloqueado: ${opts.email}`,
+        html,
+      })
+    )
+  );
+  return results[0];
+}
+

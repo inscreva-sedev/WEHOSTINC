@@ -3,7 +3,7 @@ import mongoose, { Schema, Document, Model } from 'mongoose';
 export interface ISecurityLog extends Document {
   id: string;
   email: string;
-  type: 'failed_login' | 'account_locked' | 'suspended_attempt';
+  type: 'failed_login' | 'account_locked' | 'suspended_attempt' | 'suspicious_bot';
   message: string;
   ipAddress?: string;
   country?: string;
