@@ -2300,22 +2300,22 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
         onCancel={() => setIsConfirmOpen(false)}
       />
 
-      {/* CABEÇALHO COMPACTO E MODERNO */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#171a20] via-[#1d222c] to-[#11151d] text-white px-5 py-5 sm:px-7 sm:py-6 shadow-sm border border-[#2a2f3a]">
+      {/* CABEÇALHO COMPACTO E MODERNO (TEMA BRANCO) */}
+      <div className="relative overflow-hidden rounded-2xl bg-white text-[#171a20] px-5 py-5 sm:px-7 sm:py-6 shadow-xs border border-slate-200/90">
         <div
-          className="pointer-events-none absolute -right-12 -top-12 w-64 h-64 rounded-full opacity-25 blur-2xl"
-          style={{ background: 'radial-gradient(circle, rgba(62,106,225,0.7) 0%, transparent 70%)' }}
+          className="pointer-events-none absolute -right-12 -top-12 w-64 h-64 rounded-full opacity-15 blur-2xl"
+          style={{ background: 'radial-gradient(circle, rgba(62,106,225,0.45) 0%, transparent 70%)' }}
         />
         <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-[#3e6ae1]/20 border border-[#3e6ae1]/40 flex items-center justify-center shrink-0">
-              <Sparkles className="w-5 h-5 text-[#6b93ff]" />
+            <div className="w-10 h-10 rounded-xl bg-[#3e6ae1]/10 border border-[#3e6ae1]/20 flex items-center justify-center shrink-0">
+              <Sparkles className="w-5 h-5 text-[#3e6ae1]" />
             </div>
             <div>
-              <span className="inline-block text-[10px] font-bold uppercase tracking-[0.18em] text-[#8aa9ff]">
+              <span className="inline-block text-[10px] font-bold uppercase tracking-[0.18em] text-[#3e6ae1]">
                 Prospeção B2B
               </span>
-              <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white leading-tight">
+              <h2 className="text-lg sm:text-xl font-bold tracking-tight text-[#171a20] leading-tight">
                 Campanhas &amp; Leads
               </h2>
             </div>
@@ -2325,7 +2325,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
             <button
               type="button"
               onClick={handleOpenCampaignFromSelection}
-              className="px-5 py-2.5 rounded-xl bg-[#3e6ae1] hover:bg-[#3457c0] text-white text-xs sm:text-sm font-semibold transition cursor-pointer shadow-sm"
+              className="px-5 py-2.5 rounded-xl bg-[#3e6ae1] hover:bg-[#3457c0] text-white text-xs sm:text-sm font-semibold transition-all duration-150 active:scale-[0.98] cursor-pointer shadow-xs"
             >
               Compor Campanha ({eligibleForCampaign.length})
             </button>
@@ -2335,9 +2335,9 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                 setSubView('leads');
                 setShowAiDiscover(true);
               }}
-              className="px-5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs sm:text-sm font-semibold transition-all duration-150 active:scale-[0.98] cursor-pointer flex items-center gap-1.5"
+              className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-[#171a20] border border-slate-200 text-xs sm:text-sm font-semibold transition-all duration-150 active:scale-[0.98] cursor-pointer flex items-center gap-1.5"
             >
-              <Sparkles className="w-4 h-4 text-[#8aa9ff]" />
+              <Sparkles className="w-4 h-4 text-[#3e6ae1]" />
               Buscar com IA
             </button>
             <button
@@ -2346,7 +2346,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                 setSubView('leads');
                 setShowImporter(true);
               }}
-              className="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 text-xs sm:text-sm font-semibold transition cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs sm:text-sm font-semibold transition-all duration-150 active:scale-[0.98] cursor-pointer"
             >
               Importar Lista
             </button>
