@@ -260,6 +260,7 @@ export default function AdminPage() {
   const [subscriptions, setSubscriptions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isSyncingData, setIsSyncingData] = useState(true);
+  const [isRefreshingAnalytics, setIsRefreshingAnalytics] = useState(false);
 
   const handleAdminNavigate = useCallback((url: string) => {
     const tabMap: Record<string, string> = {
@@ -2233,9 +2234,27 @@ return (
                   <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 bg-emerald-500 rounded-full animate-pulse" />
                   <h3 className="font-bold text-gray-900 text-xs sm:text-sm">Online Agora</h3>
                 </div>
-                <span className={`text-[10px] sm:text-xs font-bold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full ${onlineUsers.length > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-500'}`}>
-                  {onlineUsers.length} utilizador{onlineUsers.length !== 1 ? 'es' : ''}
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className={`text-[10px] sm:text-xs font-bold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full ${onlineUsers.length > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-500'}`}>
+                    {onlineUsers.length} utilizador{onlineUsers.length !== 1 ? 'es' : ''}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setIsRefreshingAnalytics(true);
+                      try {
+                        await fetchAnalytics(visitStatsPeriod);
+                      } finally {
+                        setIsRefreshingAnalytics(false);
+                      }
+                    }}
+                    disabled={isRefreshingAnalytics}
+                    title="Atualizar Online Agora e Visitantes"
+                    className="p-1.5 rounded-lg bg-white border border-gray-200 hover:bg-gray-100 text-gray-600 transition cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingAnalytics ? 'animate-spin text-primary-600' : ''}`} />
+                  </button>
+                </div>
               </div>
 
               {/* Barra fixa do Pico Recorde de Utilizadores Ativos */}
@@ -2407,19 +2426,37 @@ return (
                   <BarChart2 className="h-4 w-4 sm:h-5 sm:w-5 text-primary-600" />
                   <h3 className="font-bold text-gray-900 text-xs sm:text-sm">Visitantes do Site</h3>
                 </div>
-                <div className="flex rounded-lg border border-gray-200 overflow-hidden text-[10px] sm:text-xs font-semibold">
-                  {(['today', 'week', 'month', 'all'] as const).map((p) => (
-                    <button
-                      key={p}
-                      onClick={() => {
-                        setVisitStatsPeriod(p);
-                        fetchAnalytics(p);
-                      }}
-                      className={`px-2 sm:px-3 py-1 sm:py-1.5 transition cursor-pointer ${visitStatsPeriod === p ? 'bg-primary-600 text-white font-bold' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
-                    >
-                      {p === 'today' ? 'Hoje' : p === 'week' ? '7 dias' : p === 'month' ? '30 dias' : 'Todo'}
-                    </button>
-                  ))}
+                <div className="flex items-center gap-2">
+                  <div className="flex rounded-lg border border-gray-200 overflow-hidden text-[10px] sm:text-xs font-semibold">
+                    {(['today', 'week', 'month', 'all'] as const).map((p) => (
+                      <button
+                        key={p}
+                        onClick={() => {
+                          setVisitStatsPeriod(p);
+                          fetchAnalytics(p);
+                        }}
+                        className={`px-2 sm:px-3 py-1 sm:py-1.5 transition cursor-pointer ${visitStatsPeriod === p ? 'bg-primary-600 text-white font-bold' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
+                      >
+                        {p === 'today' ? 'Hoje' : p === 'week' ? '7 dias' : p === 'month' ? '30 dias' : 'Todo'}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setIsRefreshingAnalytics(true);
+                      try {
+                        await fetchAnalytics(visitStatsPeriod);
+                      } finally {
+                        setIsRefreshingAnalytics(false);
+                      }
+                    }}
+                    disabled={isRefreshingAnalytics}
+                    title="Atualizar métricas de visitantes"
+                    className="p-1.5 rounded-lg bg-white border border-gray-200 hover:bg-gray-100 text-gray-600 transition cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingAnalytics ? 'animate-spin text-primary-600' : ''}`} />
+                  </button>
                 </div>
               </div>
 
