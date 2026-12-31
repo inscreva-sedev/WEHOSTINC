@@ -17,11 +17,149 @@ export const maxDuration = 60;
 const DAILY_GOAL = 100;
 const DEFAULT_HOURLY_TARGET = 12;
 
+let isHunterRunning = false;
+
+async function executeHunterJob(params: {
+  goal: number;
+  hourlyCap: number;
+  emailFilter: EmailFilterMode;
+  geminiKey?: string;
+  openRouterKey?: string;
+  openRouterModel: string;
+}) {
+  const { goal, hourlyCap, emailFilter, geminiKey, openRouterKey, openRouterModel } = params;
+
+  await connectDB();
+  const { startOfDayUtc, dateStamp } = getMaputoTodayBounds();
+
+  const todayCount = await MarketingLead.countDocuments({
+    createdAt: { $gte: startOfDayUtc },
+    tags: 'ia-prospeccao',
+  });
+
+  if (todayCount >= goal) {
+    return {
+      success: true,
+      goalReached: true,
+      todayCount,
+      goal,
+      createdNow: 0,
+      message: `Meta diária já atingida (${todayCount}/${goal} leads hoje).`,
+    };
+  }
+
+  const batchTarget = Math.min(hourlyCap, goal - todayCount);
+
+  const existingDocs = (await MarketingLead.find({})
+    .select('email')
+    .limit(500)
+    .lean()) as Array<{ email?: string }>;
+  const existingSet = new Set(
+    existingDocs.map((d) => String(d.email || '').toLowerCase().trim()).filter(Boolean)
+  );
+
+  const maputoHour = (new Date().getUTCHours() + 2) % 24;
+  const baseIndex = maputoHour + Math.floor(todayCount / 10);
+
+  let createdNow = 0;
+  let totalDuplicates = 0;
+  let totalInvalidMx = 0;
+  const attemptsLog: Array<{ sector: string; location: string; created: number; duplicates: number }> = [];
+
+  const maxAttempts = 4;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    if (createdNow >= batchTarget) break;
+
+    const sector = AI_ROTATION_SECTORS[(baseIndex + attempt) % AI_ROTATION_SECTORS.length];
+    const location = AI_ROTATION_LOCATIONS[(baseIndex + attempt * 3) % AI_ROTATION_LOCATIONS.length];
+    const remaining = batchTarget - createdNow;
+
+    const pass = await runSingleDiscoveryPass({
+      sector,
+      location,
+      limit: remaining,
+      emailFilter,
+      initialStatus: 'aguarda_validacao',
+      tags: ['ia-cron', `ia-cron-${dateStamp}`, 'ia-prospeccao'],
+      existingSet,
+      geminiKey,
+      openRouterKey,
+      openRouterModel,
+    });
+
+    let savedInPass = 0;
+    for (const candidate of pass.accepted) {
+      try {
+        const already = await MarketingLead.exists({ email: candidate.email });
+        if (already) {
+          totalDuplicates++;
+          continue;
+        }
+        await MarketingLead.create({
+          companyName: candidate.companyName,
+          email: candidate.email,
+          contactName: candidate.contactName,
+          sector: candidate.sector,
+          priority: candidate.priority,
+          status: 'aguarda_validacao',
+          emailProvider: candidate.emailProvider,
+          suggestedDomain: candidate.suggestedDomain,
+          suggestedEmail: candidate.suggestedEmail,
+          tags: candidate.tags,
+          notes: candidate.notes,
+          mxValid: 'valid',
+          mxCheckedAt: new Date(),
+        });
+        savedInPass++;
+        createdNow++;
+      } catch {
+        // Ignora conflito de índice único
+      }
+    }
+
+    totalDuplicates += pass.duplicates;
+    totalInvalidMx += pass.invalidMx;
+    attemptsLog.push({
+      sector,
+      location,
+      created: savedInPass,
+      duplicates: pass.duplicates,
+    });
+  }
+
+  const newTodayTotal = todayCount + createdNow;
+  const goalReachedNow = newTodayTotal >= goal;
+
+  if (goalReachedNow && todayCount < goal) {
+    try {
+      await sendPushToAdmins({
+        title: `Meta IA Atingida: ${newTodayTotal} novos leads hoje!`,
+        message: `O piloto automático atingiu a meta diária de ${goal} novas empresas. Aceda a Comunicação > Prospecção para revisar.`,
+        url: '/admin/comunicacao',
+        tag: `ai-goal-${dateStamp}`,
+      });
+    } catch (pushErr) {
+      console.warn('[Cron AI Lead Hunter] Falha ao enviar push:', pushErr);
+    }
+  }
+
+  return {
+    success: true,
+    goalReached: goalReachedNow,
+    todayCountBefore: todayCount,
+    todayCountAfter: newTodayTotal,
+    goal,
+    createdNow,
+    duplicatesSkipped: totalDuplicates,
+    invalidMxSkipped: totalInvalidMx,
+    attempts: attemptsLog,
+  };
+}
+
 /**
  * Cron Inteligente de Captação de Leads com Meta Diária (100 novas empresas/dia).
- * Schedule sugerido: 0 22,23,0-7 * * * (a cada 1h das 00:00 às 09:00 Africa/Maputo).
- * Se encontrar empresas já existentes na base, roda automaticamente para o próximo sector/cidade
- * até fechar o lote da hora ou atingir a meta diária de 100 leads.
+ * Responde 200 OK imediatamente em background (evita timeout de 30s no cron-job.org).
+ * Passe ?sync=1 para aguardar o relatório síncrono completo.
  */
 export async function GET(req: Request) {
   const cronAuthError = requireCronSecret(req);
@@ -49,9 +187,9 @@ export async function GET(req: Request) {
       rawFilter === 'gmail' || rawFilter === 'corporativo' || rawFilter === 'gratuito'
         ? rawFilter
         : 'all';
+    const syncMode = searchParams.get('sync') === '1';
 
-    const { startOfDayUtc, dateStamp } = getMaputoTodayBounds();
-
+    const { startOfDayUtc } = getMaputoTodayBounds();
     const todayCount = await MarketingLead.countDocuments({
       createdAt: { $gte: startOfDayUtc },
       tags: 'ia-prospeccao',
@@ -68,112 +206,54 @@ export async function GET(req: Request) {
       });
     }
 
-    const batchTarget = Math.min(hourlyCap, goal - todayCount);
-
-    const existingDocs = (await MarketingLead.find({})
-      .select('email')
-      .limit(500)
-      .lean()) as Array<{ email?: string }>;
-    const existingSet = new Set(
-      existingDocs.map((d) => String(d.email || '').toLowerCase().trim()).filter(Boolean)
-    );
-
-    const maputoHour = (new Date().getUTCHours() + 2) % 24;
-    const baseIndex = maputoHour + Math.floor(todayCount / 10);
-
-    let createdNow = 0;
-    let totalDuplicates = 0;
-    let totalInvalidMx = 0;
-    const attemptsLog: Array<{ sector: string; location: string; created: number; duplicates: number }> = [];
-
-    // Tenta até 4 combinações diferentes de sector/cidade se encontrar duplicados
-    const maxAttempts = 4;
-    for (let attempt = 0; attempt < maxAttempts; attempt++) {
-      if (createdNow >= batchTarget) break;
-
-      const sector = AI_ROTATION_SECTORS[(baseIndex + attempt) % AI_ROTATION_SECTORS.length];
-      const location = AI_ROTATION_LOCATIONS[(baseIndex + attempt * 3) % AI_ROTATION_LOCATIONS.length];
-      const remaining = batchTarget - createdNow;
-
-      const pass = await runSingleDiscoveryPass({
-        sector,
-        location,
-        limit: remaining,
+    if (syncMode) {
+      const result = await executeHunterJob({
+        goal,
+        hourlyCap,
         emailFilter,
-        initialStatus: 'aguarda_validacao',
-        tags: ['ia-cron', `ia-cron-${dateStamp}`, 'ia-prospeccao'],
-        existingSet,
         geminiKey,
         openRouterKey,
         openRouterModel,
       });
+      return NextResponse.json(result);
+    }
 
-      let savedInPass = 0;
-      for (const candidate of pass.accepted) {
-        try {
-          const already = await MarketingLead.exists({ email: candidate.email });
-          if (already) {
-            totalDuplicates++;
-            continue;
-          }
-          await MarketingLead.create({
-            companyName: candidate.companyName,
-            email: candidate.email,
-            contactName: candidate.contactName,
-            sector: candidate.sector,
-            priority: candidate.priority,
-            status: 'aguarda_validacao',
-            emailProvider: candidate.emailProvider,
-            suggestedDomain: candidate.suggestedDomain,
-            suggestedEmail: candidate.suggestedEmail,
-            tags: candidate.tags,
-            notes: candidate.notes,
-            mxValid: 'valid',
-            mxCheckedAt: new Date(),
-          });
-          savedInPass++;
-          createdNow++;
-        } catch {
-          // Ignora conflito de índice único se ocorrer em concorrência
-        }
-      }
-
-      totalDuplicates += pass.duplicates;
-      totalInvalidMx += pass.invalidMx;
-      attemptsLog.push({
-        sector,
-        location,
-        created: savedInPass,
-        duplicates: pass.duplicates,
+    if (isHunterRunning) {
+      return NextResponse.json({
+        success: true,
+        alreadyRunning: true,
+        todayCount,
+        goal,
+        message: 'Captação de leads já está em execução em segundo plano.',
       });
     }
 
-    const newTodayTotal = todayCount + createdNow;
-    const goalReachedNow = newTodayTotal >= goal;
-
-    if (goalReachedNow && todayCount < goal) {
-      try {
-        await sendPushToAdmins({
-          title: `Meta IA Atingida: ${newTodayTotal} novos leads hoje!`,
-          message: `O piloto automático atingiu a meta diária de ${goal} novas empresas. Aceda a Comunicação > Prospecção para revisar.`,
-          url: '/admin/comunicacao',
-          tag: `ai-goal-${dateStamp}`,
-        });
-      } catch (pushErr) {
-        console.warn('[Cron AI Lead Hunter] Falha ao enviar push:', pushErr);
-      }
-    }
+    isHunterRunning = true;
+    void executeHunterJob({
+      goal,
+      hourlyCap,
+      emailFilter,
+      geminiKey,
+      openRouterKey,
+      openRouterModel,
+    })
+      .then((res) => {
+        console.log('[Cron AI Lead Hunter] Concluído:', JSON.stringify(res));
+      })
+      .catch((err) => {
+        console.error('[Cron AI Lead Hunter] Erro em background:', err);
+      })
+      .finally(() => {
+        isHunterRunning = false;
+      });
 
     return NextResponse.json({
       success: true,
-      goalReached: goalReachedNow,
-      todayCountBefore: todayCount,
-      todayCountAfter: newTodayTotal,
+      started: true,
+      todayCount,
       goal,
-      createdNow,
-      duplicatesSkipped: totalDuplicates,
-      invalidMxSkipped: totalInvalidMx,
-      attempts: attemptsLog,
+      batchTarget: Math.min(hourlyCap, goal - todayCount),
+      message: 'Captação iniciada em segundo plano.',
     });
   } catch (err: any) {
     console.error('[Cron AI Lead Hunter] Erro:', err);

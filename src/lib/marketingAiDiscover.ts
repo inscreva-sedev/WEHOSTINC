@@ -217,6 +217,9 @@ export async function queryGeminiWithSearch(
       if (!res.ok) {
         const errBody = await res.text().catch(() => '');
         lastError = `Gemini (${model}) HTTP ${res.status}: ${errBody.slice(0, 180)}`;
+        if (res.status === 429 || res.status === 401 || res.status === 403) {
+          break;
+        }
         continue;
       }
 
