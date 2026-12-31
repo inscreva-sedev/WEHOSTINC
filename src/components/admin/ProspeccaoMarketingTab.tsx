@@ -246,6 +246,16 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
     'aguarda_validacao'
   );
   const [isImporting, setIsImporting] = useState(false);
+  const [importProgress, setImportProgress] = useState<{
+    total: number;
+    processed: number;
+    inserted: number;
+    existing: number;
+    currentBatch: number;
+    totalBatches: number;
+    stageLabel: string;
+    done: boolean;
+  } | null>(null);
 
   // Compositor de Campanha & Proposta Direta 1-para-1
   const [sendMode, setSendMode] = useState<'campaign' | 'direct'>('campaign');
@@ -820,33 +830,116 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       onToast({ message: 'Cole a lista de contactos antes de importar.', type: 'error' });
       return;
     }
+
+    const lines = rawImportText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    const BATCH_SIZE = 25;
+    const chunks: string[][] = [];
+    for (let i = 0; i < lines.length; i += BATCH_SIZE) {
+      chunks.push(lines.slice(i, i + BATCH_SIZE));
+    }
+
+    const totalItems = Math.max(parsedPreview.leads.length, lines.length, 1);
+    const totalBatches = Math.max(chunks.length, 1);
+
     setIsImporting(true);
+    setImportProgress({
+      total: totalItems,
+      processed: 0,
+      inserted: 0,
+      existing: 0,
+      currentBatch: 1,
+      totalBatches,
+      stageLabel: `A iniciar processamento (${totalBatches} ${totalBatches === 1 ? 'lote' : 'lotes'})...`,
+      done: false,
+    });
+
+    let totalInserted = 0;
+    let totalExisting = 0;
+    let processedLines = 0;
+
     try {
-      const res = await fetch('/api/admin/marketing/leads', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'import_text',
-          rawText: rawImportText,
-          tag: importTag,
-          defaultStatus: importInitialStatus,
-        }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        const s = data.summary;
-        onToast({
-          message: `Importação concluída: ${s.inserted} novos leads adicionados (${s.existing} já existiam).`,
-          type: 'success',
+      for (let idx = 0; idx < chunks.length; idx++) {
+        const chunk = chunks[idx];
+        setImportProgress((prev) =>
+          prev
+            ? {
+                ...prev,
+                currentBatch: idx + 1,
+                stageLabel: `A processar lote ${idx + 1} de ${totalBatches}...`,
+              }
+            : null
+        );
+
+        const res = await fetch('/api/admin/marketing/leads', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'import_text',
+            rawText: chunk.join('\n'),
+            tag: importTag,
+            defaultStatus: importInitialStatus,
+          }),
         });
-        setRawImportText('');
-        setShowImporter(false);
-        await loadAll();
-      } else {
-        onToast({ message: data.error || 'Erro ao importar leads.', type: 'error' });
+        const data = await res.json();
+        if (!data.success) {
+          onToast({ message: data.error || 'Erro ao importar leads.', type: 'error' });
+          setImportProgress(null);
+          return;
+        }
+
+        const s = data.summary || { inserted: 0, existing: 0 };
+        totalInserted += Number(s.inserted) || 0;
+        totalExisting += Number(s.existing) || 0;
+        processedLines += chunk.length;
+
+        const approxProcessed =
+          idx === chunks.length - 1
+            ? totalItems
+            : Math.min(totalItems, Math.round((processedLines / lines.length) * totalItems));
+
+        setImportProgress({
+          total: totalItems,
+          processed: approxProcessed,
+          inserted: totalInserted,
+          existing: totalExisting,
+          currentBatch: idx + 1,
+          totalBatches,
+          stageLabel:
+            idx === chunks.length - 1
+              ? 'A sincronizar base de dados...'
+              : `Lote ${idx + 1}/${totalBatches} concluído`,
+          done: false,
+        });
       }
+
+      setImportProgress({
+        total: totalItems,
+        processed: totalItems,
+        inserted: totalInserted,
+        existing: totalExisting,
+        currentBatch: totalBatches,
+        totalBatches,
+        stageLabel: 'Importação concluída com sucesso!',
+        done: true,
+      });
+
+      onToast({
+        message: `Importação concluída: ${totalInserted} novos leads adicionados (${totalExisting} já existiam).`,
+        type: 'success',
+      });
+
+      await loadAll();
+      await new Promise((r) => setTimeout(r, 850));
+      setRawImportText('');
+      setShowImporter(false);
+      setImportProgress(null);
     } catch {
       onToast({ message: 'Erro de comunicação ao importar leads.', type: 'error' });
+      setImportProgress(null);
     } finally {
       setIsImporting(false);
     }
@@ -2127,7 +2220,8 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                   {leads.length > 0 && (
                     <button
                       onClick={() => setShowImporter(false)}
-                      className="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold cursor-pointer"
+                      disabled={isImporting}
+                      className="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 disabled:opacity-50 text-gray-700 text-xs font-bold cursor-pointer"
                     >
                       Fechar
                     </button>
@@ -2137,11 +2231,104 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                     disabled={isImporting || parsedPreview.leads.length === 0}
                     className="px-5 py-2.5 rounded-md bg-[#3e6ae1] hover:bg-[#3457c0] disabled:opacity-50 text-white text-xs font-medium flex items-center gap-2 cursor-pointer transition"
                   >
-                    <Upload className="w-4 h-4" />
-                    {isImporting ? 'A importar...' : `Importar ${parsedPreview.leads.length || ''} Empresas`}
+                    {isImporting ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Upload className="w-4 h-4" />
+                    )}
+                    {isImporting
+                      ? `A importar (${importProgress ? Math.round((importProgress.processed / Math.max(1, importProgress.total)) * 100) : 0}%)...`
+                      : `Importar ${parsedPreview.leads.length || ''} Empresas`}
                   </button>
                 </div>
               </div>
+
+              {/* Barra de Progresso Dinâmica e Ilustrada */}
+              {importProgress && (
+                <div
+                  className={`mt-3 rounded-2xl border p-4 transition-all duration-300 ${
+                    importProgress.done
+                      ? 'bg-emerald-50/70 border-emerald-200'
+                      : 'bg-gradient-to-br from-slate-50 via-indigo-50/40 to-white border-indigo-200/80'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                    <div className="flex items-center gap-2">
+                      {importProgress.done ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      ) : (
+                        <Loader2 className="w-4 h-4 text-[#3e6ae1] animate-spin shrink-0" />
+                      )}
+                      <span className="text-xs font-bold text-gray-900">
+                        {importProgress.stageLabel}
+                      </span>
+                      <span className="text-[11px] font-semibold text-gray-500">
+                        (Lote {importProgress.currentBatch}/{importProgress.totalBatches})
+                      </span>
+                    </div>
+                    <span
+                      className={`text-sm font-extrabold tabular-nums ${
+                        importProgress.done ? 'text-emerald-700' : 'text-[#3e6ae1]'
+                      }`}
+                    >
+                      {Math.min(
+                        100,
+                        Math.round(
+                          (importProgress.processed / Math.max(1, importProgress.total)) * 100
+                        )
+                      )}
+                      %
+                    </span>
+                  </div>
+
+                  {/* Barra com gradiente e brilho animado */}
+                  <div className="w-full h-3 bg-gray-200/80 rounded-full overflow-hidden p-0.5">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ease-out relative overflow-hidden ${
+                        importProgress.done
+                          ? 'bg-gradient-to-r from-emerald-500 to-teal-500'
+                          : 'bg-gradient-to-r from-[#3e6ae1] via-indigo-500 to-emerald-500'
+                      }`}
+                      style={{
+                        width: `${Math.max(
+                          4,
+                          Math.min(
+                            100,
+                            Math.round(
+                              (importProgress.processed / Math.max(1, importProgress.total)) * 100
+                            )
+                          )
+                        )}%`,
+                      }}
+                    >
+                      {!importProgress.done && (
+                        <div className="absolute inset-0 bg-white/25 animate-pulse" />
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Contadores em tempo real */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 mt-3 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-gray-200 font-semibold text-gray-700">
+                        Processados:{' '}
+                        <strong className="text-gray-900">
+                          {importProgress.processed}/{importProgress.total}
+                        </strong>
+                      </span>
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-100/80 border border-emerald-200 font-semibold text-emerald-800">
+                        +{importProgress.inserted} novos
+                      </span>
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100/70 border border-amber-200 font-semibold text-amber-800">
+                        {importProgress.existing} já existiam
+                      </span>
+                    </div>
+                    <span className="text-[10px] text-gray-500 font-medium">
+                      Etiqueta: <strong className="text-gray-700">{importTag || '—'}</strong>
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
