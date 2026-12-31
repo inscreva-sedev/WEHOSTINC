@@ -305,6 +305,10 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
     }>
   >([]);
   const [isImportingAiCandidates, setIsImportingAiCandidates] = useState(false);
+  const [aiDailyStats, setAiDailyStats] = useState<{ todayCount: number; goal: number }>({
+    todayCount: 0,
+    goal: 100,
+  });
   const [aiDiscoverSummary, setAiDiscoverSummary] = useState<{
     requested: number;
     candidatesFound: number;
@@ -410,6 +414,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
           setLeads(data.leads || []);
           setSectors(data.sectors || []);
           if (data.stats) setStats(data.stats);
+          if (data.aiDailyStats) setAiDailyStats(data.aiDailyStats);
         }
       }
       if (campRes.ok) {
@@ -2542,13 +2547,31 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                     A IA pesquisa empresas reais no Google, valida o registo MX do domínio, remove duplicados e adiciona cada linha em tempo real na tabela abaixo.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowAiDiscover(false)}
-                  className="text-xs font-semibold text-gray-500 hover:text-gray-800 px-2.5 py-1 rounded-lg hover:bg-gray-100 transition cursor-pointer"
-                >
-                  Fechar
-                </button>
+                <div className="flex items-center gap-3">
+                  <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5 text-right">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                      Meta Diária IA
+                    </div>
+                    <div className="text-xs font-extrabold text-emerald-900 tabular-nums">
+                      {aiDailyStats.todayCount} / {aiDailyStats.goal} empresas
+                    </div>
+                    <div className="w-28 h-1.5 bg-emerald-200/70 rounded-full overflow-hidden mt-1">
+                      <div
+                        className="h-full bg-emerald-600 rounded-full transition-all"
+                        style={{
+                          width: `${Math.min(100, Math.round((aiDailyStats.todayCount / Math.max(1, aiDailyStats.goal)) * 100))}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowAiDiscover(false)}
+                    className="text-xs font-semibold text-gray-500 hover:text-gray-800 px-2.5 py-1 rounded-lg hover:bg-gray-100 transition cursor-pointer"
+                  >
+                    Fechar
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">

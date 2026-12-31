@@ -10,6 +10,7 @@ import {
   suggestCorporateDomain,
   suggestCorporateEmail,
 } from '@/lib/marketingProspection';
+import { getMaputoTodayBounds } from '@/lib/marketingAiDiscover';
 
 export async function GET(req: Request) {
   const adminAuth = await requireAdmin(req);
@@ -116,11 +117,24 @@ export async function GET(req: Request) {
       opt_out: leads.filter((l: any) => l.status === 'opt_out').length,
     };
 
+    const { startOfDayUtc } = getMaputoTodayBounds();
+    const aiTodayCount = leads.filter(
+      (l: any) =>
+        Array.isArray(l.tags) &&
+        l.tags.includes('ia-prospeccao') &&
+        l.createdAt &&
+        new Date(l.createdAt).getTime() >= startOfDayUtc.getTime()
+    ).length;
+
     return NextResponse.json({
       success: true,
       leads,
       sectors,
       stats,
+      aiDailyStats: {
+        todayCount: aiTodayCount,
+        goal: 100,
+      },
     });
   } catch (err: any) {
     console.error('[Marketing Leads GET] Erro:', err);
