@@ -22,7 +22,7 @@ export async function sendOrderFollowUpEmail(
   const serviceName = order.serviceName || 'Plano / Serviço';
 
   if (stage === 2) {
-    const subject = `Último lembrete: o seu pedido #${order.id} (${serviceName}) ainda aguarda conclusão — WEHOSTHERE`;
+    const subject = `Último lembrete: o seu pedido #${order.id} (${serviceName}) ainda aguarda conclusão - WEHOSTHERE`;
     const text = [
       `Olá ${clientName},`,
       '',

@@ -620,7 +620,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       if (!key) continue;
 
       const rawLabel = campVariant
-        ? `${campVariant} — ${cleanCampaignDisplayLabel(camp.adKey || camp.subject)}`
+        ? `${campVariant} - ${cleanCampaignDisplayLabel(camp.adKey || camp.subject)}`
         : cleanCampaignDisplayLabel(
             camp.adKey
               ? camp.adKey
@@ -3082,7 +3082,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                       </span>
                     </div>
                     <span className="text-[10px] text-gray-500 font-medium">
-                      Etiqueta: <strong className="text-gray-700">{importTag || '—'}</strong>
+                      Etiqueta: <strong className="text-gray-700">{importTag || '-'}</strong>
                     </span>
                   </div>
                 </div>

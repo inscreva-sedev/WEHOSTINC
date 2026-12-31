@@ -14,7 +14,7 @@ import {
   suggestCorporateEmail,
 } from '@/lib/marketingProspection';
 
-const FOLLOWUP_STEP_1_SUBJECT = 'Re: {{nome_empresa}} — e-mail corporativo em {{dominio_sugerido}}';
+const FOLLOWUP_STEP_1_SUBJECT = 'Re: {{nome_empresa}} - e-mail corporativo em {{dominio_sugerido}}';
 const FOLLOWUP_STEP_1_BODY = `Olá {{nome_contacto}},
 
 Enviei-lhe uma mensagem há alguns dias sobre a presença digital da {{nome_empresa}}.

@@ -269,7 +269,7 @@ export default function TrafficByCountryPanel({
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-[10px] uppercase tracking-wider font-bold text-indigo-600">
-                  1º Lugar — País que mais visita
+                  1º Lugar - País que mais visita
                 </p>
                 <p className="text-sm sm:text-base font-extrabold text-gray-900 truncate">
                   {topCountry.name}

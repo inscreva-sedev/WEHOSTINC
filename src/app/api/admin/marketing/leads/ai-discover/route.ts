@@ -109,7 +109,7 @@ export async function POST(req: Request) {
             message:
               attempt === 0
                 ? `A pesquisar empresas reais de "${currentSector}" em "${currentLocation}"...`
-                : `Faltam ${remaining} lead(s) para completar a meta — a fazer nova pesquisa em "${currentSector}" (${currentLocation})...`,
+                : `Faltam ${remaining} lead(s) para completar a meta - a fazer nova pesquisa em "${currentSector}" (${currentLocation})...`,
           });
 
           const pass = await runSingleDiscoveryPass({

@@ -2063,7 +2063,7 @@ export async function sendUnregisteredLoginInviteEmail(toEmail: string) {
 
   return sendEmail({
     to: toEmail,
-    subject: 'Notámos que tentou aceder à WEHOSTHERE — Crie a sua conta em 1 minuto',
+    subject: 'Notámos que tentou aceder à WEHOSTHERE - Crie a sua conta em 1 minuto',
     html: `
       <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:600px;margin:0 auto;color:#111;">
         ${WEHOSTHERE_EMAIL_BANNER}

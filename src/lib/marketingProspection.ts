@@ -682,7 +682,7 @@ export function getSectorOpeningHook(
 ): string {
   const s = (sector || '').toLowerCase();
   if (s.includes('imobili')) {
-    return `No sector imobiliário, os compradores avaliam a confiança da agência logo no primeiro contacto — enviar propostas a partir de ${suggestedDomain} em vez de um Gmail gratuito transmite muito mais segurança na negociação de imóveis.`;
+    return `No sector imobiliário, os compradores avaliam a confiança da agência logo no primeiro contacto - enviar propostas a partir de ${suggestedDomain} em vez de um Gmail gratuito transmite muito mais segurança na negociação de imóveis.`;
   }
   if (s.includes('engenharia') || s.includes('constru')) {
     return `Em concursos e orçamentos de engenharia e construção, apresentar a ${companyName} com domínio próprio (${suggestedDomain}) e e-mail corporativo reforça a credibilidade técnica da empresa junto a clientes e parceiros.`;
