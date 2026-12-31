@@ -48,6 +48,14 @@ export const AI_ROTATION_SECTORS = [
   'Comércio e Distribuição',
   'Restauração e Catering',
   'Advocacia e Serviços Jurídicos',
+  'Arquitetura e Design',
+  'Farmácias e Laboratórios',
+  'Energia Solar e Eletricidade',
+  'Gráficas e Publicidade',
+  'Segurança Privada',
+  'Oficinas e Automóveis',
+  'Agricultura e Agronegócio',
+  'Limpeza e Manutenção Industrial',
 ];
 
 export const AI_ROTATION_LOCATIONS = [

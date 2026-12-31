@@ -58,8 +58,9 @@ async function executeHunterJob(params: {
     existingDocs.map((d) => String(d.email || '').toLowerCase().trim()).filter(Boolean)
   );
 
-  const maputoHour = (new Date().getUTCHours() + 2) % 24;
-  const baseIndex = maputoHour + Math.floor(todayCount / 10);
+  const daySeed = Math.floor(startOfDayUtc.getTime() / (24 * 60 * 60 * 1000));
+  const batchSlot = Math.floor(todayCount / Math.max(1, batchTarget));
+  const baseIndex = daySeed * 4 + batchSlot;
 
   let createdNow = 0;
   let totalDuplicates = 0;
