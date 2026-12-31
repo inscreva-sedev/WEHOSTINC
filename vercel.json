@@ -106,7 +106,7 @@
     },
     {
       "path": "/api/cron/ai-lead-hunter",
-      "schedule": "0 22,23,0-7 * * *"
+      "schedule": "0 22 * * *"
     }
   ]
 }
