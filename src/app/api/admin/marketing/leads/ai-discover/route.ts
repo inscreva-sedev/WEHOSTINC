@@ -515,7 +515,8 @@ REGRAS OBRIGATÓRIAS:
             noteParts.push(`Fonte: ${item.sourceUrl}`);
           }
 
-          const doc = await MarketingLead.create({
+          const candidatePayload = {
+            tempId: `${email}-${Date.now()}-${created}`,
             companyName,
             email,
             contactName: item.contactName || '',
@@ -527,16 +528,16 @@ REGRAS OBRIGATÓRIAS:
             suggestedEmail,
             tags: Array.from(new Set([customTag, 'ia-prospeccao'])),
             notes: noteParts.join(' | '),
-            mxValid: 'valid',
-            mxCheckedAt: new Date(),
-          });
+            sourceUrl: item.sourceUrl || '',
+            mxValid: 'valid' as const,
+          };
 
           existingSet.add(email);
           created++;
 
           send({
             type: 'lead',
-            lead: doc.toObject(),
+            lead: candidatePayload,
             progress: { created, limit },
           });
         }

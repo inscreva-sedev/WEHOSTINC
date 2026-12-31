@@ -187,6 +187,69 @@ export async function POST(req: Request) {
       });
     }
 
+    if (action === 'import_structured') {
+      const { leads: rawLeads, tag, defaultStatus } = body;
+      if (!Array.isArray(rawLeads) || rawLeads.length === 0) {
+        return NextResponse.json(
+          { success: false, error: 'Nenhum lead selecionado para importar.' },
+          { status: 400 }
+        );
+      }
+
+      const importTag = String(tag || 'ia-prospeccao').trim() || 'ia-prospeccao';
+      const initialStatus = defaultStatus === 'validado' ? 'validado' : 'aguarda_validacao';
+
+      let inserted = 0;
+      let existing = 0;
+      const now = new Date();
+
+      for (const item of rawLeads) {
+        const email = String(item?.email || '').toLowerCase().trim();
+        const companyName = String(item?.companyName || '').trim();
+        if (!email || !companyName) continue;
+
+        const already = await MarketingLead.exists({ email });
+        if (already) {
+          existing++;
+          continue;
+        }
+
+        const sector = String(item?.sector || 'Geral').trim() || 'Geral';
+        const provider = detectEmailProvider(email);
+        const suggestedDomain =
+          String(item?.suggestedDomain || '').trim() || suggestCorporateDomain(companyName);
+        const suggestedEmail =
+          String(item?.suggestedEmail || '').trim() ||
+          suggestCorporateEmail(companyName, suggestedDomain);
+        const priority = inferCommercialPriority(sector, provider);
+
+        await MarketingLead.create({
+          companyName,
+          email,
+          contactName: String(item?.contactName || '').trim(),
+          sector,
+          priority,
+          status: initialStatus,
+          emailProvider: provider,
+          suggestedDomain,
+          suggestedEmail,
+          tags: Array.isArray(item?.tags) && item.tags.length > 0
+            ? Array.from(new Set([...item.tags, importTag]))
+            : [importTag, 'ia-prospeccao'],
+          notes: String(item?.notes || '').trim(),
+          mxValid: item?.mxValid === 'valid' ? 'valid' : 'unknown',
+          mxCheckedAt: item?.mxValid === 'valid' ? now : null,
+        });
+        inserted++;
+      }
+
+      return NextResponse.json({
+        success: true,
+        inserted,
+        existing,
+      });
+    }
+
     if (action === 'import_text') {
       const { rawText, tag, defaultStatus } = body;
       if (!rawText || typeof rawText !== 'string' || !rawText.trim()) {

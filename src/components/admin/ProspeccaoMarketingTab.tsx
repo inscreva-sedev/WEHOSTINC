@@ -285,6 +285,26 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   const [aiDiscoverLogs, setAiDiscoverLogs] = useState<
     Array<{ kind: 'added' | 'skipped'; companyName: string; email: string; detail: string }>
   >([]);
+  const [aiCandidates, setAiCandidates] = useState<
+    Array<{
+      tempId: string;
+      companyName: string;
+      email: string;
+      contactName?: string;
+      sector: string;
+      priority: LeadPriority;
+      status: LeadStatus;
+      emailProvider: string;
+      suggestedDomain: string;
+      suggestedEmail: string;
+      tags: string[];
+      notes?: string;
+      sourceUrl?: string;
+      mxValid: 'valid' | 'unknown' | 'invalid';
+      selected: boolean;
+    }>
+  >([]);
+  const [isImportingAiCandidates, setIsImportingAiCandidates] = useState(false);
   const [aiDiscoverSummary, setAiDiscoverSummary] = useState<{
     requested: number;
     candidatesFound: number;
@@ -1248,6 +1268,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
     setIsAiDiscovering(true);
     setAiDiscoverStatus('A iniciar pesquisa com IA no Google...');
     setAiDiscoverLogs([]);
+    setAiCandidates([]);
     setAiDiscoverSummary(null);
 
     try {
@@ -1305,28 +1326,17 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
           if (evt.type === 'status') {
             setAiDiscoverStatus(evt.message || '');
           } else if (evt.type === 'lead' && evt.lead) {
-            const newLead: MarketingLeadRecord = evt.lead;
-            setLeads((prev) => [newLead, ...prev.filter((l) => l._id !== newLead._id)]);
-            setStats((prev) => ({
-              ...prev,
-              total: prev.total + 1,
-              gmail: prev.gmail + (newLead.emailProvider === 'gmail' ? 1 : 0),
-              alta: prev.alta + (newLead.priority === 'alta' ? 1 : 0),
-              aguarda_validacao:
-                prev.aguarda_validacao + (newLead.status === 'aguarda_validacao' ? 1 : 0),
-              validado: prev.validado + (newLead.status === 'validado' ? 1 : 0),
-            }));
-            if (newLead.sector) {
-              setSectors((prev) =>
-                prev.includes(newLead.sector) ? prev : [...prev, newLead.sector].sort()
-              );
-            }
+            const candidate = evt.lead;
+            setAiCandidates((prev) => {
+              if (prev.some((c) => c.email === candidate.email)) return prev;
+              return [...prev, { ...candidate, selected: true }];
+            });
             setAiDiscoverLogs((prev) => [
               {
                 kind: 'added',
-                companyName: newLead.companyName,
-                email: newLead.email,
-                detail: `Adicionado (${newLead.sector})`,
+                companyName: candidate.companyName,
+                email: candidate.email,
+                detail: `Encontrado (${candidate.sector})`,
               },
               ...prev,
             ]);
@@ -1350,13 +1360,10 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
             setIsAiDiscovering(false);
             setAiDiscoverSummary(evt.summary);
             setAiDiscoverStatus(
-              `Concluído: ${evt.summary.created} novo(s) lead(s) adicionado(s) em tempo real.`
+              evt.summary.created > 0
+                ? `Pesquisa concluída: ${evt.summary.created} lead(s) pronto(s) para revisão. Escolha quais importar ou descartar.`
+                : 'Pesquisa concluída: nenhum novo lead encontrado com os filtros atuais.'
             );
-            onToast({
-              message: `Busca IA concluída: ${evt.summary.created} novo(s) lead(s) captado(s).`,
-              type: evt.summary.created > 0 ? 'success' : 'error',
-            });
-            await loadAll();
           } else if (evt.type === 'error') {
             setAiDiscoverStatus(evt.error || 'Erro na busca com IA.');
             onToast({ message: evt.error || 'Erro na busca com IA.', type: 'error' });
@@ -1371,6 +1378,54 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       setIsAiDiscovering(false);
       aiAbortRef.current = null;
     }
+  };
+
+  const handleImportAiCandidates = async () => {
+    const selected = aiCandidates.filter((c) => c.selected);
+    if (selected.length === 0) {
+      onToast({ message: 'Selecione pelo menos um lead para importar.', type: 'error' });
+      return;
+    }
+
+    setIsImportingAiCandidates(true);
+    try {
+      const res = await fetch('/api/admin/marketing/leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'import_structured',
+          leads: selected,
+          tag: aiTag.trim() || 'ia-prospeccao',
+          defaultStatus: aiInitialStatus,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        onToast({
+          message: `${data.inserted} lead(s) importado(s) para a base${data.existing > 0 ? ` (${data.existing} já existiam)` : ''}.`,
+          type: 'success',
+        });
+        setAiCandidates([]);
+        setAiDiscoverLogs([]);
+        setAiDiscoverSummary(null);
+        setAiDiscoverStatus('');
+        await loadAll();
+      } else {
+        onToast({ message: data.error || 'Erro ao importar leads.', type: 'error' });
+      }
+    } catch {
+      onToast({ message: 'Erro de rede ao importar leads.', type: 'error' });
+    } finally {
+      setIsImportingAiCandidates(false);
+    }
+  };
+
+  const handleDiscardAiCandidates = () => {
+    setAiCandidates([]);
+    setAiDiscoverLogs([]);
+    setAiDiscoverSummary(null);
+    setAiDiscoverStatus('');
+    onToast({ message: 'Resultados da pesquisa descartados.', type: 'success' });
   };
 
   const handleBulkStatusUpdate = async (newStatus: LeadStatus) => {
@@ -2653,8 +2708,8 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                 </div>
               </div>
 
-              {(aiDiscoverStatus || aiDiscoverLogs.length > 0 || aiDiscoverSummary) && (
-                <div className="bg-gray-50 border border-gray-200 rounded-xl p-3.5 space-y-2.5">
+              {(aiDiscoverStatus || aiCandidates.length > 0 || aiDiscoverLogs.length > 0 || aiDiscoverSummary) && (
+                <div className="bg-gray-50 border border-gray-200 rounded-xl p-3.5 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-xs font-semibold text-gray-800">
                       {isAiDiscovering ? (
@@ -2667,7 +2722,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                     {aiDiscoverSummary && (
                       <div className="flex flex-wrap items-center gap-2 text-[11px]">
                         <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
-                          +{aiDiscoverSummary.created} adicionados
+                          {aiCandidates.length} para revisão
                         </span>
                         {aiDiscoverSummary.duplicates > 0 && (
                           <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold">
@@ -2683,28 +2738,118 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                     )}
                   </div>
 
-                  {aiDiscoverLogs.length > 0 && (
-                    <div className="max-h-40 overflow-y-auto divide-y divide-gray-200/70 bg-white border border-gray-200 rounded-lg">
-                      {aiDiscoverLogs.map((log, idx) => (
-                        <div key={`${log.email}-${idx}`} className="px-3 py-1.5 flex items-center justify-between gap-2 text-[11px]">
-                          <div className="flex items-center gap-2 min-w-0">
-                            {log.kind === 'added' ? (
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                            ) : (
-                              <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                            )}
-                            <span className="font-semibold text-gray-800 truncate">{log.companyName}</span>
-                            <span className="font-mono text-gray-500 truncate">{log.email}</span>
-                          </div>
-                          <span
-                            className={`text-[10px] font-semibold whitespace-nowrap ${
-                              log.kind === 'added' ? 'text-emerald-700' : 'text-amber-700'
+                  {aiCandidates.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="max-h-56 overflow-y-auto divide-y divide-gray-200/70 bg-white border border-gray-200 rounded-lg">
+                        {aiCandidates.map((cand) => (
+                          <div
+                            key={cand.tempId}
+                            className={`px-3 py-2 flex items-center justify-between gap-2 text-[11px] transition ${
+                              cand.selected ? 'bg-white' : 'bg-gray-50/70 opacity-60'
                             }`}
                           >
-                            {log.detail}
-                          </span>
+                            <label className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={cand.selected}
+                                onChange={() =>
+                                  setAiCandidates((prev) =>
+                                    prev.map((c) =>
+                                      c.tempId === cand.tempId ? { ...c, selected: !c.selected } : c
+                                    )
+                                  )
+                                }
+                                className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="font-semibold text-gray-900 truncate">{cand.companyName}</span>
+                                  <span className="font-mono text-gray-600 truncate">{cand.email}</span>
+                                  <span className="px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 text-[10px]">
+                                    {cand.emailProvider === 'gmail' ? 'Gmail' : cand.emailProvider}
+                                  </span>
+                                </div>
+                              </div>
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setAiCandidates((prev) => prev.filter((c) => c.tempId !== cand.tempId))
+                              }
+                              title="Remover este lead da lista"
+                              className="p-1 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded transition cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+
+                      {!isAiDiscovering && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                          <div className="flex items-center gap-2 text-[11px]">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setAiCandidates((prev) => prev.map((c) => ({ ...c, selected: true })))
+                              }
+                              className="text-emerald-700 hover:underline font-semibold cursor-pointer"
+                            >
+                              Selecionar todos
+                            </button>
+                            <span className="text-gray-300">|</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setAiCandidates((prev) => prev.map((c) => ({ ...c, selected: false })))
+                              }
+                              className="text-gray-600 hover:underline font-medium cursor-pointer"
+                            >
+                              Desmarcar todos
+                            </button>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={handleDiscardAiCandidates}
+                              disabled={isImportingAiCandidates}
+                              className="px-3.5 py-1.5 rounded-lg bg-white border border-gray-300 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-gray-700 text-xs font-semibold transition cursor-pointer"
+                            >
+                              Descartar Tudo
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleImportAiCandidates}
+                              disabled={isImportingAiCandidates || aiCandidates.filter((c) => c.selected).length === 0}
+                              className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-sm"
+                            >
+                              {isImportingAiCandidates ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                              )}
+                              Importar Selecionados ({aiCandidates.filter((c) => c.selected).length})
+                            </button>
+                          </div>
                         </div>
-                      ))}
+                      )}
+                    </div>
+                  )}
+
+                  {aiDiscoverLogs.some((l) => l.kind === 'skipped') && (
+                    <div className="max-h-24 overflow-y-auto divide-y divide-gray-200/70 bg-white border border-gray-200 rounded-lg">
+                      {aiDiscoverLogs
+                        .filter((l) => l.kind === 'skipped')
+                        .map((log, idx) => (
+                          <div key={`${log.email}-${idx}`} className="px-3 py-1 flex items-center justify-between gap-2 text-[10px]">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <AlertTriangle className="w-3 h-3 text-amber-500 shrink-0" />
+                              <span className="font-semibold text-gray-700 truncate">{log.companyName}</span>
+                              <span className="font-mono text-gray-400 truncate">{log.email}</span>
+                            </div>
+                            <span className="text-amber-700 font-medium whitespace-nowrap">{log.detail}</span>
+                          </div>
+                        ))}
                     </div>
                   )}
                 </div>
