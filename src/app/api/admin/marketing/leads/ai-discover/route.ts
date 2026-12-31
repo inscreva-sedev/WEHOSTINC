@@ -75,7 +75,7 @@ async function queryGeminiWithSearch(
   geminiKey: string,
   prompt: string
 ): Promise<{ text: string; model: string; groundingCount: number }> {
-  const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+  const models = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-latest', 'gemini-2.5-flash-lite'];
   let lastError = 'Falha ao consultar Gemini.';
 
   for (const model of models) {
@@ -126,16 +126,152 @@ async function queryGeminiWithSearch(
   throw new Error(lastError);
 }
 
+async function fetchDuckDuckGoSnippets(
+  sector: string,
+  location: string
+): Promise<Array<{ title: string; url: string; snippet: string }>> {
+  const queries = [
+    `${sector} ${location} email contacto`,
+    `${sector} ${location} "@gmail.com" OR "geral@" OR "info@"`,
+  ];
+  const results: Array<{ title: string; url: string; snippet: string }> = [];
+  const seenUrls = new Set<string>();
+
+  for (const q of queries) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 7000);
+      const res = await fetch(
+        `https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`,
+        {
+          method: 'GET',
+          headers: {
+            'User-Agent':
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+            'Accept-Language': 'pt-PT,pt;q=0.9,en;q=0.8',
+          },
+          signal: controller.signal,
+        }
+      );
+      clearTimeout(timer);
+      if (!res.ok) continue;
+
+      const html = await res.text();
+      const blockRegex =
+        /<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?(?:<a[^>]*class="result__snippet"[^>]*>([\s\S]*?)<\/a>|<div[^>]*class="result__snippet"[^>]*>([\s\S]*?)<\/div>)/gi;
+
+      let match: RegExpExecArray | null;
+      while ((match = blockRegex.exec(html)) !== null && results.length < 18) {
+        const rawUrl = (match[1] || '').trim();
+        const title = (match[2] || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+        const snippet = (match[3] || match[4] || '')
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        if (!rawUrl || seenUrls.has(rawUrl)) continue;
+        seenUrls.add(rawUrl);
+        results.push({ title, url: rawUrl, snippet });
+      }
+    } catch {
+      // Ignora falha de uma query e tenta a próxima
+    }
+  }
+
+  return results;
+}
+
+async function queryOpenRouterWithSearch(
+  openRouterKey: string,
+  openRouterModel: string,
+  sector: string,
+  location: string,
+  limit: number,
+  excludeSample: string
+): Promise<{ text: string; model: string; groundingCount: number; provider: string }> {
+  const webResults = await fetchDuckDuckGoSnippets(sector, location);
+  const hasSnippets = webResults.length > 0;
+
+  const contextBlock = hasSnippets
+    ? `\n\nRESULTADOS REAIS DE PESQUISA WEB:\n${webResults
+        .map(
+          (r, i) =>
+            `[${i + 1}] Título: ${r.title}\nURL: ${r.url}\nResumo: ${r.snippet}`
+        )
+        .join('\n\n')}`
+    : '';
+
+  const prompt = `Extrai empresas reais e ativas do sector "${sector}" localizadas em "${location}" que tenham um endereço de e-mail público de contacto (como gmail.com, info@, geral@, contacto@, comercial@, etc.).
+
+REGRAS OBRIGATÓRIAS:
+1. Usa APENAS empresas e e-mails reais presentes nos resultados da pesquisa web${hasSnippets ? ' abaixo' : ''}.
+2. NUNCA inventes, adivinhes ou fabriques endereços de e-mail. Se não houver e-mail real publicado para uma empresa, NÃO a incluas.
+3. Tenta extrair até ${Math.min(25, limit + 5)} empresas diferentes.
+4. Evita incluir estes e-mails que já estão na base: ${excludeSample || 'nenhum'}.
+5. Devolve EXCLUSIVAMENTE um array JSON válido neste formato:
+[
+  {
+    "companyName": "Nome da Empresa",
+    "email": "email@encontrado.com",
+    "contactName": "Nome do responsável (se visível, senão vazio)",
+    "sector": "${sector}",
+    "sourceUrl": "URL da página onde o e-mail foi encontrado"
+  }
+]${contextBlock}`;
+
+  const payload: Record<string, unknown> = {
+    model: openRouterModel,
+    messages: [{ role: 'user', content: prompt }],
+    temperature: 0.1,
+  };
+
+  if (!hasSnippets) {
+    payload.plugins = [{ id: 'web', max_results: 8 }];
+  }
+
+  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${openRouterKey}`,
+      'Content-Type': 'application/json',
+      'HTTP-Referer': process.env.NEXT_PUBLIC_SITE_URL || 'https://wehosthere.com',
+      'X-Title': 'WEHOSTHERE Prospection AI',
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const errBody = await res.text().catch(() => '');
+    throw new Error(`OpenRouter (${openRouterModel}) HTTP ${res.status}: ${errBody.slice(0, 200)}`);
+  }
+
+  const data = await res.json();
+  const text = String(data?.choices?.[0]?.message?.content || '').trim();
+  if (!text) {
+    throw new Error(`OpenRouter (${openRouterModel}) retornou resposta vazia.`);
+  }
+
+  return {
+    text,
+    model: openRouterModel,
+    groundingCount: webResults.length,
+    provider: 'openrouter',
+  };
+}
+
 export async function POST(req: Request) {
   const adminAuth = await requireAdmin(req);
   if (adminAuth.error) return adminAuth.error;
 
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!geminiKey) {
+  const openRouterKey = process.env.OPENROUTER_API_KEY?.trim();
+  const openRouterModel = process.env.OPENROUTER_MODEL?.trim() || 'openai/gpt-oss-20b';
+
+  if (!geminiKey && !openRouterKey) {
     return new Response(
       JSON.stringify({
         success: false,
-        error: 'GEMINI_API_KEY não configurada no servidor (.env.local).',
+        error: 'Nenhuma chave de IA configurada (GEMINI_API_KEY ou OPENROUTER_API_KEY).',
       }),
       { status: 400, headers: { 'Content-Type': 'application/json' } }
     );
@@ -210,12 +346,47 @@ REGRAS OBRIGATÓRIAS:
   }
 ]`;
 
-        const aiResult = await queryGeminiWithSearch(geminiKey, prompt);
+        let aiResult: { text: string; model: string; groundingCount: number; provider?: string };
+        if (geminiKey) {
+          try {
+            const gemRes = await queryGeminiWithSearch(geminiKey, prompt);
+            aiResult = { ...gemRes, provider: 'gemini' };
+          } catch (geminiErr: any) {
+            if (!openRouterKey) {
+              throw geminiErr;
+            }
+            send({
+              type: 'status',
+              message: `Gemini indisponível (${String(geminiErr?.message || 'erro').slice(0, 90)}). A usar OpenRouter (${openRouterModel}) com pesquisa web...`,
+            });
+            aiResult = await queryOpenRouterWithSearch(
+              openRouterKey,
+              openRouterModel,
+              sector,
+              location,
+              limit,
+              excludeSample
+            );
+          }
+        } else {
+          send({
+            type: 'status',
+            message: `A pesquisar via OpenRouter (${openRouterModel})...`,
+          });
+          aiResult = await queryOpenRouterWithSearch(
+            openRouterKey!,
+            openRouterModel,
+            sector,
+            location,
+            limit,
+            excludeSample
+          );
+        }
         const candidates = extractJsonArrayFromText(aiResult.text);
 
         send({
           type: 'status',
-          message: `Pesquisa concluída (${candidates.length} candidato(s) encontrado(s) via ${aiResult.model}, ${aiResult.groundingCount} fonte(s) Google). A validar e guardar linha a linha...`,
+          message: `Pesquisa concluída (${candidates.length} candidato(s) encontrado(s) via ${aiResult.provider || 'ia'}/${aiResult.model}, ${aiResult.groundingCount} fonte(s)). A validar e guardar linha a linha...`,
         });
 
         let created = 0;
