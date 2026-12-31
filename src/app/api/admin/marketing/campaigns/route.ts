@@ -243,6 +243,8 @@ export async function POST(req: Request) {
         audienceMode: rawAudienceMode,
         templateId = '',
         adKey = '',
+        variantLabel = '',
+        followUpEnabled = true,
         attachmentFilenames = [],
         includeVisualGallery = false,
         layout = 'marketing',
@@ -401,6 +403,8 @@ export async function POST(req: Request) {
           replyTo: effectiveReplyTo,
           templateId: cleanTemplateId,
           adKey: cleanAdKey,
+          variantLabel: typeof variantLabel === 'string' ? variantLabel.trim().slice(0, 80) : '',
+          followUpEnabled: Boolean(followUpEnabled),
           status: 'sending',
           totalRecipients: Number(totalCampaignRecipients) || eligibleLeads.length,
           skippedCount: 0,
@@ -427,6 +431,9 @@ export async function POST(req: Request) {
 
       for (let i = 0; i < eligibleLeads.length; i++) {
         const lead = eligibleLeads[i];
+        if (lead.mxValid === 'invalid') {
+          continue;
+        }
         const leadWithWa = { ...lead, whatsappNumber: effectiveWhatsappNumber };
         const renderedSubject = renderMarketingTemplate(subject, leadWithWa);
         const renderedBody = renderMarketingTemplate(rawBody, leadWithWa);
@@ -442,6 +449,8 @@ export async function POST(req: Request) {
           whatsappNumber: effectiveWhatsappNumber,
           includeVisualGallery: Boolean(includeVisualGallery),
           layout: layout === 'formal' ? 'formal' : 'marketing',
+          campaignId: String(campaign._id),
+          leadId: String(lead._id),
         });
 
         const res = await sendEmail({
@@ -466,12 +475,19 @@ export async function POST(req: Request) {
           if (res.provider) providersUsedSet.add(res.provider);
 
           const shouldMarkContacted = lead.status !== 'convertido' && lead.status !== 'respondeu';
+          const shouldScheduleFollowUp =
+            Boolean(followUpEnabled) &&
+            shouldMarkContacted &&
+            (Number(lead.followUpStep) || 0) === 0;
           await MarketingLead.updateOne(
             { _id: lead._id },
             {
               $set: {
                 ...(shouldMarkContacted ? { status: 'contactado' } : {}),
                 lastContactedAt: new Date(),
+                ...(shouldScheduleFollowUp
+                  ? { nextFollowUpAt: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000) }
+                  : {}),
               },
               $inc: { contactCount: 1 },
             }
@@ -618,6 +634,13 @@ export async function POST(req: Request) {
           limitReached: limitReachedCount > 0,
         },
       });
+    }
+
+    // 2b. Executar follow-ups automáticos agendados (D+3 / D+7) manualmente
+    if (action === 'run_followups') {
+      const { runDueMarketingFollowUps } = await import('@/lib/marketingFollowups');
+      const summary = await runDueMarketingFollowUps(25);
+      return NextResponse.json({ success: true, summary });
     }
 
     // 3. Envio direto 1-para-1 (Proposta comercial / Candidatura / Cliente específico)

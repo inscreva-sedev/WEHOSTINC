@@ -40,6 +40,15 @@ const MarketingCampaignSchema = new mongoose.Schema({
     default: '',
     trim: true,
   },
+  variantLabel: {
+    type: String,
+    default: '',
+    trim: true,
+  },
+  followUpEnabled: {
+    type: Boolean,
+    default: true,
+  },
   targetFilter: {
     type: String,
     default: 'selected',
@@ -66,6 +75,30 @@ const MarketingCampaignSchema = new mongoose.Schema({
     default: 0,
   },
   sentLeadEmails: {
+    type: [String],
+    default: [],
+  },
+  openCount: {
+    type: Number,
+    default: 0,
+  },
+  uniqueOpenCount: {
+    type: Number,
+    default: 0,
+  },
+  openedLeadEmails: {
+    type: [String],
+    default: [],
+  },
+  clickCount: {
+    type: Number,
+    default: 0,
+  },
+  uniqueClickCount: {
+    type: Number,
+    default: 0,
+  },
+  clickedLeadEmails: {
     type: [String],
     default: [],
   },

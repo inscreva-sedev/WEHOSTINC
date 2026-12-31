@@ -45,6 +45,8 @@ import {
   ProspectionTemplate,
   renderMarketingTemplate,
   WHATSAPP_NUMBER,
+  cleanCampaignDisplayLabel,
+  getSectorOpeningHook,
 } from '@/lib/marketingProspection';
 
 interface MarketingTemplateRecord extends ProspectionTemplate {
@@ -69,6 +71,11 @@ interface MarketingLeadRecord {
   tags: string[];
   notes?: string;
   contactCount?: number;
+  openCount?: number;
+  clickCount?: number;
+  mxValid?: 'unknown' | 'valid' | 'invalid';
+  followUpStep?: number;
+  nextFollowUpAt?: string | null;
   lastContactedAt?: string | null;
   domainAvailability?: 'unknown' | 'available' | 'taken';
   excludeFromCampaigns?: boolean;
@@ -81,12 +88,20 @@ interface MarketingCampaignRecord {
   subject: string;
   templateId?: string;
   adKey?: string;
+  variantLabel?: string;
+  followUpEnabled?: boolean;
   status: string;
   totalRecipients: number;
   sentCount: number;
   failedCount: number;
   skippedCount: number;
   sentLeadEmails?: string[];
+  openCount?: number;
+  uniqueOpenCount?: number;
+  openedLeadEmails?: string[];
+  clickCount?: number;
+  uniqueClickCount?: number;
+  clickedLeadEmails?: string[];
   providersUsed?: string[];
   attachments?: string[];
   failedDetails?: { email: string; error: string }[];
@@ -310,6 +325,10 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   const [isExporting, setIsExporting] = useState(false);
   const [isSyncingReplies, setIsSyncingReplies] = useState(false);
   const [isCheckingDomains, setIsCheckingDomains] = useState(false);
+  const [isValidatingMx, setIsValidatingMx] = useState(false);
+  const [isRunningFollowUps, setIsRunningFollowUps] = useState(false);
+  const [variantLabel, setVariantLabel] = useState('');
+  const [followUpEnabled, setFollowUpEnabled] = useState(true);
 
   const loadAll = async () => {
     setLoading(true);
@@ -534,6 +553,8 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
         key: string;
         label: string;
         sentEmails: Set<string>;
+        openedEmails: Set<string>;
+        clickedEmails: Set<string>;
         repliedEmails: Set<string>;
         campaignCount: number;
       }
@@ -541,24 +562,31 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
 
     for (const camp of campaigns) {
       if (!Array.isArray(camp.sentLeadEmails) || camp.sentLeadEmails.length === 0) continue;
+      const campVariant = (camp.variantLabel || '').trim();
       const campAdKey = (camp.adKey || '').trim().toLowerCase();
       const campTemplateId = (camp.templateId || '').trim();
       const campSubject = (camp.subject || '').trim();
-      const key = campAdKey || campTemplateId.toLowerCase() || campSubject.toLowerCase();
+      const baseKey = campAdKey || campTemplateId.toLowerCase() || campSubject.toLowerCase();
+      const key = campVariant ? `${baseKey}::${campVariant.toLowerCase()}` : baseKey;
       if (!key) continue;
 
-      const label = camp.adKey
-        ? camp.adKey
-        : camp.templateId
-        ? camp.templateId
-        : camp.subject.length > 44
-        ? `${camp.subject.slice(0, 44)}…`
-        : camp.subject;
+      const rawLabel = campVariant
+        ? `${campVariant} — ${cleanCampaignDisplayLabel(camp.adKey || camp.subject)}`
+        : cleanCampaignDisplayLabel(
+            camp.adKey
+              ? camp.adKey
+              : camp.templateId
+              ? camp.templateId
+              : camp.subject
+          );
+      const label = rawLabel.length > 48 ? `${rawLabel.slice(0, 48)}…` : rawLabel;
 
       const entry = groups.get(key) || {
         key,
         label,
         sentEmails: new Set<string>(),
+        openedEmails: new Set<string>(),
+        clickedEmails: new Set<string>(),
         repliedEmails: new Set<string>(),
         campaignCount: 0,
       };
@@ -569,19 +597,35 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
         entry.sentEmails.add(email);
         if (respondedEmails.has(email)) entry.repliedEmails.add(email);
       }
+      for (const rawOpen of camp.openedLeadEmails || []) {
+        const email = String(rawOpen || '').trim().toLowerCase();
+        if (email) entry.openedEmails.add(email);
+      }
+      for (const rawClick of camp.clickedLeadEmails || []) {
+        const email = String(rawClick || '').trim().toLowerCase();
+        if (email) entry.clickedEmails.add(email);
+      }
       groups.set(key, entry);
     }
 
     return Array.from(groups.values())
       .map((g) => {
         const sent = g.sentEmails.size;
+        const opens = g.openedEmails.size;
+        const clicks = g.clickedEmails.size;
         const replied = g.repliedEmails.size;
+        const openRate = sent > 0 ? (opens / sent) * 100 : 0;
+        const clickRate = sent > 0 ? (clicks / sent) * 100 : 0;
         const rate = sent > 0 ? (replied / sent) * 100 : 0;
         return {
           key: g.key,
           label: g.label,
           campaignCount: g.campaignCount,
           sent,
+          opens,
+          openRate,
+          clicks,
+          clickRate,
           replied,
           rate,
         };
@@ -1095,6 +1139,64 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       onToast({ message: 'Erro de rede ao verificar domínios.', type: 'error' });
     } finally {
       setIsCheckingDomains(false);
+    }
+  };
+
+  const handleValidateMx = async () => {
+    setIsValidatingMx(true);
+    try {
+      const res = await fetch('/api/admin/marketing/leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'validate_mx',
+          leadIds: selectedIds.length > 0 ? selectedIds.slice(0, 50) : undefined,
+        }),
+      });
+      const data = await res.json();
+      if (data.success && data.summary) {
+        const s = data.summary;
+        onToast({
+          message: `Validação MX concluída (${s.checked}): ${s.valid} válidos, ${s.invalid} inválidos (pausados).`,
+          type: 'success',
+        });
+        await loadAll();
+      } else {
+        onToast({ message: data.error || 'Erro ao validar registos MX.', type: 'error' });
+      }
+    } catch {
+      onToast({ message: 'Erro de rede ao validar MX.', type: 'error' });
+    } finally {
+      setIsValidatingMx(false);
+    }
+  };
+
+  const handleRunFollowUps = async () => {
+    setIsRunningFollowUps(true);
+    try {
+      const res = await fetch('/api/admin/marketing/campaigns', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'run_followups' }),
+      });
+      const data = await res.json();
+      if (data.success && data.summary) {
+        const s = data.summary;
+        onToast({
+          message:
+            s.processed === 0
+              ? 'Nenhum follow-up D+3/D+7 agendado para hoje.'
+              : `Follow-ups executados: ${s.sent} enviados (${s.failed} falhas).`,
+          type: 'success',
+        });
+        await loadAll();
+      } else {
+        onToast({ message: data.error || 'Erro ao executar follow-ups.', type: 'error' });
+      }
+    } catch {
+      onToast({ message: 'Erro de rede ao executar follow-ups.', type: 'error' });
+    } finally {
+      setIsRunningFollowUps(false);
     }
   };
 
@@ -1631,6 +1733,8 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
             totalCampaignRecipients: total,
             isFinalBatch,
             name: campaignName,
+            variantLabel: variantLabel.trim() || undefined,
+            followUpEnabled,
             subject,
             body,
             leadIds: batch.map((l) => l._id),
@@ -2107,6 +2211,24 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
           >
             <Globe className={`w-3.5 h-3.5 text-[#3e6ae1] ${isCheckingDomains ? 'animate-spin' : ''}`} />
             {isCheckingDomains ? 'A verificar...' : 'Verificar Domínios'}
+          </button>
+          <button
+            onClick={handleValidateMx}
+            disabled={isValidatingMx}
+            className="px-3.5 py-2 rounded-md bg-[#f4f4f4] hover:bg-gray-200 disabled:opacity-50 text-[#171a20] text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+            title="Validar registos MX dos e-mails antes do envio e pausar domínios inválidos"
+          >
+            <ShieldCheck className={`w-3.5 h-3.5 text-indigo-600 ${isValidatingMx ? 'animate-pulse' : ''}`} />
+            {isValidatingMx ? 'A validar MX...' : 'Validar MX'}
+          </button>
+          <button
+            onClick={handleRunFollowUps}
+            disabled={isRunningFollowUps}
+            className="px-3.5 py-2 rounded-md bg-[#f4f4f4] hover:bg-gray-200 disabled:opacity-50 text-[#171a20] text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+            title="Executar cadências de follow-up D+3 e D+7 agendadas"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-amber-600 ${isRunningFollowUps ? 'animate-spin' : ''}`} />
+            {isRunningFollowUps ? 'A enviar...' : 'Follow-ups D+3/D+7'}
           </button>
           <button
             onClick={handleSyncReplies}
@@ -2662,11 +2784,28 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                           </td>
                           <td className="py-3 px-3">
                             <div className="font-mono text-gray-700">{lead.email}</div>
-                            {lead.emailProvider === 'gmail' && (
-                              <span className="inline-block mt-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 border border-rose-100">
-                                Gmail
-                              </span>
-                            )}
+                            <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                              {lead.emailProvider === 'gmail' && (
+                                <span className="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 border border-rose-100">
+                                  Gmail
+                                </span>
+                              )}
+                              {lead.mxValid === 'invalid' && (
+                                <span className="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-700 border border-red-200">
+                                  MX Inválido
+                                </span>
+                              )}
+                              {((lead.openCount || 0) >= 2 || (lead.clickCount || 0) >= 1) && (
+                                <span className="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">
+                                  🔥 Quente
+                                </span>
+                              )}
+                              {((lead.openCount || 0) > 0 || (lead.clickCount || 0) > 0) && (
+                                <span className="inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100">
+                                  👁 {lead.openCount || 0} · 🖱 {lead.clickCount || 0}
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td className="py-3 px-3">
                             {editingDomainLeadId === lead._id ? (
@@ -2794,6 +2933,15 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                           </td>
                           <td className="py-3 px-2 text-right">
                             <div className="inline-flex items-center gap-1">
+                              <a
+                                href={buildWhatsAppLink(lead.companyName, whatsappNumber || WHATSAPP_NUMBER)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 transition cursor-pointer"
+                                title={`Abrir WhatsApp com proposta personalizada para ${lead.companyName}`}
+                              >
+                                <MessageSquareText className="w-3.5 h-3.5" />
+                              </a>
                               <button
                                 type="button"
                                 onClick={async () => {
@@ -3145,6 +3293,37 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                   onChange={(e) => setCampaignName(e.target.value)}
                   className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-900"
                 />
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    value={variantLabel}
+                    onChange={(e) => setVariantLabel(e.target.value)}
+                    placeholder="Variante A/B (opcional, ex.: Variante A)"
+                    className="flex-1 min-w-[180px] bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1.5 text-[11px] text-gray-800"
+                  />
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-gray-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={followUpEnabled}
+                      onChange={(e) => setFollowUpEnabled(e.target.checked)}
+                      className="rounded border-gray-300"
+                    />
+                    Follow-up D+3/D+7
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const hook = getSectorOpeningHook(
+                        selectedLeads[0]?.sector || sectorFilter !== 'all' ? sectorFilter : 'Geral'
+                      );
+                      setBody((prev) => (prev.includes(hook) ? prev : `${hook}\n\n${prev}`));
+                      onToast({ message: 'Abertura personalizada por sector adicionada ao texto!', type: 'success' });
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold border border-indigo-200 cursor-pointer transition"
+                  >
+                    ✨ Personalizar por Sector
+                  </button>
+                </div>
               </div>
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">Modelo de Prospeção</label>
@@ -3963,6 +4142,10 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                       <span className="font-bold text-emerald-700">
                         {stat.replied} resp. ({stat.rate.toFixed(1)}%)
                       </span>
+                    </div>
+                    <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1 border-t border-slate-100 tabular-nums">
+                      <span>👁 {stat.opens} aberturas ({stat.openRate.toFixed(1)}%)</span>
+                      <span>🖱 {stat.clicks} cliques ({stat.clickRate.toFixed(1)}%)</span>
                     </div>
                   </div>
                 ))}

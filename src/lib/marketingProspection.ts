@@ -570,9 +570,23 @@ export function buildMarketingEmailHtml(opts: {
   whatsappNumber?: string;
   includeVisualGallery?: boolean;
   layout?: 'marketing' | 'formal';
+  campaignId?: string;
+  leadId?: string;
 }): string {
   const siteUrl = opts.siteUrl || 'https://www.wehosthere.com';
   const isFormal = opts.layout === 'formal';
+  const canTrack = Boolean(opts.campaignId || opts.leadId);
+  const trackClick = (dest: string) => {
+    if (!canTrack) return dest;
+    const params = new URLSearchParams({ type: 'click', url: dest });
+    if (opts.campaignId) params.set('cid', opts.campaignId);
+    if (opts.leadId) params.set('lid', opts.leadId);
+    return `${siteUrl}/api/marketing/track?${params.toString()}`;
+  };
+  const trackedSiteUrl = trackClick(siteUrl);
+  const trackingPixel = canTrack
+    ? `<img src="${siteUrl}/api/marketing/track?type=open${opts.campaignId ? `&cid=${encodeURIComponent(opts.campaignId)}` : ''}${opts.leadId ? `&lid=${encodeURIComponent(opts.leadId)}` : ''}" width="1" height="1" alt="" style="display:none;width:1px;height:1px;border:0;" />`
+    : '';
   const paragraphs = opts.bodyText
     .split(/\n{2,}/)
     .map((block) => {
@@ -622,10 +636,10 @@ export function buildMarketingEmailHtml(opts: {
   const footerBlock = isFormal
     ? `<div style="margin-top:24px;padding-top:16px;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;line-height:1.5;">
         <p style="margin:0 0 4px 0;"><strong style="color:#1f2937;">WEHOSTHERE</strong> · Maputo, Moçambique</p>
-        <p style="margin:0;">Website: <a href="${siteUrl}" style="color:#2563eb;text-decoration:none;">${siteUrl}</a> · Portfólio: <a href="${siteUrl}/#portfolio" style="color:#2563eb;text-decoration:none;">${siteUrl}/#portfolio</a> · Tel/WhatsApp: ${escapeHtml(formattedWhatsapp)}</p>
+        <p style="margin:0;">Website: <a href="${trackedSiteUrl}" style="color:#2563eb;text-decoration:none;">${siteUrl}</a> · Portfólio: <a href="${trackClick(`${siteUrl}/#portfolio`)}" style="color:#2563eb;text-decoration:none;">${siteUrl}/#portfolio</a> · Tel/WhatsApp: ${escapeHtml(formattedWhatsapp)}</p>
       </div>`
     : `<div style="margin-top:24px;padding-top:16px;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;line-height:1.5;">
-        <p style="margin:0 0 6px 0;">Enviado pela equipa comercial da <a href="${siteUrl}" style="color:#2563eb;text-decoration:none;">WEHOSTHERE</a> (info@wehosthere.com).</p>
+        <p style="margin:0 0 6px 0;">Enviado pela equipa comercial da <a href="${trackedSiteUrl}" style="color:#2563eb;text-decoration:none;">WEHOSTHERE</a> (info@wehosthere.com).</p>
         <p style="margin:0;">Caso não deseje receber mais comunicações comerciais nossas, <a href="${opts.unsubscribeUrl}" style="color:#6b7280;text-decoration:underline;">clique aqui para cancelar</a>.</p>
       </div>`;
 
@@ -644,6 +658,43 @@ export function buildMarketingEmailHtml(opts: {
 
         ${footerBlock}
       </div>
+      ${trackingPixel}
     </div>
   `;
+}
+
+export function cleanCampaignDisplayLabel(rawLabel: string): string {
+  const nextYear = String(new Date().getFullYear() + 1);
+  return (rawLabel || '')
+    .replace(/\{\{nome_empresa\}\}/gi, '[Empresa]')
+    .replace(/\{\{ano_proximo\}\}/gi, nextYear)
+    .replace(/\{\{dominio_sugerido\}\}/gi, 'empresa.co.mz')
+    .replace(/\{\{email_sugerido\}\}/gi, 'geral@empresa.co.mz')
+    .replace(/\{\{[^}]+\}\}/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function getSectorOpeningHook(
+  sector: string,
+  companyName = '{{nome_empresa}}',
+  suggestedDomain = '{{dominio_sugerido}}'
+): string {
+  const s = (sector || '').toLowerCase();
+  if (s.includes('imobili')) {
+    return `No sector imobiliário, os compradores avaliam a confiança da agência logo no primeiro contacto — enviar propostas a partir de ${suggestedDomain} em vez de um Gmail gratuito transmite muito mais segurança na negociação de imóveis.`;
+  }
+  if (s.includes('engenharia') || s.includes('constru')) {
+    return `Em concursos e orçamentos de engenharia e construção, apresentar a ${companyName} com domínio próprio (${suggestedDomain}) e e-mail corporativo reforça a credibilidade técnica da empresa junto a clientes e parceiros.`;
+  }
+  if (s.includes('tecnolog') || s.includes('inform') || s.includes('it')) {
+    return `Como empresa de tecnologia, ter a infraestrutura digital da ${companyName} alinhada com o domínio ${suggestedDomain} e caixas corporativas dedicadas é essencial para a imagem técnica perante clientes B2B.`;
+  }
+  if (s.includes('turismo') || s.includes('hotel') || s.includes('evento')) {
+    return `No sector de turismo e eventos, reservas e pedidos de orçamento respondidos com e-mail corporativo (${suggestedDomain}) aumentam significativamente a taxa de confirmação dos clientes.`;
+  }
+  if (s.includes('agro') || s.includes('comérc') || s.includes('comerc')) {
+    return `Para fornecedores e parceiros comerciais, comunicar através de um endereço oficial em ${suggestedDomain} dá à ${companyName} uma presença empresarial imediata e profissional.`;
+  }
+  return `Para empresas em crescimento como a ${companyName}, substituir o e-mail gratuito por um endereço oficial em ${suggestedDomain} eleva de imediato a confiança de clientes e parceiros.`;
 }

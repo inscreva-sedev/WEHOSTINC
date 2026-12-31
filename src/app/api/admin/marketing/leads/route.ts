@@ -141,6 +141,52 @@ export async function POST(req: Request) {
 
     await connectDB();
 
+    if (action === 'validate_mx') {
+      const { leadIds } = body;
+      const { checkEmailDomainMx } = await import('@/lib/marketingMx');
+      const query: any =
+        Array.isArray(leadIds) && leadIds.length > 0
+          ? { _id: { $in: leadIds } }
+          : { mxValid: { $in: ['unknown', null] }, excludeFromCampaigns: { $ne: true } };
+
+      const targets = (await MarketingLead.find(query)
+        .select('_id email')
+        .limit(50)
+        .lean()) as unknown as Array<{ _id: any; email: string }>;
+
+      let validCount = 0;
+      let invalidCount = 0;
+      let unknownCount = 0;
+
+      for (const lead of targets) {
+        const status = await checkEmailDomainMx(lead.email);
+        if (status === 'valid') validCount++;
+        else if (status === 'invalid') invalidCount++;
+        else unknownCount++;
+
+        await MarketingLead.updateOne(
+          { _id: lead._id },
+          {
+            $set: {
+              mxValid: status,
+              mxCheckedAt: new Date(),
+              ...(status === 'invalid' ? { excludeFromCampaigns: true } : {}),
+            },
+          }
+        );
+      }
+
+      return NextResponse.json({
+        success: true,
+        summary: {
+          checked: targets.length,
+          valid: validCount,
+          invalid: invalidCount,
+          unknown: unknownCount,
+        },
+      });
+    }
+
     if (action === 'import_text') {
       const { rawText, tag, defaultStatus } = body;
       if (!rawText || typeof rawText !== 'string' || !rawText.trim()) {

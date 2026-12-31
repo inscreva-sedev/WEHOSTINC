@@ -85,6 +85,44 @@ const MarketingLeadSchema = new mongoose.Schema({
     type: Number,
     default: 0,
   },
+  openCount: {
+    type: Number,
+    default: 0,
+  },
+  lastOpenedAt: {
+    type: Date,
+    default: null,
+  },
+  clickCount: {
+    type: Number,
+    default: 0,
+  },
+  lastClickedAt: {
+    type: Date,
+    default: null,
+  },
+  mxValid: {
+    type: String,
+    enum: ['unknown', 'valid', 'invalid'],
+    default: 'unknown',
+  },
+  mxCheckedAt: {
+    type: Date,
+    default: null,
+  },
+  followUpStep: {
+    type: Number,
+    default: 0,
+  },
+  nextFollowUpAt: {
+    type: Date,
+    default: null,
+  },
+  whatsappNumber: {
+    type: String,
+    default: '',
+    trim: true,
+  },
   optOutAt: {
     type: Date,
     default: null,
