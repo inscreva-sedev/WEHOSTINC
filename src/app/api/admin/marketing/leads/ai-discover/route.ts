@@ -126,14 +126,28 @@ async function queryGeminiWithSearch(
   throw new Error(lastError);
 }
 
+type EmailFilterMode = 'all' | 'gmail' | 'corporativo' | 'gratuito';
+
 async function fetchDuckDuckGoSnippets(
   sector: string,
-  location: string
+  location: string,
+  emailFilter: EmailFilterMode
 ): Promise<Array<{ title: string; url: string; snippet: string }>> {
-  const queries = [
-    `${sector} ${location} email contacto`,
-    `${sector} ${location} "@gmail.com" OR "geral@" OR "info@"`,
-  ];
+  const queries =
+    emailFilter === 'gmail'
+      ? [
+          `${sector} ${location} "@gmail.com"`,
+          `${sector} ${location} email "@gmail.com" contacto`,
+        ]
+      : emailFilter === 'corporativo'
+      ? [
+          `${sector} ${location} "info@" OR "geral@" OR "contacto@"`,
+          `${sector} ${location} "comercial@" OR "vendas@" email`,
+        ]
+      : [
+          `${sector} ${location} email contacto`,
+          `${sector} ${location} "@gmail.com" OR "geral@" OR "info@"`,
+        ];
   const results: Array<{ title: string; url: string; snippet: string }> = [];
   const seenUrls = new Set<string>();
 
@@ -187,10 +201,20 @@ async function queryOpenRouterWithSearch(
   sector: string,
   location: string,
   limit: number,
-  excludeSample: string
+  excludeSample: string,
+  emailFilter: EmailFilterMode
 ): Promise<{ text: string; model: string; groundingCount: number; provider: string }> {
-  const webResults = await fetchDuckDuckGoSnippets(sector, location);
+  const webResults = await fetchDuckDuckGoSnippets(sector, location, emailFilter);
   const hasSnippets = webResults.length > 0;
+
+  const emailRule =
+    emailFilter === 'gmail'
+      ? 'FILTRO DE E-MAIL OBRIGATÓRIO: Inclui APENAS empresas cujo e-mail público seja @gmail.com (ou @googlemail.com). Ignora e-mails corporativos ou outros provedores.'
+      : emailFilter === 'corporativo'
+      ? 'FILTRO DE E-MAIL OBRIGATÓRIO: Inclui APENAS empresas com e-mail corporativo de domínio próprio (ex.: info@empresa.co.mz, geral@empresa.com). Ignora @gmail.com, @yahoo, @hotmail e @outlook.'
+      : emailFilter === 'gratuito'
+      ? 'FILTRO DE E-MAIL OBRIGATÓRIO: Inclui APENAS empresas com e-mail gratuito (@gmail.com, @yahoo, @hotmail, @outlook).'
+      : 'Aceita qualquer e-mail público válido (Gmail ou corporativo).';
 
   const contextBlock = hasSnippets
     ? `\n\nRESULTADOS REAIS DE PESQUISA WEB:\n${webResults
@@ -206,9 +230,10 @@ async function queryOpenRouterWithSearch(
 REGRAS OBRIGATÓRIAS:
 1. Usa APENAS empresas e e-mails reais presentes nos resultados da pesquisa web${hasSnippets ? ' abaixo' : ''}.
 2. NUNCA inventes, adivinhes ou fabriques endereços de e-mail. Se não houver e-mail real publicado para uma empresa, NÃO a incluas.
-3. Tenta extrair até ${Math.min(25, limit + 5)} empresas diferentes.
-4. Evita incluir estes e-mails que já estão na base: ${excludeSample || 'nenhum'}.
-5. Devolve EXCLUSIVAMENTE um array JSON válido neste formato:
+3. ${emailRule}
+4. Tenta extrair até ${Math.min(25, limit + 5)} empresas diferentes.
+5. Evita incluir estes e-mails que já estão na base: ${excludeSample || 'nenhum'}.
+6. Devolve EXCLUSIVAMENTE um array JSON válido neste formato:
 [
   {
     "companyName": "Nome da Empresa",
@@ -292,6 +317,11 @@ export async function POST(req: Request) {
   const limit = Math.min(25, Math.max(1, Number(body.limit) || 10));
   const initialStatus =
     body.initialStatus === 'validado' ? 'validado' : 'aguarda_validacao';
+  const rawEmailFilter = String(body.emailFilter || 'all').trim();
+  const emailFilter: EmailFilterMode =
+    rawEmailFilter === 'gmail' || rawEmailFilter === 'corporativo' || rawEmailFilter === 'gratuito'
+      ? rawEmailFilter
+      : 'all';
   const customTag = String(body.tag || 'ia-prospeccao')
     .trim()
     .toLowerCase()
@@ -328,14 +358,24 @@ export async function POST(req: Request) {
 
         const excludeSample = Array.from(existingSet).slice(0, 40).join(', ');
 
+        const emailPromptRule =
+          emailFilter === 'gmail'
+            ? 'FILTRO DE E-MAIL: Inclui APENAS empresas que usem @gmail.com.'
+            : emailFilter === 'corporativo'
+            ? 'FILTRO DE E-MAIL: Inclui APENAS empresas com e-mail corporativo próprio (ex.: info@empresa.co.mz), ignorando Gmail/Hotmail/Yahoo/Outlook.'
+            : emailFilter === 'gratuito'
+            ? 'FILTRO DE E-MAIL: Inclui APENAS empresas com e-mail gratuito (Gmail, Yahoo, Hotmail, Outlook).'
+            : 'Aceita e-mails Gmail e corporativos.';
+
         const prompt = `Pesquisa no Google empresas reais e ativas do sector "${sector}" localizadas em "${location}" que tenham um endereço de e-mail público de contacto (como gmail.com, info@, geral@, contacto@, comercial@, etc.).
 
 REGRAS OBRIGATÓRIAS:
 1. Retorna APENAS empresas reais encontradas nos resultados reais da pesquisa do Google.
 2. NUNCA inventes, adivinhes ou fabriques endereços de e-mail. Se não encontrares o e-mail real publicado para uma empresa, NÃO a incluas.
-3. Tenta encontrar até ${Math.min(30, limit + 5)} empresas diferentes para garantir pelo menos ${limit} contactos válidos.
-4. Evita incluir estes e-mails que já estão na nossa base: ${excludeSample || 'nenhum'}.
-5. Devolve a resposta EXCLUSIVAMENTE como um array JSON válido neste formato:
+3. ${emailPromptRule}
+4. Tenta encontrar até ${Math.min(30, limit + 5)} empresas diferentes para garantir pelo menos ${limit} contactos válidos.
+5. Evita incluir estes e-mails que já estão na nossa base: ${excludeSample || 'nenhum'}.
+6. Devolve a resposta EXCLUSIVAMENTE como um array JSON válido neste formato:
 [
   {
     "companyName": "Nome da Empresa",
@@ -365,7 +405,8 @@ REGRAS OBRIGATÓRIAS:
               sector,
               location,
               limit,
-              excludeSample
+              excludeSample,
+              emailFilter
             );
           }
         } else {
@@ -379,7 +420,8 @@ REGRAS OBRIGATÓRIAS:
             sector,
             location,
             limit,
-            excludeSample
+            excludeSample,
+            emailFilter
           );
         }
         const candidates = extractJsonArrayFromText(aiResult.text);
@@ -434,6 +476,23 @@ REGRAS OBRIGATÓRIAS:
           }
 
           const domain = email.split('@')[1] || '';
+          const emailProvider = detectEmailProvider(email);
+          const matchesEmailFilter =
+            emailFilter === 'all' ||
+            (emailFilter === 'gmail' && emailProvider === 'gmail') ||
+            (emailFilter === 'corporativo' && emailProvider === 'corporativo') ||
+            (emailFilter === 'gratuito' && emailProvider !== 'corporativo');
+
+          if (!matchesEmailFilter) {
+            send({
+              type: 'skipped',
+              reason: 'email_filter',
+              email,
+              companyName,
+            });
+            continue;
+          }
+
           const mxStatus = await checkDomainMx(domain);
           if (mxStatus !== 'valid') {
             invalidMx++;
@@ -447,7 +506,6 @@ REGRAS OBRIGATÓRIAS:
           }
 
           const leadSector = item.sector || sector;
-          const emailProvider = detectEmailProvider(email);
           const suggestedDomain = suggestCorporateDomain(companyName);
           const suggestedEmail = suggestCorporateEmail(companyName, suggestedDomain);
           const priority = inferCommercialPriority(leadSector, emailProvider);

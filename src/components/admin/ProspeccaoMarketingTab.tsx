@@ -276,6 +276,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   const [showAiDiscover, setShowAiDiscover] = useState(false);
   const [aiSector, setAiSector] = useState('Tecnologia e Serviços');
   const [aiLocation, setAiLocation] = useState('Maputo, Moçambique');
+  const [aiEmailFilter, setAiEmailFilter] = useState<'all' | 'gmail' | 'corporativo' | 'gratuito'>('all');
   const [aiLimit, setAiLimit] = useState(10);
   const [aiInitialStatus, setAiInitialStatus] = useState<'aguarda_validacao' | 'validado'>('aguarda_validacao');
   const [aiTag, setAiTag] = useState('ia-prospeccao');
@@ -1257,6 +1258,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
         body: JSON.stringify({
           sector: aiSector.trim(),
           location: aiLocation.trim() || 'Maputo, Moçambique',
+          emailFilter: aiEmailFilter,
           limit: aiLimit,
           initialStatus: aiInitialStatus,
           tag: aiTag.trim() || 'ia-prospeccao',
@@ -1330,7 +1332,11 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
             ]);
           } else if (evt.type === 'skipped') {
             const reasonText =
-              evt.reason === 'duplicate' ? 'Já existe na base' : 'Domínio sem MX válido';
+              evt.reason === 'duplicate'
+                ? 'Já existe na base'
+                : evt.reason === 'email_filter'
+                ? 'Filtrado por tipo de e-mail'
+                : 'Domínio sem MX válido';
             setAiDiscoverLogs((prev) => [
               {
                 kind: 'skipped',
@@ -1341,6 +1347,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
               ...prev,
             ]);
           } else if (evt.type === 'done' && evt.summary) {
+            setIsAiDiscovering(false);
             setAiDiscoverSummary(evt.summary);
             setAiDiscoverStatus(
               `Concluído: ${evt.summary.created} novo(s) lead(s) adicionado(s) em tempo real.`
@@ -2501,13 +2508,30 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                     className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-gray-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                   />
                   <div className="flex flex-wrap gap-1 mt-1.5">
-                    {['Tecnologia', 'Construção', 'Consultoria', 'Imobiliária', 'Turismo', 'Contabilidade'].map((s) => (
+                    {[
+                      'Tecnologia',
+                      'Construção',
+                      'Consultoria',
+                      'Imobiliária',
+                      'Turismo',
+                      'Contabilidade',
+                      'Saúde / Clínicas',
+                      'Educação',
+                      'Logística',
+                      'Comércio',
+                      'Restauração',
+                      'Advocacia',
+                    ].map((s) => (
                       <button
                         key={s}
                         type="button"
                         disabled={isAiDiscovering}
                         onClick={() => setAiSector(s)}
-                        className="text-[10px] px-2 py-0.5 rounded-full bg-gray-100 hover:bg-emerald-50 hover:text-emerald-700 text-gray-600 transition cursor-pointer"
+                        className={`text-[10px] px-2 py-0.5 rounded-full transition cursor-pointer ${
+                          aiSector === s
+                            ? 'bg-emerald-600 text-white font-semibold'
+                            : 'bg-gray-100 hover:bg-emerald-50 hover:text-emerald-700 text-gray-600'
+                        }`}
                       >
                         {s}
                       </button>
@@ -2516,52 +2540,74 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">Cidade / País</label>
+                  <label className="block text-[11px] font-bold text-gray-600 mb-1">Cidade / Província / País</label>
                   <input
                     type="text"
                     value={aiLocation}
                     onChange={(e) => setAiLocation(e.target.value)}
                     disabled={isAiDiscovering}
-                    placeholder="Ex: Maputo, Moçambique"
+                    placeholder="Ex: Maputo, Beira, Niassa, Nampula..."
                     className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-gray-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                   />
                   <div className="flex flex-wrap gap-1 mt-1.5">
-                    {['Maputo, Moçambique', 'Matola, Moçambique', 'Beira, Moçambique', 'Nampula, Moçambique'].map((loc) => (
+                    {[
+                      'Maputo, Moçambique',
+                      'Matola, Moçambique',
+                      'Beira, Moçambique',
+                      'Nampula, Moçambique',
+                      'Niassa, Moçambique',
+                      'Tete, Moçambique',
+                      'Quelimane, Moçambique',
+                      'Chimoio, Moçambique',
+                      'Pemba, Moçambique',
+                      'Inhambane, Moçambique',
+                      'Moçambique',
+                    ].map((loc) => (
                       <button
                         key={loc}
                         type="button"
                         disabled={isAiDiscovering}
                         onClick={() => setAiLocation(loc)}
-                        className="text-[10px] px-2 py-0.5 rounded-full bg-gray-100 hover:bg-emerald-50 hover:text-emerald-700 text-gray-600 transition cursor-pointer"
+                        className={`text-[10px] px-2 py-0.5 rounded-full transition cursor-pointer ${
+                          aiLocation === loc
+                            ? 'bg-emerald-600 text-white font-semibold'
+                            : 'bg-gray-100 hover:bg-emerald-50 hover:text-emerald-700 text-gray-600'
+                        }`}
                       >
-                        {loc.split(',')[0]}
+                        {loc === 'Moçambique' ? 'Todo País' : loc.split(',')[0]}
                       </button>
                     ))}
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">Quantidade</label>
+                  <label className="block text-[11px] font-bold text-gray-600 mb-1">Tipo de E-mail</label>
+                  <select
+                    value={aiEmailFilter}
+                    onChange={(e) =>
+                      setAiEmailFilter(e.target.value as 'all' | 'gmail' | 'corporativo' | 'gratuito')
+                    }
+                    disabled={isAiDiscovering}
+                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-800"
+                  >
+                    <option value="all">Todos (Gmail + Corporativo)</option>
+                    <option value="gmail">Apenas Gmail (@gmail.com)</option>
+                    <option value="corporativo">Apenas E-mail Corporativo</option>
+                    <option value="gratuito">Apenas E-mails Gratuitos</option>
+                  </select>
+                  <label className="block text-[11px] font-bold text-gray-600 mt-2 mb-1">Quantidade</label>
                   <select
                     value={aiLimit}
                     onChange={(e) => setAiLimit(Number(e.target.value))}
                     disabled={isAiDiscovering}
                     className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-800"
                   >
-                    {[5, 10, 15, 20].map((n) => (
+                    {[5, 10, 15, 20, 25].map((n) => (
                       <option key={n} value={n}>
                         Até {n} novos leads
                       </option>
                     ))}
                   </select>
-                  <label className="block text-[11px] font-bold text-gray-600 mt-2 mb-1">Etiqueta</label>
-                  <input
-                    type="text"
-                    value={aiTag}
-                    onChange={(e) => setAiTag(e.target.value)}
-                    disabled={isAiDiscovering}
-                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-1.5 text-xs font-medium text-gray-800"
-                  />
                 </div>
 
                 <div>
@@ -2575,7 +2621,15 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                     <option value="aguarda_validacao">Aguarda validação (Revisar antes)</option>
                     <option value="validado">Validado (Pronto a contactar)</option>
                   </select>
-                  <div className="mt-3 flex items-center gap-2">
+                  <label className="block text-[11px] font-bold text-gray-600 mt-2 mb-1">Etiqueta</label>
+                  <input
+                    type="text"
+                    value={aiTag}
+                    onChange={(e) => setAiTag(e.target.value)}
+                    disabled={isAiDiscovering}
+                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-1.5 text-xs font-medium text-gray-800"
+                  />
+                  <div className="mt-2.5 flex items-center gap-2">
                     {!isAiDiscovering ? (
                       <button
                         type="button"
