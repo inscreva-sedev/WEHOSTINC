@@ -2729,36 +2729,79 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
               </div>
 
               {(aiDiscoverStatus || aiCandidates.length > 0 || aiDiscoverLogs.length > 0 || aiDiscoverSummary) && (
-                <div className="bg-slate-50/80 border border-slate-200/80 rounded-xl p-4 space-y-3 transition-all duration-300">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 text-xs font-medium text-[#171a20]">
-                      {isAiDiscovering ? (
-                        <span className="relative flex h-2.5 w-2.5">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#3e6ae1] opacity-75" />
-                          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#3e6ae1]" />
-                        </span>
-                      ) : (
-                        <span className="inline-flex rounded-full h-2 w-2 bg-[#3e6ae1]" />
-                      )}
-                      <span>{aiDiscoverStatus}</span>
-                    </div>
-                    {aiDiscoverSummary && (
-                      <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#171a20] text-white font-semibold">
-                          {aiCandidates.length} para revisão
-                        </span>
-                        {aiDiscoverSummary.duplicates > 0 && (
-                          <span className="px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-700 font-medium">
-                            {aiDiscoverSummary.duplicates} duplicados
-                          </span>
-                        )}
-                        {aiDiscoverSummary.invalidMx > 0 && (
-                          <span className="px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-700 font-medium">
-                            {aiDiscoverSummary.invalidMx} MX inválido
-                          </span>
-                        )}
-                      </div>
+                <div className="relative overflow-hidden bg-slate-50/80 border border-slate-200/90 rounded-2xl p-4 space-y-3 transition-all duration-300">
+                  <style>{`
+                    @keyframes aiSweep {
+                      0% { transform: translateX(-100%); }
+                      100% { transform: translateX(200%); }
+                    }
+                    @keyframes aiBeam {
+                      0% { background-position: 200% 0; }
+                      100% { background-position: -200% 0; }
+                    }
+                  `}</style>
+
+                  {/* Barra de status cinematográfica */}
+                  <div className="relative overflow-hidden rounded-xl bg-white border border-slate-200/80 px-4 py-3 shadow-xs">
+                    {isAiDiscovering && (
+                      <>
+                        <div
+                          className="pointer-events-none absolute inset-y-0 left-0 w-1/2 opacity-40"
+                          style={{
+                            background:
+                              'linear-gradient(90deg, transparent, rgba(62,106,225,0.14), rgba(138,169,255,0.22), transparent)',
+                            animation: 'aiSweep 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite',
+                          }}
+                        />
+                        <div
+                          className="pointer-events-none absolute bottom-0 left-0 right-0 h-[2px]"
+                          style={{
+                            background:
+                              'linear-gradient(90deg, transparent, #3e6ae1, #8aa9ff, #3e6ae1, transparent)',
+                            backgroundSize: '200% 100%',
+                            animation: 'aiBeam 1.8s linear infinite',
+                          }}
+                        />
+                      </>
                     )}
+
+                    <div className="relative flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-3 text-xs font-medium text-[#171a20]">
+                        {isAiDiscovering ? (
+                          <span className="relative flex items-center justify-center w-5 h-5 shrink-0">
+                            <span className="absolute inset-0 rounded-full border-2 border-[#3e6ae1]/25 border-t-[#3e6ae1] animate-spin" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#3e6ae1] animate-pulse" />
+                          </span>
+                        ) : (
+                          <span className="inline-flex rounded-full h-2 w-2 bg-[#3e6ae1] shrink-0" />
+                        )}
+                        <span className="tracking-tight">{aiDiscoverStatus}</span>
+                      </div>
+
+                      {isAiDiscovering && aiCandidates.length > 0 && (
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#3e6ae1]/10 text-[#3e6ae1] text-[11px] font-semibold tabular-nums animate-pulse">
+                          +{aiCandidates.length} encontrado(s)
+                        </span>
+                      )}
+
+                      {aiDiscoverSummary && !isAiDiscovering && (
+                        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#171a20] text-white font-semibold">
+                            {aiCandidates.length} para revisão
+                          </span>
+                          {aiDiscoverSummary.duplicates > 0 && (
+                            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium">
+                              {aiDiscoverSummary.duplicates} duplicados
+                            </span>
+                          )}
+                          {aiDiscoverSummary.invalidMx > 0 && (
+                            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium">
+                              {aiDiscoverSummary.invalidMx} MX inválido
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   {aiCandidates.length > 0 && (
