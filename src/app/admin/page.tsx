@@ -2530,12 +2530,12 @@ return (
                   )}
                 </div>
 
-                {/* Total de Leads */}
+                {/* Total de Empresas Leads */}
                 <div className="bg-indigo-50 rounded-xl p-3 sm:p-4 border border-indigo-100 flex flex-col justify-between">
                   <div>
                     <div className="flex items-center space-x-1.5 sm:space-x-2 mb-1">
                       <TrendingUp className="h-3 w-3 sm:h-4 sm:w-4 text-indigo-600" />
-                      <span className="text-[10px] sm:text-xs text-indigo-600 font-semibold uppercase tracking-wider">Total de Leads</span>
+                      <span className="text-[10px] sm:text-xs text-indigo-600 font-semibold uppercase tracking-wider">Total de Empresas Leads</span>
                     </div>
                     {isSyncingData || leadsStats === null ? (
                       <div className="flex items-center space-x-2 text-indigo-600 py-1">
@@ -2545,7 +2545,7 @@ return (
                     ) : (
                       <p className="text-2xl sm:text-3xl font-extrabold text-indigo-700">{formatSensitiveValue(leadsStats.total, false)}</p>
                     )}
-                    <p className="text-[10px] sm:text-xs text-indigo-500 mt-0.5">contactos na base</p>
+                    <p className="text-[10px] sm:text-xs text-indigo-500 mt-0.5">empresas na base</p>
                   </div>
                   {leadsStats !== null && (
                     <div className="mt-2 pt-2 border-t border-indigo-200/50 text-[9px] sm:text-[10px] text-indigo-700 font-medium flex flex-wrap items-center justify-between gap-1">
