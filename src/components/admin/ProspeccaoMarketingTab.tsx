@@ -2335,9 +2335,9 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                 setSubView('leads');
                 setShowAiDiscover(true);
               }}
-              className="px-5 py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/30 text-xs sm:text-sm font-semibold transition cursor-pointer flex items-center gap-1.5"
+              className="px-5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs sm:text-sm font-semibold transition-all duration-150 active:scale-[0.98] cursor-pointer flex items-center gap-1.5"
             >
-              <Sparkles className="w-4 h-4" />
+              <Sparkles className="w-4 h-4 text-[#8aa9ff]" />
               Buscar com IA
             </button>
             <button
@@ -2446,59 +2446,53 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             onClick={handleCheckDomains}
             disabled={isCheckingDomains}
-            className="px-3.5 py-2 rounded-md bg-[#f4f4f4] hover:bg-gray-200 disabled:opacity-50 text-[#171a20] text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200/80 disabled:opacity-50 text-slate-700 text-xs font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer"
             title="Verificar disponibilidade dos domínios sugeridos (até 15 por clique)"
           >
-            <Globe className={`w-3.5 h-3.5 text-[#3e6ae1] ${isCheckingDomains ? 'animate-spin' : ''}`} />
-            {isCheckingDomains ? 'A verificar...' : 'Verificar Domínios'}
+            {isCheckingDomains ? 'A verificar domínios...' : 'Verificar Domínios'}
           </button>
           <button
             onClick={handleValidateMx}
             disabled={isValidatingMx}
-            className="px-3.5 py-2 rounded-md bg-[#f4f4f4] hover:bg-gray-200 disabled:opacity-50 text-[#171a20] text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200/80 disabled:opacity-50 text-slate-700 text-xs font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer"
             title="Validar registos MX dos e-mails antes do envio e pausar domínios inválidos"
           >
-            <ShieldCheck className={`w-3.5 h-3.5 text-indigo-600 ${isValidatingMx ? 'animate-pulse' : ''}`} />
             {isValidatingMx ? 'A validar MX...' : 'Validar MX'}
           </button>
           <button
             onClick={handleRunFollowUps}
             disabled={isRunningFollowUps}
-            className="px-3.5 py-2 rounded-md bg-[#f4f4f4] hover:bg-gray-200 disabled:opacity-50 text-[#171a20] text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200/80 disabled:opacity-50 text-slate-700 text-xs font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer"
             title="Executar cadências de follow-up D+3 e D+7 agendadas"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-amber-600 ${isRunningFollowUps ? 'animate-spin' : ''}`} />
-            {isRunningFollowUps ? 'A enviar...' : 'Follow-ups D+3/D+7'}
+            {isRunningFollowUps ? 'A enviar follow-ups...' : 'Follow-ups D+3/D+7'}
           </button>
           <button
             onClick={handleSyncReplies}
             disabled={isSyncingReplies}
-            className="px-3.5 py-2 rounded-md bg-[#f4f4f4] hover:bg-gray-200 disabled:opacity-50 text-[#171a20] text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200/80 disabled:opacity-50 text-slate-700 text-xs font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer"
             title="Verificar se alguma empresa já respondeu na caixa de entrada info@wehosthere.com"
           >
-            <Mail className={`w-3.5 h-3.5 text-emerald-600 ${isSyncingReplies ? 'animate-pulse' : ''}`} />
-            {isSyncingReplies ? 'A verificar...' : 'Verificar Respostas'}
+            {isSyncingReplies ? 'A verificar respostas...' : 'Verificar Respostas'}
           </button>
           <button
             onClick={() => handleExportCsv('responses')}
             disabled={isExporting}
-            className="px-3.5 py-2 rounded-md bg-[#f4f4f4] hover:bg-gray-200 disabled:opacity-50 text-[#171a20] text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200/80 disabled:opacity-50 text-slate-700 text-xs font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer"
             title="Exportar empresas que responderam ou converteram em CSV (Excel)"
           >
-            <Download className="w-3.5 h-3.5 text-[#3e6ae1]" />
-            Relatório de Respostas ({stats.respondeu + stats.convertido})
+            Respostas ({stats.respondeu + stats.convertido})
           </button>
           <button
             onClick={() => handleExportCsv('filtered')}
             disabled={isExporting}
-            className="px-3.5 py-2 rounded-md bg-[#f4f4f4] hover:bg-gray-200 disabled:opacity-50 text-[#171a20] text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200/80 disabled:opacity-50 text-slate-700 text-xs font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer"
             title="Exportar lista atual com filtros aplicados em CSV"
           >
-            <Download className="w-3.5 h-3.5 text-[#393c41]" />
             Exportar CSV
           </button>
           <button
@@ -2506,9 +2500,13 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
               setSubView('leads');
               setShowAiDiscover((v) => !v);
             }}
-            className="px-3.5 py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all duration-150 active:scale-[0.98] cursor-pointer ${
+              showAiDiscover
+                ? 'bg-[#171a20] text-white shadow-sm'
+                : 'bg-[#171a20] hover:bg-slate-800 text-white'
+            }`}
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <Sparkles className="w-3.5 h-3.5 text-[#8aa9ff]" />
             Buscar com IA
           </button>
           <button
@@ -2516,14 +2514,13 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
               setSubView('leads');
               setShowImporter((v) => !v);
             }}
-            className="px-3.5 py-2 rounded-md bg-[#3e6ae1] hover:bg-[#3457c0] text-white text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+            className="px-3.5 py-1.5 rounded-lg bg-[#3e6ae1] hover:bg-[#3457c0] text-white text-xs font-semibold transition-all duration-150 active:scale-[0.98] cursor-pointer"
           >
-            <Upload className="w-3.5 h-3.5" />
             Importar Lista
           </button>
           <button
             onClick={loadAll}
-            className="p-2 rounded-md bg-[#f4f4f4] hover:bg-gray-200 text-[#171a20] transition cursor-pointer"
+            className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200/80 text-slate-700 transition cursor-pointer"
             title="Recarregar leads"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -2536,28 +2533,28 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
         <div className="space-y-5">
           {/* Painel de Busca de Leads com IA em Tempo Real */}
           {showAiDiscover && (
-            <div className="bg-white border border-emerald-200 rounded-xl p-6 space-y-4 shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
+            <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 space-y-5 shadow-sm transition-all duration-300">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
                 <div>
-                  <h3 className="text-base font-semibold text-[#171a20] flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-emerald-600" />
-                    Buscar Novos Leads com IA (Google Search em Tempo Real)
+                  <h3 className="text-base font-semibold text-[#171a20] tracking-tight flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#3e6ae1]" />
+                    Buscar Novos Leads com IA
                   </h3>
-                  <p className="text-xs text-gray-500 mt-0.5">
-                    A IA pesquisa empresas reais no Google, valida o registo MX do domínio, remove duplicados e adiciona cada linha em tempo real na tabela abaixo.
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Pesquisa empresas reais na web, valida o registo MX e apresenta para revisão antes de importar.
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
-                  <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5 text-right">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                  <div className="bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2 text-right">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                       Meta Diária IA
                     </div>
-                    <div className="text-xs font-extrabold text-emerald-900 tabular-nums">
+                    <div className="text-xs font-bold text-[#171a20] tabular-nums">
                       {aiDailyStats.todayCount} / {aiDailyStats.goal} empresas
                     </div>
-                    <div className="w-28 h-1.5 bg-emerald-200/70 rounded-full overflow-hidden mt-1">
+                    <div className="w-32 h-1.5 bg-slate-200 rounded-full overflow-hidden mt-1.5">
                       <div
-                        className="h-full bg-emerald-600 rounded-full transition-all"
+                        className="h-full bg-[#3e6ae1] rounded-full transition-all duration-500"
                         style={{
                           width: `${Math.min(100, Math.round((aiDailyStats.todayCount / Math.max(1, aiDailyStats.goal)) * 100))}%`,
                         }}
@@ -2567,25 +2564,25 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                   <button
                     type="button"
                     onClick={() => setShowAiDiscover(false)}
-                    className="text-xs font-semibold text-gray-500 hover:text-gray-800 px-2.5 py-1 rounded-lg hover:bg-gray-100 transition cursor-pointer"
+                    className="text-xs font-medium text-slate-500 hover:text-[#171a20] px-2.5 py-1.5 rounded-lg hover:bg-slate-100 transition cursor-pointer"
                   >
                     Fechar
                   </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">Sector / Nicho</label>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1.5">Sector / Nicho</label>
                   <input
                     type="text"
                     value={aiSector}
                     onChange={(e) => setAiSector(e.target.value)}
                     disabled={isAiDiscovering}
                     placeholder="Ex: Construção Civil, Consultoria, Turismo"
-                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-gray-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-[#171a20] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3e6ae1]/15 focus:border-[#3e6ae1] transition"
                   />
-                  <div className="flex flex-wrap gap-1 mt-1.5">
+                  <div className="flex flex-wrap gap-1 mt-2">
                     {[
                       'Tecnologia',
                       'Construção',
@@ -2605,10 +2602,10 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                         type="button"
                         disabled={isAiDiscovering}
                         onClick={() => setAiSector(s)}
-                        className={`text-[10px] px-2 py-0.5 rounded-full transition cursor-pointer ${
+                        className={`text-[10px] px-2 py-0.5 rounded-full transition-all duration-150 active:scale-95 cursor-pointer ${
                           aiSector === s
-                            ? 'bg-emerald-600 text-white font-semibold'
-                            : 'bg-gray-100 hover:bg-emerald-50 hover:text-emerald-700 text-gray-600'
+                            ? 'bg-[#171a20] text-white font-semibold shadow-xs'
+                            : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
                         }`}
                       >
                         {s}
@@ -2618,16 +2615,16 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">Cidade / Província / País</label>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1.5">Cidade / Província / País</label>
                   <input
                     type="text"
                     value={aiLocation}
                     onChange={(e) => setAiLocation(e.target.value)}
                     disabled={isAiDiscovering}
                     placeholder="Ex: Maputo, Beira, Niassa, Nampula..."
-                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-gray-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-[#171a20] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3e6ae1]/15 focus:border-[#3e6ae1] transition"
                   />
-                  <div className="flex flex-wrap gap-1 mt-1.5">
+                  <div className="flex flex-wrap gap-1 mt-2">
                     {[
                       'Maputo, Moçambique',
                       'Matola, Moçambique',
@@ -2646,10 +2643,10 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                         type="button"
                         disabled={isAiDiscovering}
                         onClick={() => setAiLocation(loc)}
-                        className={`text-[10px] px-2 py-0.5 rounded-full transition cursor-pointer ${
+                        className={`text-[10px] px-2 py-0.5 rounded-full transition-all duration-150 active:scale-95 cursor-pointer ${
                           aiLocation === loc
-                            ? 'bg-emerald-600 text-white font-semibold'
-                            : 'bg-gray-100 hover:bg-emerald-50 hover:text-emerald-700 text-gray-600'
+                            ? 'bg-[#171a20] text-white font-semibold shadow-xs'
+                            : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
                         }`}
                       >
                         {loc === 'Moçambique' ? 'Todo País' : loc.split(',')[0]}
@@ -2659,26 +2656,26 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">Tipo de E-mail</label>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1.5">Tipo de E-mail</label>
                   <select
                     value={aiEmailFilter}
                     onChange={(e) =>
                       setAiEmailFilter(e.target.value as 'all' | 'gmail' | 'corporativo' | 'gratuito')
                     }
                     disabled={isAiDiscovering}
-                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-800"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-[#171a20] focus:bg-white focus:outline-none focus:border-[#3e6ae1] transition"
                   >
                     <option value="all">Todos (Gmail + Corporativo)</option>
                     <option value="gmail">Apenas Gmail (@gmail.com)</option>
                     <option value="corporativo">Apenas E-mail Corporativo</option>
                     <option value="gratuito">Apenas E-mails Gratuitos</option>
                   </select>
-                  <label className="block text-[11px] font-bold text-gray-600 mt-2 mb-1">Quantidade</label>
+                  <label className="block text-[11px] font-semibold text-slate-600 mt-3 mb-1.5">Quantidade</label>
                   <select
                     value={aiLimit}
                     onChange={(e) => setAiLimit(Number(e.target.value))}
                     disabled={isAiDiscovering}
-                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-800"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-[#171a20] focus:bg-white focus:outline-none focus:border-[#3e6ae1] transition"
                   >
                     {[5, 10, 15, 20, 25].map((n) => (
                       <option key={n} value={n}>
@@ -2689,41 +2686,41 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">Estado Inicial</label>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1.5">Estado Inicial</label>
                   <select
                     value={aiInitialStatus}
                     onChange={(e) => setAiInitialStatus(e.target.value as 'aguarda_validacao' | 'validado')}
                     disabled={isAiDiscovering}
-                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-800"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-[#171a20] focus:bg-white focus:outline-none focus:border-[#3e6ae1] transition"
                   >
                     <option value="aguarda_validacao">Aguarda validação (Revisar antes)</option>
                     <option value="validado">Validado (Pronto a contactar)</option>
                   </select>
-                  <label className="block text-[11px] font-bold text-gray-600 mt-2 mb-1">Etiqueta</label>
+                  <label className="block text-[11px] font-semibold text-slate-600 mt-3 mb-1.5">Etiqueta</label>
                   <input
                     type="text"
                     value={aiTag}
                     onChange={(e) => setAiTag(e.target.value)}
                     disabled={isAiDiscovering}
-                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-1.5 text-xs font-medium text-gray-800"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-[#171a20] focus:bg-white focus:outline-none focus:border-[#3e6ae1] transition"
                   />
-                  <div className="mt-2.5 flex items-center gap-2">
+                  <div className="mt-3 flex items-center gap-2">
                     {!isAiDiscovering ? (
                       <button
                         type="button"
                         onClick={handleStartAiDiscover}
-                        className="w-full px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer shadow-sm"
+                        className="w-full px-4 py-2.5 rounded-xl bg-[#3e6ae1] hover:bg-[#3457c0] text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-all duration-150 active:scale-[0.98] cursor-pointer shadow-sm"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
-                        Iniciar Busca em Tempo Real
+                        Iniciar Busca
                       </button>
                     ) : (
                       <button
                         type="button"
                         onClick={handleCancelAiDiscover}
-                        className="w-full px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                        className="w-full px-4 py-2.5 rounded-xl bg-[#171a20] hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-all duration-150 active:scale-[0.98] cursor-pointer"
                       >
-                        <PauseCircle className="w-3.5 h-3.5" />
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
                         Cancelar Busca
                       </button>
                     )}
@@ -2732,28 +2729,31 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
               </div>
 
               {(aiDiscoverStatus || aiCandidates.length > 0 || aiDiscoverLogs.length > 0 || aiDiscoverSummary) && (
-                <div className="bg-gray-50 border border-gray-200 rounded-xl p-3.5 space-y-3">
+                <div className="bg-slate-50/80 border border-slate-200/80 rounded-xl p-4 space-y-3 transition-all duration-300">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-gray-800">
+                    <div className="flex items-center gap-2.5 text-xs font-medium text-[#171a20]">
                       {isAiDiscovering ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />
+                        <span className="relative flex h-2.5 w-2.5">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#3e6ae1] opacity-75" />
+                          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#3e6ae1]" />
+                        </span>
                       ) : (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                        <span className="inline-flex rounded-full h-2 w-2 bg-[#3e6ae1]" />
                       )}
                       <span>{aiDiscoverStatus}</span>
                     </div>
                     {aiDiscoverSummary && (
                       <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#171a20] text-white font-semibold">
                           {aiCandidates.length} para revisão
                         </span>
                         {aiDiscoverSummary.duplicates > 0 && (
-                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold">
+                          <span className="px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-700 font-medium">
                             {aiDiscoverSummary.duplicates} duplicados
                           </span>
                         )}
                         {aiDiscoverSummary.invalidMx > 0 && (
-                          <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-semibold">
+                          <span className="px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-700 font-medium">
                             {aiDiscoverSummary.invalidMx} MX inválido
                           </span>
                         )}
@@ -2762,13 +2762,13 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                   </div>
 
                   {aiCandidates.length > 0 && (
-                    <div className="space-y-2">
-                      <div className="max-h-56 overflow-y-auto divide-y divide-gray-200/70 bg-white border border-gray-200 rounded-lg">
+                    <div className="space-y-2.5">
+                      <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 bg-white border border-slate-200/80 rounded-xl">
                         {aiCandidates.map((cand) => (
                           <div
                             key={cand.tempId}
-                            className={`px-3 py-2 flex items-center justify-between gap-2 text-[11px] transition ${
-                              cand.selected ? 'bg-white' : 'bg-gray-50/70 opacity-60'
+                            className={`px-3.5 py-2.5 flex items-center justify-between gap-2 text-[11px] transition-colors duration-150 ${
+                              cand.selected ? 'hover:bg-slate-50' : 'bg-slate-50/70 opacity-55'
                             }`}
                           >
                             <label className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
@@ -2782,16 +2782,14 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                                     )
                                   )
                                 }
-                                className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                                className="rounded border-slate-300 text-[#3e6ae1] focus:ring-[#3e6ae1]"
                               />
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="font-semibold text-gray-900 truncate">{cand.companyName}</span>
-                                  <span className="font-mono text-gray-600 truncate">{cand.email}</span>
-                                  <span className="px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 text-[10px]">
-                                    {cand.emailProvider === 'gmail' ? 'Gmail' : cand.emailProvider}
-                                  </span>
-                                </div>
+                              <div className="min-w-0 flex-1 flex items-center gap-2 flex-wrap">
+                                <span className="font-semibold text-[#171a20] truncate">{cand.companyName}</span>
+                                <span className="font-mono text-slate-500 truncate">{cand.email}</span>
+                                <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px]">
+                                  {cand.emailProvider === 'gmail' ? 'Gmail' : cand.emailProvider}
+                                </span>
                               </div>
                             </label>
                             <button
@@ -2800,7 +2798,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                                 setAiCandidates((prev) => prev.filter((c) => c.tempId !== cand.tempId))
                               }
                               title="Remover este lead da lista"
-                              className="p-1 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded transition cursor-pointer"
+                              className="p-1 text-slate-400 hover:text-[#171a20] hover:bg-slate-100 rounded-md transition cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -2816,17 +2814,17 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                               onClick={() =>
                                 setAiCandidates((prev) => prev.map((c) => ({ ...c, selected: true })))
                               }
-                              className="text-emerald-700 hover:underline font-semibold cursor-pointer"
+                              className="text-[#3e6ae1] hover:underline font-semibold cursor-pointer"
                             >
                               Selecionar todos
                             </button>
-                            <span className="text-gray-300">|</span>
+                            <span className="text-slate-300">|</span>
                             <button
                               type="button"
                               onClick={() =>
                                 setAiCandidates((prev) => prev.map((c) => ({ ...c, selected: false })))
                               }
-                              className="text-gray-600 hover:underline font-medium cursor-pointer"
+                              className="text-slate-500 hover:underline font-medium cursor-pointer"
                             >
                               Desmarcar todos
                             </button>
@@ -2836,7 +2834,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                               type="button"
                               onClick={handleDiscardAiCandidates}
                               disabled={isImportingAiCandidates}
-                              className="px-3.5 py-1.5 rounded-lg bg-white border border-gray-300 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-gray-700 text-xs font-semibold transition cursor-pointer"
+                              className="px-3.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-medium transition cursor-pointer"
                             >
                               Descartar Tudo
                             </button>
@@ -2844,13 +2842,9 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                               type="button"
                               onClick={handleImportAiCandidates}
                               disabled={isImportingAiCandidates || aiCandidates.filter((c) => c.selected).length === 0}
-                              className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-sm"
+                              className="px-4 py-1.5 rounded-lg bg-[#3e6ae1] hover:bg-[#3457c0] disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 transition-all duration-150 active:scale-[0.98] cursor-pointer shadow-sm"
                             >
-                              {isImportingAiCandidates ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              ) : (
-                                <CheckCircle2 className="w-3.5 h-3.5" />
-                              )}
+                              {isImportingAiCandidates && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                               Importar Selecionados ({aiCandidates.filter((c) => c.selected).length})
                             </button>
                           </div>
@@ -2860,17 +2854,16 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                   )}
 
                   {aiDiscoverLogs.some((l) => l.kind === 'skipped') && (
-                    <div className="max-h-24 overflow-y-auto divide-y divide-gray-200/70 bg-white border border-gray-200 rounded-lg">
+                    <div className="max-h-24 overflow-y-auto divide-y divide-slate-100 bg-white border border-slate-200/80 rounded-lg">
                       {aiDiscoverLogs
                         .filter((l) => l.kind === 'skipped')
                         .map((log, idx) => (
-                          <div key={`${log.email}-${idx}`} className="px-3 py-1 flex items-center justify-between gap-2 text-[10px]">
+                          <div key={`${log.email}-${idx}`} className="px-3 py-1.5 flex items-center justify-between gap-2 text-[10px]">
                             <div className="flex items-center gap-1.5 min-w-0">
-                              <AlertTriangle className="w-3 h-3 text-amber-500 shrink-0" />
-                              <span className="font-semibold text-gray-700 truncate">{log.companyName}</span>
-                              <span className="font-mono text-gray-400 truncate">{log.email}</span>
+                              <span className="font-semibold text-slate-700 truncate">{log.companyName}</span>
+                              <span className="font-mono text-slate-400 truncate">{log.email}</span>
                             </div>
-                            <span className="text-amber-700 font-medium whitespace-nowrap">{log.detail}</span>
+                            <span className="text-slate-500 font-medium whitespace-nowrap">{log.detail}</span>
                           </div>
                         ))}
                     </div>
