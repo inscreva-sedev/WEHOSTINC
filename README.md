@@ -179,6 +179,17 @@ wehosthere/
 
 A integração com a **VPay** está documentada em [VPAY_INTEGRATION.md](./VPAY_INTEGRATION.md), incluindo variáveis de ambiente (`VPAY_BASE_URL`, `VPAY_CLIENT_ID`, `VPAY_CLIENT_SECRET`, `VPAY_WEBHOOK_SECRET`, `VPAY_ENVIRONMENT`), configuração manual do webhook `https://www.wehosthere.com/api/webhooks/vpay`, execução dos testes (`npm test`) e limitações documentadas.
 
+## 🎯 Prospecção B2B, Analytics & Captação Automática com IA
+
+- **Analytics em Tempo Real (`/admin`):** nos painéis *Online Agora* e *Vistos recentemente*, as rotas exibidas são clicáveis para abrir diretamente a página visualizada pelo visitante.
+- **Gestão de Prospecção (`/admin/comunicacao`):** importação de listas (TSV/CSV), funil de leads (`aguarda_validacao`, `validado`, `contactado`, `respondeu`, `convertido`, `opt_out`), validação DNS MX, verificação de disponibilidade de domínios `.co.mz`, campanhas em lote com pausa/retoma, tracking de aberturas/cliques, follow-ups automáticos e deteção de respostas via IMAP.
+- **Busca de Leads com IA em Tempo Real (`/api/admin/marketing/leads/ai-discover`):**
+  - Usa `GEMINI_API_KEY` (Google Search Grounding) com fallback automático para `OPENROUTER_API_KEY` (`OPENROUTER_MODEL`, ex.: `openai/gpt-oss-20b`) + pesquisa web.
+  - Suporta filtros por **sector/nicho**, **cidade/província**, **tipo de e-mail** (`Todos`, `Apenas Gmail`, `Apenas E-mail Corporativo`, `Apenas E-mails Gratuitos`), **quantidade** (até 25 por busca), validação MX, deduplicação automática e **revisão prévia** (selecionar, remover ou descartar antes de importar).
+- **Cron Inteligente com Meta Diária (`/api/cron/ai-lead-hunter`):**
+  - Protegido por `Authorization: Bearer <CRON_SECRET>`, com meta diária de **100 novas empresas** (`00:00–09:00` `Africa/Maputo` / `0 22,23,0-7 * * *` UTC).
+  - Roda automaticamente entre sectores e cidades/províncias caso encontre empresas já existentes na base até fechar o lote da hora/meta diária e envia notificação Push aos administradores ao concluir os 100 leads do dia.
+
 ## 📝 Licença
 
 Este projeto é um MVP demonstrativo. Sinta-se livre para usar como base para seu projeto comercial.
