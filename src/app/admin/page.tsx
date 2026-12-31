@@ -2317,7 +2317,20 @@ return (
                             <span className="text-[8px] bg-blue-50 text-blue-700 font-bold px-1.5 py-0.5 rounded border border-blue-200/60">Registado</span>
                           )}
                         </div>
-                        <p className="text-[10px] sm:text-xs text-gray-500 truncate font-mono">{u.currentPage}</p>
+                        {u.currentPage ? (
+                          <Link
+                            href={u.currentPage.startsWith('/') ? u.currentPage : `/${u.currentPage}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={`Abrir ${u.currentPage}`}
+                            className="inline-flex items-center gap-1 max-w-full text-[10px] sm:text-xs text-gray-500 hover:text-primary-600 hover:underline font-mono transition"
+                          >
+                            <span className="truncate">{u.currentPage}</span>
+                            <ExternalLink className="w-2.5 h-2.5 flex-shrink-0 opacity-60" />
+                          </Link>
+                        ) : (
+                          <p className="text-[10px] sm:text-xs text-gray-500 truncate font-mono">-</p>
+                        )}
                       </div>
                       <div className="flex flex-col items-end gap-0.5 flex-shrink-0">
                         <span className="text-[9px] sm:text-[10px] text-emerald-600 font-bold bg-emerald-50 px-1.5 py-0.5 rounded-full whitespace-nowrap">ONLINE</span>
@@ -2363,7 +2376,20 @@ return (
                                   <span className="text-[8px] bg-blue-50 text-blue-700 font-bold px-1 rounded border border-blue-200/50">Registado</span>
                                 )}
                               </div>
-                              <p className="text-[9px] sm:text-[10px] text-gray-400 truncate font-mono">{u.currentPage}</p>
+                              {u.currentPage ? (
+                                <Link
+                                  href={u.currentPage.startsWith('/') ? u.currentPage : `/${u.currentPage}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title={`Abrir ${u.currentPage}`}
+                                  className="inline-flex items-center gap-1 max-w-full text-[9px] sm:text-[10px] text-gray-400 hover:text-primary-600 hover:underline font-mono transition"
+                                >
+                                  <span className="truncate">{u.currentPage}</span>
+                                  <ExternalLink className="w-2.5 h-2.5 flex-shrink-0 opacity-60" />
+                                </Link>
+                              ) : (
+                                <p className="text-[9px] sm:text-[10px] text-gray-400 truncate font-mono">-</p>
+                              )}
                             </div>
                             <span className="text-[9px] sm:text-[10px] text-gray-400 whitespace-nowrap">{timeLabel}</span>
                           </div>

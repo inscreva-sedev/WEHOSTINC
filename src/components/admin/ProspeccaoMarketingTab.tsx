@@ -272,6 +272,29 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
     done: boolean;
   } | null>(null);
 
+  // Busca de Leads com IA (Google Search Grounding + Streaming em Tempo Real)
+  const [showAiDiscover, setShowAiDiscover] = useState(false);
+  const [aiSector, setAiSector] = useState('Tecnologia e Serviços');
+  const [aiLocation, setAiLocation] = useState('Maputo, Moçambique');
+  const [aiLimit, setAiLimit] = useState(10);
+  const [aiInitialStatus, setAiInitialStatus] = useState<'aguarda_validacao' | 'validado'>('aguarda_validacao');
+  const [aiTag, setAiTag] = useState('ia-prospeccao');
+  const [isAiDiscovering, setIsAiDiscovering] = useState(false);
+  const [aiDiscoverStatus, setAiDiscoverStatus] = useState('');
+  const [aiDiscoverLogs, setAiDiscoverLogs] = useState<
+    Array<{ kind: 'added' | 'skipped'; companyName: string; email: string; detail: string }>
+  >([]);
+  const [aiDiscoverSummary, setAiDiscoverSummary] = useState<{
+    requested: number;
+    candidatesFound: number;
+    created: number;
+    duplicates: number;
+    invalidMx: number;
+    model?: string;
+    groundingCount?: number;
+  } | null>(null);
+  const aiAbortRef = useRef<AbortController | null>(null);
+
   // Compositor de Campanha & Proposta Direta 1-para-1
   const [sendMode, setSendMode] = useState<'campaign' | 'direct'>('campaign');
   const [directEmail, setDirectEmail] = useState('');
@@ -1200,6 +1223,149 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
     }
   };
 
+  const handleCancelAiDiscover = () => {
+    if (aiAbortRef.current) {
+      aiAbortRef.current.abort();
+      aiAbortRef.current = null;
+    }
+    setIsAiDiscovering(false);
+    setAiDiscoverStatus('Busca cancelada pelo utilizador.');
+  };
+
+  const handleStartAiDiscover = async () => {
+    if (!aiSector.trim()) {
+      onToast({ message: 'Indique o sector que pretende pesquisar.', type: 'error' });
+      return;
+    }
+
+    if (aiAbortRef.current) {
+      aiAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    aiAbortRef.current = controller;
+
+    setIsAiDiscovering(true);
+    setAiDiscoverStatus('A iniciar pesquisa com IA no Google...');
+    setAiDiscoverLogs([]);
+    setAiDiscoverSummary(null);
+
+    try {
+      const res = await fetch('/api/admin/marketing/leads/ai-discover', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          sector: aiSector.trim(),
+          location: aiLocation.trim() || 'Maputo, Moçambique',
+          limit: aiLimit,
+          initialStatus: aiInitialStatus,
+          tag: aiTag.trim() || 'ia-prospeccao',
+        }),
+      });
+
+      if (!res.ok || !res.body) {
+        let errMsg = 'Falha ao iniciar busca com IA.';
+        try {
+          const errJson = await res.json();
+          if (errJson?.error) errMsg = errJson.error;
+        } catch {
+          // ignore
+        }
+        onToast({ message: errMsg, type: 'error' });
+        setIsAiDiscovering(false);
+        return;
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        const chunks = buffer.split('\n\n');
+        buffer = chunks.pop() || '';
+
+        for (const chunk of chunks) {
+          const line = chunk
+            .split('\n')
+            .find((l) => l.startsWith('data: '));
+          if (!line) continue;
+          let evt: any;
+          try {
+            evt = JSON.parse(line.slice(6));
+          } catch {
+            continue;
+          }
+
+          if (evt.type === 'status') {
+            setAiDiscoverStatus(evt.message || '');
+          } else if (evt.type === 'lead' && evt.lead) {
+            const newLead: MarketingLeadRecord = evt.lead;
+            setLeads((prev) => [newLead, ...prev.filter((l) => l._id !== newLead._id)]);
+            setStats((prev) => ({
+              ...prev,
+              total: prev.total + 1,
+              gmail: prev.gmail + (newLead.emailProvider === 'gmail' ? 1 : 0),
+              alta: prev.alta + (newLead.priority === 'alta' ? 1 : 0),
+              aguarda_validacao:
+                prev.aguarda_validacao + (newLead.status === 'aguarda_validacao' ? 1 : 0),
+              validado: prev.validado + (newLead.status === 'validado' ? 1 : 0),
+            }));
+            if (newLead.sector) {
+              setSectors((prev) =>
+                prev.includes(newLead.sector) ? prev : [...prev, newLead.sector].sort()
+              );
+            }
+            setAiDiscoverLogs((prev) => [
+              {
+                kind: 'added',
+                companyName: newLead.companyName,
+                email: newLead.email,
+                detail: `Adicionado (${newLead.sector})`,
+              },
+              ...prev,
+            ]);
+          } else if (evt.type === 'skipped') {
+            const reasonText =
+              evt.reason === 'duplicate' ? 'Já existe na base' : 'Domínio sem MX válido';
+            setAiDiscoverLogs((prev) => [
+              {
+                kind: 'skipped',
+                companyName: evt.companyName || evt.email,
+                email: evt.email || '',
+                detail: reasonText,
+              },
+              ...prev,
+            ]);
+          } else if (evt.type === 'done' && evt.summary) {
+            setAiDiscoverSummary(evt.summary);
+            setAiDiscoverStatus(
+              `Concluído: ${evt.summary.created} novo(s) lead(s) adicionado(s) em tempo real.`
+            );
+            onToast({
+              message: `Busca IA concluída: ${evt.summary.created} novo(s) lead(s) captado(s).`,
+              type: evt.summary.created > 0 ? 'success' : 'error',
+            });
+            await loadAll();
+          } else if (evt.type === 'error') {
+            setAiDiscoverStatus(evt.error || 'Erro na busca com IA.');
+            onToast({ message: evt.error || 'Erro na busca com IA.', type: 'error' });
+          }
+        }
+      }
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') {
+        onToast({ message: 'Erro de rede na busca com IA.', type: 'error' });
+      }
+    } finally {
+      setIsAiDiscovering(false);
+      aiAbortRef.current = null;
+    }
+  };
+
   const handleBulkStatusUpdate = async (newStatus: LeadStatus) => {
     if (selectedIds.length === 0) return;
     try {
@@ -2100,6 +2266,17 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
               type="button"
               onClick={() => {
                 setSubView('leads');
+                setShowAiDiscover(true);
+              }}
+              className="px-5 py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/30 text-xs sm:text-sm font-semibold transition cursor-pointer flex items-center gap-1.5"
+            >
+              <Sparkles className="w-4 h-4" />
+              Buscar com IA
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSubView('leads');
                 setShowImporter(true);
               }}
               className="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 text-xs sm:text-sm font-semibold transition cursor-pointer"
@@ -2260,6 +2437,16 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
           <button
             onClick={() => {
               setSubView('leads');
+              setShowAiDiscover((v) => !v);
+            }}
+            className="px-3.5 py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            Buscar com IA
+          </button>
+          <button
+            onClick={() => {
+              setSubView('leads');
               setShowImporter((v) => !v);
             }}
             className="px-3.5 py-2 rounded-md bg-[#3e6ae1] hover:bg-[#3457c0] text-white text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
@@ -2280,6 +2467,197 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       {/* SUB-VISTA 1: BASE DE EMPRESAS */}
       {subView === 'leads' && (
         <div className="space-y-5">
+          {/* Painel de Busca de Leads com IA em Tempo Real */}
+          {showAiDiscover && (
+            <div className="bg-white border border-emerald-200 rounded-xl p-6 space-y-4 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
+                <div>
+                  <h3 className="text-base font-semibold text-[#171a20] flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-emerald-600" />
+                    Buscar Novos Leads com IA (Google Search em Tempo Real)
+                  </h3>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    A IA pesquisa empresas reais no Google, valida o registo MX do domínio, remove duplicados e adiciona cada linha em tempo real na tabela abaixo.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAiDiscover(false)}
+                  className="text-xs font-semibold text-gray-500 hover:text-gray-800 px-2.5 py-1 rounded-lg hover:bg-gray-100 transition cursor-pointer"
+                >
+                  Fechar
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-600 mb-1">Sector / Nicho</label>
+                  <input
+                    type="text"
+                    value={aiSector}
+                    onChange={(e) => setAiSector(e.target.value)}
+                    disabled={isAiDiscovering}
+                    placeholder="Ex: Construção Civil, Consultoria, Turismo"
+                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-gray-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                  />
+                  <div className="flex flex-wrap gap-1 mt-1.5">
+                    {['Tecnologia', 'Construção', 'Consultoria', 'Imobiliária', 'Turismo', 'Contabilidade'].map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        disabled={isAiDiscovering}
+                        onClick={() => setAiSector(s)}
+                        className="text-[10px] px-2 py-0.5 rounded-full bg-gray-100 hover:bg-emerald-50 hover:text-emerald-700 text-gray-600 transition cursor-pointer"
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-600 mb-1">Cidade / País</label>
+                  <input
+                    type="text"
+                    value={aiLocation}
+                    onChange={(e) => setAiLocation(e.target.value)}
+                    disabled={isAiDiscovering}
+                    placeholder="Ex: Maputo, Moçambique"
+                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-gray-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                  />
+                  <div className="flex flex-wrap gap-1 mt-1.5">
+                    {['Maputo, Moçambique', 'Matola, Moçambique', 'Beira, Moçambique', 'Nampula, Moçambique'].map((loc) => (
+                      <button
+                        key={loc}
+                        type="button"
+                        disabled={isAiDiscovering}
+                        onClick={() => setAiLocation(loc)}
+                        className="text-[10px] px-2 py-0.5 rounded-full bg-gray-100 hover:bg-emerald-50 hover:text-emerald-700 text-gray-600 transition cursor-pointer"
+                      >
+                        {loc.split(',')[0]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-600 mb-1">Quantidade</label>
+                  <select
+                    value={aiLimit}
+                    onChange={(e) => setAiLimit(Number(e.target.value))}
+                    disabled={isAiDiscovering}
+                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-800"
+                  >
+                    {[5, 10, 15, 20].map((n) => (
+                      <option key={n} value={n}>
+                        Até {n} novos leads
+                      </option>
+                    ))}
+                  </select>
+                  <label className="block text-[11px] font-bold text-gray-600 mt-2 mb-1">Etiqueta</label>
+                  <input
+                    type="text"
+                    value={aiTag}
+                    onChange={(e) => setAiTag(e.target.value)}
+                    disabled={isAiDiscovering}
+                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-1.5 text-xs font-medium text-gray-800"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-600 mb-1">Estado Inicial</label>
+                  <select
+                    value={aiInitialStatus}
+                    onChange={(e) => setAiInitialStatus(e.target.value as 'aguarda_validacao' | 'validado')}
+                    disabled={isAiDiscovering}
+                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-800"
+                  >
+                    <option value="aguarda_validacao">Aguarda validação (Revisar antes)</option>
+                    <option value="validado">Validado (Pronto a contactar)</option>
+                  </select>
+                  <div className="mt-3 flex items-center gap-2">
+                    {!isAiDiscovering ? (
+                      <button
+                        type="button"
+                        onClick={handleStartAiDiscover}
+                        className="w-full px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer shadow-sm"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        Iniciar Busca em Tempo Real
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleCancelAiDiscover}
+                        className="w-full px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                      >
+                        <PauseCircle className="w-3.5 h-3.5" />
+                        Cancelar Busca
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {(aiDiscoverStatus || aiDiscoverLogs.length > 0 || aiDiscoverSummary) && (
+                <div className="bg-gray-50 border border-gray-200 rounded-xl p-3.5 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-gray-800">
+                      {isAiDiscovering ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />
+                      ) : (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                      )}
+                      <span>{aiDiscoverStatus}</span>
+                    </div>
+                    {aiDiscoverSummary && (
+                      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
+                          +{aiDiscoverSummary.created} adicionados
+                        </span>
+                        {aiDiscoverSummary.duplicates > 0 && (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold">
+                            {aiDiscoverSummary.duplicates} duplicados
+                          </span>
+                        )}
+                        {aiDiscoverSummary.invalidMx > 0 && (
+                          <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-semibold">
+                            {aiDiscoverSummary.invalidMx} MX inválido
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {aiDiscoverLogs.length > 0 && (
+                    <div className="max-h-40 overflow-y-auto divide-y divide-gray-200/70 bg-white border border-gray-200 rounded-lg">
+                      {aiDiscoverLogs.map((log, idx) => (
+                        <div key={`${log.email}-${idx}`} className="px-3 py-1.5 flex items-center justify-between gap-2 text-[11px]">
+                          <div className="flex items-center gap-2 min-w-0">
+                            {log.kind === 'added' ? (
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                            ) : (
+                              <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                            )}
+                            <span className="font-semibold text-gray-800 truncate">{log.companyName}</span>
+                            <span className="font-mono text-gray-500 truncate">{log.email}</span>
+                          </div>
+                          <span
+                            className={`text-[10px] font-semibold whitespace-nowrap ${
+                              log.kind === 'added' ? 'text-emerald-700' : 'text-amber-700'
+                            }`}
+                          >
+                            {log.detail}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Painel de Importação */}
           {(showImporter || (!loading && leads.length === 0)) && (
             <div className="bg-white border border-gray-200 rounded-xl p-6 space-y-4">
