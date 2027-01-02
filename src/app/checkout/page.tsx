@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { 
@@ -415,6 +415,125 @@ function CheckoutContent() {
 
   const couponDiscount = appliedCoupon ? appliedCoupon.discountAmount : 0;
   const grandTotal = Math.max(0, rawTotal - couponDiscount);
+  const exitSentRef = useRef(false);
+
+  // Marcar checkout como recuperado assim que o pedido for concluído
+  useEffect(() => {
+    if (!success) return;
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) return;
+    fetch(apiEndpoint('/api/marketing/abandoned-cart/track'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'mark_recovered',
+        email: cleanEmail,
+      }),
+    }).catch(() => {});
+  }, [success, email]);
+
+  // Capturar dados no checkout e disparar tracking de abandono se sair/voltar sem concluir
+  useEffect(() => {
+    if (success || typeof window === 'undefined') return;
+    const cleanEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) return;
+
+    const trackedItems: Array<{
+      serviceName: string;
+      serviceType: 'hosting' | 'domain' | 'email' | 'ssl' | 'other';
+      price: number;
+      quantity: number;
+    }> = [];
+
+    if (domainParam) {
+      trackedItems.push({
+        serviceName: domainParam,
+        serviceType: 'domain',
+        price: domainCost,
+        quantity: 1,
+      });
+    }
+    if (selectedPlan && selectedPlan.id !== 'none') {
+      trackedItems.push({
+        serviceName: selectedPlan.name,
+        serviceType: 'hosting',
+        price: selectedPlan.price,
+        quantity: 1,
+      });
+    }
+    if (siteTypeParam) {
+      trackedItems.push({
+        serviceName: siteTypeName || siteTypeParam,
+        serviceType: 'other',
+        price: Number(siteTypePrice) || grandTotal,
+        quantity: 1,
+      });
+    }
+
+    if (trackedItems.length === 0) return;
+
+    const fullPhone = whatsapp.trim() ? `${ddi} ${whatsapp.trim()}` : '';
+    const checkoutUrl = `${window.location.pathname}${window.location.search}`;
+    const payload = {
+      email: cleanEmail,
+      name: name.trim() || cleanEmail.split('@')[0],
+      phone: fullPhone,
+      checkoutUrl,
+      items: trackedItems,
+      metadata: {
+        source: 'checkout',
+        referrer: document.referrer || '',
+      },
+    };
+
+    const timer = setTimeout(() => {
+      fetch(apiEndpoint('/api/marketing/abandoned-cart/track'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }).catch(() => {});
+    }, 2000);
+
+    const handleExit = () => {
+      if (exitSentRef.current) return;
+      exitSentRef.current = true;
+      const exitBody = JSON.stringify({ ...payload, abandonedOnExit: true });
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon(
+          apiEndpoint('/api/marketing/abandoned-cart/track'),
+          new Blob([exitBody], { type: 'application/json' })
+        );
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        handleExit();
+      }
+    };
+
+    window.addEventListener('pagehide', handleExit);
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('pagehide', handleExit);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [
+    success,
+    email,
+    name,
+    ddi,
+    whatsapp,
+    domainParam,
+    domainCost,
+    selectedPlan,
+    siteTypeParam,
+    siteTypeName,
+    siteTypePrice,
+    grandTotal,
+  ]);
 
   const handleApplyCoupon = async () => {
     if (!couponInput.trim()) return;

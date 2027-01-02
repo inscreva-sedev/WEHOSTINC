@@ -9,9 +9,12 @@ export interface ICartItem {
 }
 
 export interface IAbandonedCart extends Document {
-  userId: mongoose.Types.ObjectId;
+  userId?: mongoose.Types.ObjectId;
   userEmail: string;
   userName: string;
+  phone?: string;
+  checkoutUrl?: string;
+  adminAlertSent?: boolean;
   items: ICartItem[];
   totalAmount: number;
   currency: string;
@@ -47,9 +50,12 @@ const CartItemSchema = new Schema<ICartItem>({
 
 const AbandonedCartSchema = new Schema<IAbandonedCart>(
   {
-    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-    userEmail: { type: String, required: true },
-    userName: { type: String, required: true },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: false },
+    userEmail: { type: String, required: true, lowercase: true, trim: true },
+    userName: { type: String, required: true, default: 'Visitante' },
+    phone: { type: String, default: '' },
+    checkoutUrl: { type: String, default: '' },
+    adminAlertSent: { type: Boolean, default: false },
     items: [CartItemSchema],
     totalAmount: { type: Number, required: true, default: 0 },
     currency: { type: String, default: 'MZN' },
@@ -77,8 +83,9 @@ const AbandonedCartSchema = new Schema<IAbandonedCart>(
   }
 );
 
-// Índice para busca rápida por usuário
+// Índice para busca rápida por usuário ou email
 AbandonedCartSchema.index({ userId: 1 });
+AbandonedCartSchema.index({ userEmail: 1, status: 1 });
 
 // Índice para busca por status
 AbandonedCartSchema.index({ status: 1 });

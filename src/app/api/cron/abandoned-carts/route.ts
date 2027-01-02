@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import { processPendingOrderFollowUps } from '@/lib/orderFollowUp';
+import { processAbandonedCheckoutRecoveries } from '@/lib/abandonedCartProcessor';
 import { requireCronSecret } from '@/lib/serverAuth';
 
 // Vercel Cron / Render Internal Cron
@@ -10,12 +11,16 @@ export async function GET(req: Request) {
 
   try {
     await connectDB();
-    const result = await processPendingOrderFollowUps();
+    const [orderFollowUps, checkoutRecoveries] = await Promise.all([
+      processPendingOrderFollowUps(),
+      processAbandonedCheckoutRecoveries(),
+    ]);
 
     return NextResponse.json({
       success: true,
-      ...result,
-      message: `Follow-up processado: ${result.stage1Sent} (1h) + ${result.stage2Sent} (24h) enviados de ${result.checked} pedidos pendentes recentes.`,
+      ...orderFollowUps,
+      checkoutRecoveries,
+      message: `Follow-up processado: ${orderFollowUps.stage1Sent} (1h) + ${orderFollowUps.stage2Sent} (24h) pedidos pendentes e ${checkoutRecoveries.processed} checkouts abandonados recuperados.`,
     });
   } catch (error) {
     console.error('[Cron] Erro no job de follow-up de pedidos pendentes:', error);

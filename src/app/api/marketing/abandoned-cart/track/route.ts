@@ -2,67 +2,130 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import AbandonedCart from '@/lib/models/AbandonedCart';
 import User from '@/lib/models/User';
+import { sendPushToAdmins } from '@/lib/pushService';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { userId, items, metadata } = body;
-
-    if (!userId || !items || !Array.isArray(items)) {
-      return NextResponse.json({ error: 'userId and items are required' }, { status: 400 });
-    }
+    const {
+      action,
+      userId,
+      email,
+      name,
+      phone,
+      checkoutUrl,
+      items,
+      metadata,
+      abandonedOnExit,
+    } = body;
 
     await connectDB();
 
-    // Buscar usuário
-    const user = await User.findById(userId);
-    if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    const cleanEmail = String(email || '').toLowerCase().trim();
+
+    if (action === 'mark_recovered') {
+      const filter: Record<string, unknown> = { status: 'active' };
+      if (userId && cleanEmail) {
+        filter.$or = [{ userId }, { userEmail: cleanEmail }];
+      } else if (userId) {
+        filter.userId = userId;
+      } else if (cleanEmail) {
+        filter.userEmail = cleanEmail;
+      } else {
+        return NextResponse.json({ success: true, recovered: 0 });
+      }
+
+      const res = await AbandonedCart.updateMany(filter, {
+        $set: { status: 'recovered', recoveredAt: new Date() },
+      });
+      return NextResponse.json({ success: true, recovered: res.modifiedCount || 0 });
     }
 
-    // Calcular total
-    const totalAmount = items.reduce((sum: number, item: any) => sum + (item.price * item.quantity), 0);
+    if (!items || !Array.isArray(items) || items.length === 0) {
+      return NextResponse.json({ error: 'items are required' }, { status: 400 });
+    }
 
-    // Verificar se já existe carrinho ativo para este usuário
+    let resolvedUserId: string | undefined = userId ? String(userId) : undefined;
+    let resolvedEmail = cleanEmail;
+    let resolvedName = String(name || '').trim();
+
+    if (resolvedUserId) {
+      const user = await User.findById(resolvedUserId).select('email name').lean() as any;
+      if (user) {
+        resolvedEmail = resolvedEmail || String(user.email || '').toLowerCase().trim();
+        resolvedName = resolvedName || String(user.name || '').trim();
+      } else {
+        resolvedUserId = undefined;
+      }
+    }
+
+    if (!resolvedEmail || !EMAIL_REGEX.test(resolvedEmail)) {
+      return NextResponse.json({ error: 'Valid email or userId is required' }, { status: 400 });
+    }
+
+    if (!resolvedName) {
+      resolvedName = resolvedEmail.split('@')[0];
+    }
+
+    const totalAmount = items.reduce(
+      (sum: number, item: any) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 1),
+      0
+    );
+
     const existingCart = await AbandonedCart.findOne({
-      userId,
-      status: 'active'
+      status: 'active',
+      ...(resolvedUserId ? { $or: [{ userId: resolvedUserId }, { userEmail: resolvedEmail }] } : { userEmail: resolvedEmail }),
     });
 
+    let cart;
     if (existingCart) {
-      // Atualizar carrinho existente
+      existingCart.userEmail = resolvedEmail;
+      existingCart.userName = resolvedName;
+      if (resolvedUserId) existingCart.userId = resolvedUserId as any;
+      if (phone) existingCart.phone = String(phone).trim();
+      if (checkoutUrl) existingCart.checkoutUrl = String(checkoutUrl).trim();
       existingCart.items = items;
       existingCart.totalAmount = totalAmount;
       existingCart.lastActivity = new Date();
-      existingCart.metadata = { ...existingCart.metadata, ...metadata };
+      existingCart.metadata = { ...(existingCart.metadata || {}), ...(metadata || {}) };
       await existingCart.save();
-
-      return NextResponse.json({
-        success: true,
-        cart: {
-          id: existingCart._id,
-          items: existingCart.items,
-          totalAmount: existingCart.totalAmount,
-          status: existingCart.status,
-          lastActivity: existingCart.lastActivity
-        }
+      cart = existingCart;
+    } else {
+      cart = await AbandonedCart.create({
+        ...(resolvedUserId ? { userId: resolvedUserId } : {}),
+        userEmail: resolvedEmail,
+        userName: resolvedName,
+        phone: String(phone || '').trim(),
+        checkoutUrl: String(checkoutUrl || '').trim(),
+        items,
+        totalAmount,
+        currency: 'MZN',
+        status: 'active',
+        lastActivity: new Date(),
+        recoveryEmailsSent: 0,
+        recoveryAttempts: 0,
+        metadata: metadata || { source: 'checkout' },
       });
     }
 
-    // Criar novo carrinho
-    const cart = await AbandonedCart.create({
-      userId,
-      userEmail: user.email,
-      userName: user.name,
-      items,
-      totalAmount,
-      currency: 'MZN',
-      status: 'active',
-      lastActivity: new Date(),
-      recoveryEmailsSent: 0,
-      recoveryAttempts: 0,
-      metadata
-    });
+    // Se o cliente saiu/voltou do checkout antes de concluir, avisar admins via Push (uma vez por carrinho)
+    if (abandonedOnExit && !cart.adminAlertSent) {
+      cart.adminAlertSent = true;
+      await cart.save();
+      const itemsLabel = items.map((i: any) => i.serviceName).filter(Boolean).join(' + ');
+      try {
+        await sendPushToAdmins({
+          title: `Checkout Abandonado: ${itemsLabel || 'Serviço'}`,
+          message: `${resolvedName} (${resolvedEmail}${phone ? ` · ${phone}` : ''}) saiu do checkout (${totalAmount} MT). Follow-up automático agendado!`,
+          url: '/admin',
+          tag: `abandoned-checkout-${cart._id}`,
+        });
+      } catch (pushErr) {
+        console.warn('[AbandonedCart Track] Falha ao enviar push:', pushErr);
+      }
+    }
 
     return NextResponse.json({
       success: true,
@@ -71,49 +134,14 @@ export async function POST(request: NextRequest) {
         items: cart.items,
         totalAmount: cart.totalAmount,
         status: cart.status,
-        lastActivity: cart.lastActivity
-      }
-    }, { status: 201 });
-
-  } catch (error) {
+        lastActivity: cart.lastActivity,
+      },
+    });
+  } catch (error: any) {
     console.error('[Abandoned Cart Track] Error:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
-  }
-}
-
-// GET - Buscar carrinho ativo do usuário
-export async function GET(request: NextRequest) {
-  try {
-    const userId = request.headers.get('x-user-id');
-    
-    if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    await connectDB();
-
-    const cart = await AbandonedCart.findOne({
-      userId,
-      status: 'active'
-    });
-
-    if (!cart) {
-      return NextResponse.json({ success: true, cart: null });
-    }
-
-    return NextResponse.json({
-      success: true,
-      cart: {
-        id: cart._id,
-        items: cart.items,
-        totalAmount: cart.totalAmount,
-        status: cart.status,
-        lastActivity: cart.lastActivity
-      }
-    });
-
-  } catch (error) {
-    console.error('[Abandoned Cart GET] Error:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return NextResponse.json(
+      { error: 'Failed to track abandoned cart', details: error.message },
+      { status: 500 }
+    );
   }
 }
