@@ -37,7 +37,15 @@ export default function AdminCommunicationPage() {
   const [blogPosts, setBlogPosts] = useState<any[]>([]);
 
   // Abas do Painel ('manual' | 'bulk' | 'prospeccao' | 'whatsapp' | 'templates' | 'history')
-  const [activeTab, setActiveTab] = useState<'manual' | 'bulk' | 'prospeccao' | 'whatsapp' | 'templates' | 'history'>('manual');
+  type TabKey = 'manual' | 'bulk' | 'prospeccao' | 'whatsapp' | 'templates' | 'history';
+  const TAB_ORDER: TabKey[] = ['manual', 'bulk', 'prospeccao', 'whatsapp', 'templates', 'history'];
+  const [activeTab, setActiveTab] = useState<TabKey>('manual');
+  const [slideDir, setSlideDir] = useState<'right' | 'left'>('right');
+  const handleTabChange = (nextTab: TabKey) => {
+    if (nextTab === activeTab) return;
+    setSlideDir(TAB_ORDER.indexOf(nextTab) >= TAB_ORDER.indexOf(activeTab) ? 'right' : 'left');
+    setActiveTab(nextTab);
+  };
 
   // Estado do Toast Alert
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
@@ -622,7 +630,7 @@ export default function AdminCommunicationPage() {
           {/* ABAS DE NAVEGAÇÃO */}
           <div className="flex gap-1.5 mt-5 overflow-x-auto no-scrollbar pb-1">
             <button
-              onClick={() => setActiveTab('manual')}
+              onClick={() => handleTabChange('manual')}
               className={`flex items-center gap-2 px-4 py-2 font-medium text-xs sm:text-sm rounded-md transition-all cursor-pointer shrink-0 ${
                 activeTab === 'manual'
                   ? 'bg-[#171a20] text-white'
@@ -634,7 +642,7 @@ export default function AdminCommunicationPage() {
             </button>
 
             <button
-              onClick={() => setActiveTab('bulk')}
+              onClick={() => handleTabChange('bulk')}
               className={`flex items-center gap-2 px-4 py-2 font-medium text-xs sm:text-sm rounded-md transition-all cursor-pointer shrink-0 ${
                 activeTab === 'bulk'
                   ? 'bg-[#171a20] text-white'
@@ -646,7 +654,7 @@ export default function AdminCommunicationPage() {
             </button>
 
             <button
-              onClick={() => setActiveTab('prospeccao')}
+              onClick={() => handleTabChange('prospeccao')}
               className={`flex items-center gap-2 px-4 py-2 font-medium text-xs sm:text-sm rounded-md transition-all cursor-pointer shrink-0 ${
                 activeTab === 'prospeccao'
                   ? 'bg-[#3e6ae1] text-white'
@@ -658,7 +666,7 @@ export default function AdminCommunicationPage() {
             </button>
 
             <button
-              onClick={() => setActiveTab('whatsapp')}
+              onClick={() => handleTabChange('whatsapp')}
               className={`flex items-center gap-2 px-4 py-2 font-medium text-xs sm:text-sm rounded-md transition-all cursor-pointer shrink-0 ${
                 activeTab === 'whatsapp'
                   ? 'bg-[#171a20] text-white'
@@ -670,7 +678,7 @@ export default function AdminCommunicationPage() {
             </button>
 
             <button
-              onClick={() => setActiveTab('templates')}
+              onClick={() => handleTabChange('templates')}
               className={`flex items-center gap-2 px-4 py-2 font-medium text-xs sm:text-sm rounded-md transition-all cursor-pointer shrink-0 ${
                 activeTab === 'templates'
                   ? 'bg-[#171a20] text-white'
@@ -682,7 +690,7 @@ export default function AdminCommunicationPage() {
             </button>
 
             <button
-              onClick={() => setActiveTab('history')}
+              onClick={() => handleTabChange('history')}
               className={`flex items-center gap-2 px-4 py-2 font-medium text-xs sm:text-sm rounded-md transition-all cursor-pointer shrink-0 ${
                 activeTab === 'history'
                   ? 'bg-[#171a20] text-white'
@@ -697,7 +705,23 @@ export default function AdminCommunicationPage() {
       </div>
 
       {/* CONTEÚDO PRINCIPAL DAS ABAS */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 overflow-hidden">
+        <style>{`
+          @keyframes commSlideRight {
+            from { opacity: 0; transform: translateX(28px); }
+            to { opacity: 1; transform: translateX(0); }
+          }
+          @keyframes commSlideLeft {
+            from { opacity: 0; transform: translateX(-28px); }
+            to { opacity: 1; transform: translateX(0); }
+          }
+        `}</style>
+        <div
+          key={activeTab}
+          style={{
+            animation: `${slideDir === 'right' ? 'commSlideRight' : 'commSlideLeft'} 0.28s cubic-bezier(0.22, 1, 0.36, 1) both`,
+          }}
+        >
         
         {/* ABA 1: ENVIO MANUAL */}
         {activeTab === 'manual' && (
@@ -1272,6 +1296,7 @@ export default function AdminCommunicationPage() {
         {activeTab === 'whatsapp' && (
           <WhatsAppAgentTab onToast={setToast} />
         )}
+        </div>
 
       </div>
     </div>
