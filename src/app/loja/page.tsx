@@ -439,6 +439,84 @@ export default function LojaPage() {
     () => cart.reduce((acc, item) => acc + item.product.priceMzn * item.quantity, 0),
     [cart]
   );
+  const lojaExitSentRef = useRef(false);
+
+  // Marcar carrinho da loja como recuperado ao concluir encomenda
+  useEffect(() => {
+    if (!orderFeedback) return;
+    const cleanEmail = customerEmail.trim().toLowerCase();
+    if (!cleanEmail) return;
+    fetch(apiEndpoint('/api/marketing/abandoned-cart/track'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'mark_recovered',
+        email: cleanEmail,
+      }),
+    }).catch(() => {});
+  }, [orderFeedback, customerEmail]);
+
+  // Capturar carrinho da loja e disparar alerta/follow-up se sair sem concluir
+  useEffect(() => {
+    if (orderFeedback || cart.length === 0 || typeof window === 'undefined') return;
+    const cleanEmail = customerEmail.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) return;
+
+    const trackedItems = cart.map((item) => ({
+      serviceId: item.product.id,
+      serviceName: item.product.name,
+      serviceType: 'other' as const,
+      price: item.product.priceMzn,
+      quantity: item.quantity,
+    }));
+
+    const payload = {
+      email: cleanEmail,
+      name: customerName.trim() || cleanEmail.split('@')[0],
+      phone: customerPhone.trim(),
+      checkoutUrl: '/loja',
+      items: trackedItems,
+      metadata: {
+        source: 'loja',
+        referrer: document.referrer || '',
+      },
+    };
+
+    const timer = setTimeout(() => {
+      fetch(apiEndpoint('/api/marketing/abandoned-cart/track'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }).catch(() => {});
+    }, 2000);
+
+    const handleExit = () => {
+      if (lojaExitSentRef.current) return;
+      lojaExitSentRef.current = true;
+      const exitBody = JSON.stringify({ ...payload, abandonedOnExit: true });
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon(
+          apiEndpoint('/api/marketing/abandoned-cart/track'),
+          new Blob([exitBody], { type: 'application/json' })
+        );
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        handleExit();
+      }
+    };
+
+    window.addEventListener('pagehide', handleExit);
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('pagehide', handleExit);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [orderFeedback, cart, customerEmail, customerName, customerPhone]);
 
   const addToCart = (product: StoreProduct, openCheckout = false) => {
     if (product.stock <= 0) {

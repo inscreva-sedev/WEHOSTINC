@@ -469,6 +469,14 @@ function CheckoutContent() {
         quantity: 1,
       });
     }
+    if (isCoursePayment) {
+      trackedItems.push({
+        serviceName: courseNameParam || 'Curso WEHOSTHERE Academy',
+        serviceType: 'other',
+        price: grandTotal,
+        quantity: 1,
+      });
+    }
 
     if (trackedItems.length === 0) return;
 
@@ -532,6 +540,8 @@ function CheckoutContent() {
     siteTypeParam,
     siteTypeName,
     siteTypePrice,
+    isCoursePayment,
+    courseNameParam,
     grandTotal,
   ]);
 
