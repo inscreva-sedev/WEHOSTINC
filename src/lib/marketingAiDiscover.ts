@@ -323,8 +323,12 @@ REGRAS OBRIGATÓRIAS:
     model,
     messages: [{ role: 'user', content: prompt }],
     temperature: 0.1,
-    max_tokens: 1800,
+    max_tokens: providerName === 'groq' ? 4096 : 1800,
   };
+
+  if (providerName === 'groq' && model.includes('gpt-oss')) {
+    payload.reasoning_effort = 'low';
+  }
 
   if (providerName === 'openrouter' && !hasSnippets) {
     payload.plugins = [{ id: 'web', max_results: 8 }];
