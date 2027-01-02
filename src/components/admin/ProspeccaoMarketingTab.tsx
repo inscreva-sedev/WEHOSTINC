@@ -258,7 +258,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   // Importador de lista
   const [showImporter, setShowImporter] = useState(false);
   const [rawImportText, setRawImportText] = useState('');
-  const [importTag, setImportTag] = useState('dezembro-2026');
+  const [importTag, setImportTag] = useState('janeiro-2027');
   const [importInitialStatus, setImportInitialStatus] = useState<'aguarda_validacao' | 'validado'>(
     'aguarda_validacao'
   );
@@ -333,7 +333,7 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   const [lastDirectSentBanner, setLastDirectSentBanner] = useState<string | null>(null);
   const [isUploadingPdf, setIsUploadingPdf] = useState(false);
   const [isSendingDirect, setIsSendingDirect] = useState(false);
-  const [campaignName, setCampaignName] = useState('Campanha Dezembro - E-mail Corporativo & Domínios');
+  const [campaignName, setCampaignName] = useState('Campanha Janeiro 2027 - E-mail Corporativo & Domínios');
   const [templates, setTemplates] = useState<MarketingTemplateRecord[]>(DEFAULT_PROSPECTION_TEMPLATES);
   const [selectedTemplateId, setSelectedTemplateId] = useState(DEFAULT_PROSPECTION_TEMPLATES[0].id);
   const [isSavingTemplate, setIsSavingTemplate] = useState(false);
