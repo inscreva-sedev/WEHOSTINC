@@ -236,6 +236,8 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
   const [statusFilter, setStatusFilter] = useState<'all' | LeadStatus>('all');
   const [onlyGmail, setOnlyGmail] = useState(false);
   const [onlyFollowupReady, setOnlyFollowupReady] = useState(false);
+  const [onlyAiCaptured, setOnlyAiCaptured] = useState(false);
+  const [capturedDateFilter, setCapturedDateFilter] = useState('');
   const [contactCountFilter, setContactCountFilter] = useState<'all' | '0' | '1' | '2plus'>('all');
   const [minDaysSinceContact, setMinDaysSinceContact] = useState<number>(0);
   const [receivedFilterMode, setReceivedFilterMode] = useState<'all' | 'received' | 'not_received'>('all');
@@ -691,6 +693,21 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
       if (priorityFilter !== 'all' && lead.priority !== priorityFilter) return false;
       if (statusFilter !== 'all' && lead.status !== statusFilter) return false;
       if (onlyGmail && lead.emailProvider !== 'gmail') return false;
+      if (onlyAiCaptured) {
+        const hasAiTag = (lead.tags || []).some(
+          (t) => t === 'ia-prospeccao' || t.startsWith('ia-cron')
+        );
+        if (!hasAiTag) return false;
+      }
+      if (capturedDateFilter) {
+        const leadDay = lead.createdAt
+          ? new Date(new Date(lead.createdAt).getTime() + 2 * 60 * 60 * 1000)
+              .toISOString()
+              .slice(0, 10)
+          : '';
+        const hasDayTag = (lead.tags || []).includes(`ia-cron-${capturedDateFilter}`);
+        if (leadDay !== capturedDateFilter && !hasDayTag) return false;
+      }
       if (onlyFollowupReady) {
         if (lead.status !== 'contactado' || !lead.lastContactedAt) return false;
         if (now - new Date(lead.lastContactedAt).getTime() < fiveDaysMs) return false;
@@ -721,7 +738,8 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
           lead.companyName.toLowerCase().includes(q) ||
           lead.email.toLowerCase().includes(q) ||
           (lead.sector || '').toLowerCase().includes(q) ||
-          (lead.suggestedDomain || '').toLowerCase().includes(q);
+          (lead.suggestedDomain || '').toLowerCase().includes(q) ||
+          (lead.tags || []).some((t) => t.toLowerCase().includes(q));
         if (!hit) return false;
       }
       return true;
@@ -732,6 +750,8 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
     priorityFilter,
     statusFilter,
     onlyGmail,
+    onlyAiCaptured,
+    capturedDateFilter,
     onlyFollowupReady,
     contactCountFilter,
     minDaysSinceContact,
@@ -757,6 +777,8 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
     priorityFilter,
     statusFilter,
     onlyGmail,
+    onlyAiCaptured,
+    capturedDateFilter,
     onlyFollowupReady,
     contactCountFilter,
     minDaysSinceContact,
@@ -3245,6 +3267,47 @@ export default function ProspeccaoMarketingTab({ onToast, onRefreshParent }: Pro
                   />
                   Apenas contas @gmail.com
                 </label>
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#3e6ae1] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={onlyAiCaptured}
+                    onChange={(e) => setOnlyAiCaptured(e.target.checked)}
+                    className="rounded border-gray-300 text-[#3e6ae1]"
+                  />
+                  Apenas Agente IA
+                </label>
+                <div className="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1">
+                  <span className="text-[11px] font-semibold text-slate-600">Dia:</span>
+                  <input
+                    type="date"
+                    value={capturedDateFilter}
+                    onChange={(e) => setCapturedDateFilter(e.target.value)}
+                    className="bg-transparent text-xs font-medium text-slate-800 focus:outline-none cursor-pointer"
+                    title="Filtrar leads captados numa data específica"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const maputoToday = new Date(Date.now() + 2 * 60 * 60 * 1000)
+                        .toISOString()
+                        .slice(0, 10);
+                      setCapturedDateFilter(maputoToday);
+                    }}
+                    className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-200/80 hover:bg-[#3e6ae1] hover:text-white text-slate-700 transition cursor-pointer"
+                  >
+                    Hoje
+                  </button>
+                  {capturedDateFilter && (
+                    <button
+                      type="button"
+                      onClick={() => setCapturedDateFilter('')}
+                      className="text-[10px] font-semibold text-slate-500 hover:text-slate-900 px-1 cursor-pointer"
+                      title="Limpar filtro de data"
+                    >
+                      Limpar
+                    </button>
+                  )}
+                </div>
                 <label className="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
                   <input
                     type="checkbox"
