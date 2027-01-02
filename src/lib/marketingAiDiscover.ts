@@ -142,10 +142,12 @@ export async function fetchDuckDuckGoSnippets(
       ? [
           `${sector} ${location} "info@" OR "geral@" OR "contacto@"`,
           `${sector} ${location} "comercial@" OR "vendas@" email`,
+          `${sector} ${location} site:.co.mz OR site:.com email`,
         ]
       : [
           `${sector} ${location} email contacto`,
           `${sector} ${location} "@gmail.com" OR "geral@" OR "info@"`,
+          `${sector} ${location} "co.mz" contacto`,
         ];
 
   const results: Array<{ title: string; url: string; snippet: string }> = [];
@@ -176,7 +178,16 @@ export async function fetchDuckDuckGoSnippets(
 
       let match: RegExpExecArray | null;
       while ((match = blockRegex.exec(html)) !== null && results.length < 18) {
-        const rawUrl = (match[1] || '').trim();
+        let rawUrl = (match[1] || '').trim();
+        // Extrair URL real se vier no redirect uddg= do DuckDuckGo
+        const uddgMatch = rawUrl.match(/[?&]uddg=([^&]+)/);
+        if (uddgMatch) {
+          try {
+            rawUrl = decodeURIComponent(uddgMatch[1]);
+          } catch {
+            // mantém rawUrl
+          }
+        }
         const title = (match[2] || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
         const snippet = (match[3] || match[4] || '')
           .replace(/<[^>]+>/g, ' ')
@@ -190,6 +201,38 @@ export async function fetchDuckDuckGoSnippets(
     } catch {
       // Ignora falha de uma query e tenta a próxima
     }
+  }
+
+  // Se poucos snippets já contêm '@', lê rapidamente até 4 páginas reais para extrair e-mails
+  const withAtCount = results.filter((r) => r.snippet.includes('@')).length;
+  if (withAtCount < 3 && results.length > 0) {
+    const pagesToProbe = results
+      .filter((r) => /^https?:\/\//i.test(r.url) && !/facebook\.com|instagram\.com|linkedin\.com|youtube\.com/i.test(r.url))
+      .slice(0, 4);
+
+    await Promise.all(
+      pagesToProbe.map(async (item) => {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 3500);
+          const pageRes = await fetch(item.url, {
+            method: 'GET',
+            headers: { 'User-Agent': 'Mozilla/5.0 (compatible; WEHOSTHERE-Bot/1.0)' },
+            signal: controller.signal,
+          });
+          clearTimeout(timer);
+          if (!pageRes.ok) return;
+          const text = (await pageRes.text()).slice(0, 80_000);
+          const emailsFound = text.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) || [];
+          const uniqueEmails = Array.from(new Set(emailsFound.map((e) => e.toLowerCase()))).slice(0, 4);
+          if (uniqueEmails.length > 0) {
+            item.snippet = `${item.snippet} | E-mails na página: ${uniqueEmails.join(', ')}`;
+          }
+        } catch {
+          // Ignora timeout de página externa
+        }
+      })
+    );
   }
 
   return results;
@@ -456,11 +499,14 @@ REGRAS OBRIGATÓRIAS:
     }
   }
 
+  const sanitizeStatusErr = (msg: string) =>
+    msg.replace(/sk-[a-zA-Z0-9_-]+|AIza[a-zA-Z0-9_-]+|gsk_[a-zA-Z0-9_-]+/g, '***');
+
   if (!aiResult && openRouterKey) {
     try {
       onStatus?.(
         lastProviderError
-          ? `Gemini indisponível (${String(lastProviderError.message || 'erro').slice(0, 70)}). A usar OpenRouter (${openRouterModel})...`
+          ? `Gemini indisponível. A usar OpenRouter (${openRouterModel})...`
           : `A pesquisar "${sector}" em "${location}" via OpenRouter (${openRouterModel})...`
       );
       aiResult = await queryOpenAiCompatibleWithSearch({
@@ -482,7 +528,7 @@ REGRAS OBRIGATÓRIAS:
   if (!aiResult && groqKey) {
     onStatus?.(
       lastProviderError
-        ? `OpenRouter indisponível (${String(lastProviderError.message || 'erro').slice(0, 70)}). A usar Groq (${groqModel})...`
+        ? `OpenRouter indisponível (${sanitizeStatusErr(String(lastProviderError.message || 'erro')).slice(0, 55)}). A usar Groq (${groqModel})...`
         : `A pesquisar "${sector}" em "${location}" via Groq (${groqModel})...`
     );
     aiResult = await queryOpenAiCompatibleWithSearch({

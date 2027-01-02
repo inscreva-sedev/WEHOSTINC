@@ -89,22 +89,28 @@ export async function POST(req: Request) {
         let lastModel = openRouterModel;
         let lastGrounding = 0;
 
-        // Até 3 tentativas inteligentes: se a 1.ª busca tiver muitos duplicados, alarga/roda automaticamente
-        const maxAttempts = 3;
-        for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        // Até 6 tentativas progressivas: começa no sector+cidade pedidos, alarga para todo o país e depois roda sectores/cidades até encontrar
+        const searchPlan: Array<{ sector: string; location: string }> = [
+          { sector, location },
+          { sector, location: 'Moçambique' },
+          { sector, location: 'Maputo, Moçambique' },
+          { sector, location: 'Beira, Moçambique' },
+          {
+            sector: AI_ROTATION_SECTORS[(sector.length + 1) % AI_ROTATION_SECTORS.length],
+            location: AI_ROTATION_LOCATIONS[(location.length + 1) % AI_ROTATION_LOCATIONS.length],
+          },
+          {
+            sector: AI_ROTATION_SECTORS[(sector.length + 4) % AI_ROTATION_SECTORS.length],
+            location: 'Moçambique',
+          },
+        ];
+
+        for (let attempt = 0; attempt < searchPlan.length; attempt++) {
           if (req.signal.aborted || totalAccepted >= limit) break;
 
           const remaining = limit - totalAccepted;
-          const currentSector =
-            attempt === 0
-              ? sector
-              : attempt === 1
-              ? `${sector}`
-              : AI_ROTATION_SECTORS[(attempt + sector.length) % AI_ROTATION_SECTORS.length];
-          const currentLocation =
-            attempt === 0
-              ? location
-              : AI_ROTATION_LOCATIONS[(attempt + location.length) % AI_ROTATION_LOCATIONS.length];
+          const currentSector = searchPlan[attempt].sector;
+          const currentLocation = searchPlan[attempt].location;
 
           send({
             type: 'status',
