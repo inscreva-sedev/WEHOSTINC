@@ -26,8 +26,10 @@ async function executeHunterJob(params: {
   geminiKey?: string;
   openRouterKey?: string;
   openRouterModel: string;
+  groqKey?: string;
+  groqModel: string;
 }) {
-  const { goal, hourlyCap, emailFilter, geminiKey, openRouterKey, openRouterModel } = params;
+  const { goal, hourlyCap, emailFilter, geminiKey, openRouterKey, openRouterModel, groqKey, groqModel } = params;
 
   await connectDB();
   const { startOfDayUtc, dateStamp } = getMaputoTodayBounds();
@@ -86,6 +88,8 @@ async function executeHunterJob(params: {
       geminiKey,
       openRouterKey,
       openRouterModel,
+      groqKey,
+      groqModel,
     });
 
     let savedInPass = 0;
@@ -169,10 +173,12 @@ export async function GET(req: Request) {
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
   const openRouterKey = process.env.OPENROUTER_API_KEY?.trim();
   const openRouterModel = process.env.OPENROUTER_MODEL?.trim() || 'openai/gpt-oss-20b';
+  const groqKey = process.env.GROQ_API_KEY?.trim();
+  const groqModel = process.env.GROQ_MODEL?.trim() || 'openai/gpt-oss-20b';
 
-  if (!geminiKey && !openRouterKey) {
+  if (!geminiKey && !openRouterKey && !groqKey) {
     return NextResponse.json(
-      { success: false, error: 'Nenhuma chave de IA configurada (GEMINI_API_KEY ou OPENROUTER_API_KEY).' },
+      { success: false, error: 'Nenhuma chave de IA configurada (GEMINI_API_KEY, OPENROUTER_API_KEY ou GROQ_API_KEY).' },
       { status: 400 }
     );
   }
@@ -215,6 +221,8 @@ export async function GET(req: Request) {
         geminiKey,
         openRouterKey,
         openRouterModel,
+        groqKey,
+        groqModel,
       });
       return NextResponse.json(result);
     }
@@ -237,6 +245,8 @@ export async function GET(req: Request) {
       geminiKey,
       openRouterKey,
       openRouterModel,
+      groqKey,
+      groqModel,
     })
       .then((res) => {
         console.log('[Cron AI Lead Hunter] Concluído:', JSON.stringify(res));

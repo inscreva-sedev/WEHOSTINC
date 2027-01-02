@@ -18,12 +18,14 @@ export async function POST(req: Request) {
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
   const openRouterKey = process.env.OPENROUTER_API_KEY?.trim();
   const openRouterModel = process.env.OPENROUTER_MODEL?.trim() || 'openai/gpt-oss-20b';
+  const groqKey = process.env.GROQ_API_KEY?.trim();
+  const groqModel = process.env.GROQ_MODEL?.trim() || 'openai/gpt-oss-20b';
 
-  if (!geminiKey && !openRouterKey) {
+  if (!geminiKey && !openRouterKey && !groqKey) {
     return new Response(
       JSON.stringify({
         success: false,
-        error: 'Nenhuma chave de IA configurada (GEMINI_API_KEY ou OPENROUTER_API_KEY).',
+        error: 'Nenhuma chave de IA configurada (GEMINI_API_KEY, OPENROUTER_API_KEY ou GROQ_API_KEY).',
       }),
       { status: 400, headers: { 'Content-Type': 'application/json' } }
     );
@@ -123,6 +125,8 @@ export async function POST(req: Request) {
             geminiKey,
             openRouterKey,
             openRouterModel,
+            groqKey,
+            groqModel,
             signal: req.signal,
             onStatus: (msg) => send({ type: 'status', message: msg }),
             onCandidate: (lead) => {

@@ -257,15 +257,28 @@ export async function queryGeminiWithSearch(
   throw new Error(lastError);
 }
 
-export async function queryOpenRouterWithSearch(
-  openRouterKey: string,
-  openRouterModel: string,
-  sector: string,
-  location: string,
-  limit: number,
-  excludeSample: string,
-  emailFilter: EmailFilterMode
-): Promise<{ text: string; model: string; groundingCount: number; provider: string }> {
+export async function queryOpenAiCompatibleWithSearch(opts: {
+  endpoint: string;
+  apiKey: string;
+  model: string;
+  providerName: 'openrouter' | 'groq';
+  sector: string;
+  location: string;
+  limit: number;
+  excludeSample: string;
+  emailFilter: EmailFilterMode;
+}): Promise<{ text: string; model: string; groundingCount: number; provider: string }> {
+  const {
+    endpoint,
+    apiKey,
+    model,
+    providerName,
+    sector,
+    location,
+    limit,
+    excludeSample,
+    emailFilter,
+  } = opts;
   const webResults = await fetchDuckDuckGoSnippets(sector, location, emailFilter);
   const hasSnippets = webResults.length > 0;
 
@@ -307,43 +320,47 @@ REGRAS OBRIGATÓRIAS:
 ]${contextBlock}`;
 
   const payload: Record<string, unknown> = {
-    model: openRouterModel,
+    model,
     messages: [{ role: 'user', content: prompt }],
     temperature: 0.1,
     max_tokens: 1800,
   };
 
-  if (!hasSnippets) {
+  if (providerName === 'openrouter' && !hasSnippets) {
     payload.plugins = [{ id: 'web', max_results: 8 }];
   }
 
-  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${apiKey}`,
+    'Content-Type': 'application/json',
+  };
+  if (providerName === 'openrouter') {
+    headers['HTTP-Referer'] = process.env.NEXT_PUBLIC_SITE_URL || 'https://wehosthere.com';
+    headers['X-Title'] = 'WEHOSTHERE Prospection AI';
+  }
+
+  const res = await fetch(endpoint, {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${openRouterKey}`,
-      'Content-Type': 'application/json',
-      'HTTP-Referer': process.env.NEXT_PUBLIC_SITE_URL || 'https://wehosthere.com',
-      'X-Title': 'WEHOSTHERE Prospection AI',
-    },
+    headers,
     body: JSON.stringify(payload),
   });
 
   if (!res.ok) {
     const errBody = await res.text().catch(() => '');
-    throw new Error(`OpenRouter (${openRouterModel}) HTTP ${res.status}: ${errBody.slice(0, 200)}`);
+    throw new Error(`${providerName} (${model}) HTTP ${res.status}: ${errBody.slice(0, 200)}`);
   }
 
   const data = await res.json();
   const text = String(data?.choices?.[0]?.message?.content || '').trim();
   if (!text) {
-    throw new Error(`OpenRouter (${openRouterModel}) retornou resposta vazia.`);
+    throw new Error(`${providerName} (${model}) retornou resposta vazia.`);
   }
 
   return {
     text,
-    model: openRouterModel,
+    model,
     groundingCount: webResults.length,
-    provider: 'openrouter',
+    provider: providerName,
   };
 }
 
@@ -358,6 +375,8 @@ export interface DiscoverSinglePassOptions {
   geminiKey?: string;
   openRouterKey?: string;
   openRouterModel: string;
+  groqKey?: string;
+  groqModel?: string;
   onStatus?: (msg: string) => void;
   onCandidate?: (lead: PreparedLeadCandidate) => void;
   onSkipped?: (info: { reason: 'duplicate' | 'email_filter' | 'invalid_mx'; email: string; companyName: string }) => void;
@@ -385,6 +404,8 @@ export async function runSingleDiscoveryPass(opts: DiscoverSinglePassOptions): P
     geminiKey,
     openRouterKey,
     openRouterModel,
+    groqKey,
+    groqModel = 'openai/gpt-oss-20b',
     onStatus,
     onCandidate,
     onSkipped,
@@ -420,38 +441,61 @@ REGRAS OBRIGATÓRIAS:
   }
 ]`;
 
-  let aiResult: { text: string; model: string; groundingCount: number; provider: string };
+  let aiResult: { text: string; model: string; groundingCount: number; provider: string } | null = null;
+  let lastProviderError: Error | null = null;
+
   if (geminiKey) {
     try {
       aiResult = await queryGeminiWithSearch(geminiKey, prompt);
     } catch (geminiErr: any) {
-      if (!openRouterKey) throw geminiErr;
+      lastProviderError = geminiErr;
+    }
+  }
+
+  if (!aiResult && openRouterKey) {
+    try {
       onStatus?.(
-        `Gemini indisponível (${String(geminiErr?.message || 'erro').slice(0, 80)}). A usar OpenRouter (${openRouterModel})...`
+        lastProviderError
+          ? `Gemini indisponível (${String(lastProviderError.message || 'erro').slice(0, 70)}). A usar OpenRouter (${openRouterModel})...`
+          : `A pesquisar "${sector}" em "${location}" via OpenRouter (${openRouterModel})...`
       );
-      aiResult = await queryOpenRouterWithSearch(
-        openRouterKey,
-        openRouterModel,
+      aiResult = await queryOpenAiCompatibleWithSearch({
+        endpoint: 'https://openrouter.ai/api/v1/chat/completions',
+        apiKey: openRouterKey,
+        model: openRouterModel,
+        providerName: 'openrouter',
         sector,
         location,
         limit,
         excludeSample,
-        emailFilter
-      );
+        emailFilter,
+      });
+    } catch (orErr: any) {
+      lastProviderError = orErr;
     }
-  } else if (openRouterKey) {
-    onStatus?.(`A pesquisar "${sector}" em "${location}" via OpenRouter (${openRouterModel})...`);
-    aiResult = await queryOpenRouterWithSearch(
-      openRouterKey,
-      openRouterModel,
+  }
+
+  if (!aiResult && groqKey) {
+    onStatus?.(
+      lastProviderError
+        ? `OpenRouter indisponível (${String(lastProviderError.message || 'erro').slice(0, 70)}). A usar Groq (${groqModel})...`
+        : `A pesquisar "${sector}" em "${location}" via Groq (${groqModel})...`
+    );
+    aiResult = await queryOpenAiCompatibleWithSearch({
+      endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+      apiKey: groqKey,
+      model: groqModel,
+      providerName: 'groq',
       sector,
       location,
       limit,
       excludeSample,
-      emailFilter
-    );
-  } else {
-    throw new Error('Nenhuma chave de IA configurada.');
+      emailFilter,
+    });
+  }
+
+  if (!aiResult) {
+    throw lastProviderError || new Error('Nenhuma chave de IA configurada.');
   }
 
   const candidates = extractJsonArrayFromText(aiResult.text);
